@@ -48,3 +48,17 @@ export {
   sortCalendarEvents,
   eventsForDay,
 } from './useCalendar';
+export {
+  useChatConversations,
+  useChatConversation,
+  useStartChat,
+  useSendChatMessage,
+} from './useChat';
+export type {
+  ChatApi,
+  ChatAuthor,
+  ChatMessageStatus,
+  ChatMessage,
+  ChatConversation,
+  ChatConversationSummary,
+} from './chatApi';

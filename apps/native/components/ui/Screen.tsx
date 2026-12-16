@@ -3,6 +3,9 @@ import { StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
 
+/** A Meals area screen: the area header owns the top inset, and no tab bar owns the bottom. */
+export const MEALS_AREA_EDGES: readonly Edge[] = ['left', 'right', 'bottom'];
+
 type ScreenProps = {
   children: ReactNode;
   /**

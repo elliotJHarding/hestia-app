@@ -1,0 +1,54 @@
+import type { AxiosInstance } from 'axios';
+
+/**
+ * Chat with the household agent (Hestia). Hand-written because the chat API is
+ * not in the meals_model contract yet; these types mirror meals_server's ChatDtos.
+ * Move them into the contract when the chat API settles.
+ */
+export type ChatAuthor = 'MEMBER' | 'AGENT';
+export type ChatMessageStatus = 'COMPLETE' | 'PENDING' | 'FAILED';
+
+export interface ChatMessage {
+  id: number;
+  author: ChatAuthor;
+  status: ChatMessageStatus;
+  /** Null while the agent's reply is pending; the failure reason when it failed. */
+  text: string | null;
+  createdAt: string;
+}
+
+export interface ChatConversationSummary {
+  id: string;
+  /** Null until the first message, which becomes the title. */
+  title: string | null;
+  /** The area the chat belongs to, for example "insurance"; null for no area. */
+  area: string | null;
+  updatedAt: string;
+  awaitingReply: boolean;
+}
+
+export interface ChatConversation {
+  id: string;
+  title: string | null;
+  area: string | null;
+  awaitingReply: boolean;
+  messages: ChatMessage[];
+}
+
+export interface ChatApi {
+  listConversations(): Promise<ChatConversationSummary[]>;
+  startConversation(area: string | null): Promise<ChatConversation>;
+  getConversation(id: string): Promise<ChatConversation>;
+  sendMessage(id: string, text: string): Promise<ChatConversation>;
+}
+
+export function createChatApi(axios: AxiosInstance, baseUrl: string): ChatApi {
+  const url = (path = '') => `${baseUrl}/chat/conversations${path}`;
+  return {
+    listConversations: async () => (await axios.get<ChatConversationSummary[]>(url())).data,
+    startConversation: async (area) => (await axios.post<ChatConversation>(url(), { area })).data,
+    getConversation: async (id) => (await axios.get<ChatConversation>(url(`/${id}`))).data,
+    sendMessage: async (id, text) =>
+      (await axios.post<ChatConversation>(url(`/${id}/messages`), { text })).data,
+  };
+}

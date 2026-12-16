@@ -31,8 +31,18 @@
 // appExtensions mechanism is experimental. There is no iOS client yet, so the
 // iOS share path is unexercisable until that provisioning exists.
 
+// APP_VARIANT=hestia-dev builds the Hestia dev app: its own package and name, so it
+// installs beside the Grub release build (a different signature) without an uninstall.
+// Google sign-in does not work in it (no OAuth client for the package): use the dev sign-in.
+const hestiaDev = process.env.APP_VARIANT === 'hestia-dev';
+
 module.exports = ({ config }) => ({
   ...config,
+  ...(hestiaDev && {
+    name: 'Hestia dev',
+    scheme: 'hestia-dev',
+    android: { ...config.android, package: 'com.harding.hestia.dev' },
+  }),
   extra: {
     ...config.extra,
     googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,

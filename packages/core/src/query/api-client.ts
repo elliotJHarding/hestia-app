@@ -8,6 +8,7 @@ import {
   ReceiptsApi,
 } from '@elliotJHarding/meals-api';
 import type { AxiosInstance } from 'axios';
+import { createChatApi, type ChatApi } from './chatApi';
 
 /**
  * The api-client platform seam.
@@ -41,6 +42,7 @@ export interface MealsApiBundle {
   familyGroupApi: FamilyGroupApi;
   authApi: AuthenticationApi;
   calendarApi: CalendarApi;
+  chatApi: ChatApi;
 }
 
 export function createMealsApi({
@@ -58,6 +60,7 @@ export function createMealsApi({
     familyGroupApi: new FamilyGroupApi(configuration, baseUrl, axiosInstance),
     authApi: new AuthenticationApi(configuration, baseUrl, axiosInstance),
     calendarApi: new CalendarApi(configuration, baseUrl, axiosInstance),
+    chatApi: createChatApi(axiosInstance, baseUrl),
   };
 }
 

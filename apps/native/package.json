@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo-google-fonts/figtree": "0.4.1",
     "@expo-google-fonts/lora": "0.4.2",
+    "@expo-google-fonts/marcellus": "0.4.1",
     "@expo-google-fonts/montserrat": "0.4.2",
     "@meals_client/core": "*",
     "@react-native-google-signin/google-signin": "16.1.2",

@@ -1,157 +1,109 @@
-import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view';
-import { formatDate } from '@meals_client/core';
-
-import { Calendar, Meal, Screen } from '../../components/ui';
-import { WeekBar } from '../../components/week/WeekBar';
-import { WeekList } from '../../components/week/WeekList';
-import { addDays, mondayOf, weeksBetween } from '../../components/week/dates';
-import { theme } from '../../theme';
-
-type Mode = 'meals' | 'calendar';
-
-// A fixed set of week pages mounted once, centred on the reference week. HALF
-// weeks of swipe in each direction is far beyond any realistic use of a meal
-// planner, so the window never has to slide — which is what lets navigation be
-// purely declarative: `activeIndex` is the single source of truth and the pager
-// position follows it, with no imperative recentre/snap reconciliation.
-const HALF = 26;
-const SLOTS = 2 * HALF + 1;
-
-// Only the active page and its immediate neighbours mount a WeekList (each owns
-// a per-week query); every other slot is a same-size empty View. pager-view
-// mounts all children, so this — not the slot count — is what bounds the number
-// of in-flight week queries to ~3. Neighbours are pre-mounted, so the page you
-// swipe to is already populated on arrival.
-const RENDER_RADIUS = 1;
+import { useRouter, type Href } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@meals_client/core';
+import { AREAS, type Area } from '../../components/hestia/areas';
+import { FlameMark } from '../../components/hestia/icons';
+import { HText, SectionLabel } from '../../components/hestia/Text';
+import { hestia } from '../../theme/hestia';
 
 /**
- * The Week screen — the app's home / daily-use surface, ported from apps/web's
- * WeekView. A fixed WeekBar (month + week controls) sits above a horizontally
- * swipeable body of weeks.
- *
- * Swipe is a `PagerView` over a fixed window of weeks centred on the week the
- * screen mounted in. `activeIndex` tracks the visible page and is the only
- * state; the chevrons and the "today" pill drive the pager with `setPage`, whose
- * `onPageSelected` echo simply updates `activeIndex`. There is no anchor,
- * recentre, or programmatic-snap suppression — navigation is fully declarative,
- * so "today" lands deterministically. Each page is a `WeekList` owning its own
- * per-week query; off-window pages render empty until swiped near.
+ * Home: what needs the household, and the areas.
+ * Suggestions and Today come later with Proposals and the calendar summary.
  */
-export default function WeekScreen() {
-  // Fixed at mount: the centre of the window. Week for slot i is this plus
-  // (i - HALF) weeks. mondayOf keeps it aligned with the per-week query keys.
-  const [referenceMonday] = useState(() => mondayOf(new Date()));
-  const [activeIndex, setActiveIndex] = useState(HALF);
-  // Screen-level so it survives page swipes (each WeekList is memoised per week);
-  // defaults to meals and is not persisted across reload.
-  const [mode, setMode] = useState<Mode>('meals');
-  const pagerRef = useRef<PagerView>(null);
+export default function HomeScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const pages = useMemo(
-    () => Array.from({ length: SLOTS }, (_, i) => addDays(referenceMonday, (i - HALF) * 7)),
-    [referenceMonday],
-  );
-
-  // Recomputed each render so a midnight rollover into a new week during a long
-  // session still points "today" at the right slot.
-  const todayIndex = HALF + weeksBetween(referenceMonday, mondayOf(new Date()));
-  const visibleWeek = pages[activeIndex];
-
-  const onPageSelected = (event: PagerViewOnPageSelectedEvent) => {
-    setActiveIndex(event.nativeEvent.position);
+  const openArea = (area: Area) => {
+    const href: Href = area.href ?? { pathname: '/chat/[id]', params: { id: 'new', area: area.key } };
+    router.push(href);
   };
 
   return (
-    <Screen>
-      <WeekBar
-        weekStart={visibleWeek}
-        showToday={activeIndex !== todayIndex}
-        onPrev={() => pagerRef.current?.setPage(activeIndex - 1)}
-        onNext={() => pagerRef.current?.setPage(activeIndex + 1)}
-        onToday={() => pagerRef.current?.setPage(todayIndex)}
-      />
-      <PagerView
-        ref={pagerRef}
-        style={styles.pager}
-        initialPage={HALF}
-        onPageSelected={onPageSelected}
-      >
-        {pages.map((pageWeek, i) => (
-          <View key={formatDate(pageWeek)} style={styles.pageHost}>
-            {Math.abs(i - activeIndex) <= RENDER_RADIUS ? (
-              <WeekList weekStart={pageWeek} mode={mode} />
-            ) : null}
-          </View>
-        ))}
-      </PagerView>
-
-      {/* Floating bottom-centre pill: meals (default) ⇄ calendar. Sits just
-          above the tab bar; the empty area passes touches through (box-none)
-          so only the pill itself is interactive. */}
-      <View style={styles.modeSwitch} pointerEvents="box-none">
-        <View style={styles.modeSwitchPill}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View>
+          <HText style={styles.date}>{today}</HText>
+          <HText accessibilityRole="header" style={styles.title}>Home</HText>
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Show meals"
-            accessibilityState={{ selected: mode === 'meals' }}
-            onPress={() => setMode('meals')}
-            style={[styles.modeButton, mode === 'meals' && styles.modeButtonActive]}
+            accessibilityRole="link"
+            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+            style={styles.agentLine}
           >
-            <Meal size={20} color={mode === 'meals' ? theme.colors.accent : theme.colors.inkFaded} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Show calendar"
-            accessibilityState={{ selected: mode === 'calendar' }}
-            onPress={() => setMode('calendar')}
-            style={[styles.modeButton, mode === 'calendar' && styles.modeButtonActive]}
-          >
-            <Calendar size={20} color={mode === 'calendar' ? theme.colors.accent : theme.colors.inkFaded} />
+            <FlameMark size={14} filled={false} />
+            <HText style={styles.agentText}>
+              {user?.givenName ? `Hi ${user.givenName}. ` : ''}Ask Hestia anything
+            </HText>
           </Pressable>
         </View>
-      </View>
-    </Screen>
+
+        <View style={styles.section}>
+          <SectionLabel>Needs you</SectionLabel>
+          <View style={styles.card}>
+            <HText style={styles.empty}>Nothing needs you. Hestia's suggestions will show here.</HText>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <SectionLabel>Areas</SectionLabel>
+          <View style={styles.grid}>
+            {AREAS.map((area) => (
+              <Pressable
+                key={area.key}
+                accessibilityRole="button"
+                accessibilityLabel={area.href ? `Open ${area.name}` : `New chat in ${area.name}`}
+                onPress={() => openArea(area)}
+                style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+              >
+                <area.Icon />
+                <View style={styles.tileText}>
+                  <HText style={styles.tileName}>{area.name}</HText>
+                  <HText style={styles.tileHint}>{area.href ? 'Week plan and shop' : 'Ask Hestia'}</HText>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  pager: {
-    flex: 1,
+  screen: { flex: 1, backgroundColor: hestia.colors.paper },
+  content: { padding: hestia.gutter, paddingTop: 24, gap: 16 },
+  date: { fontSize: 13, color: hestia.colors.muted },
+  title: { fontFamily: hestia.fonts.bold, fontSize: 28, marginTop: 2, marginBottom: 6 },
+  agentLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  agentText: { fontSize: 13, color: hestia.colors.muted },
+  section: { gap: 8 },
+  card: {
+    backgroundColor: hestia.colors.surface,
+    borderWidth: 1,
+    borderColor: hestia.colors.rule,
+    borderRadius: hestia.radius.card,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
   },
-  pageHost: {
-    flex: 1,
-  },
-  modeSwitch: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: theme.spacing.lg,
-    alignItems: 'center',
-  },
-  modeSwitchPill: {
+  empty: { fontSize: 14, color: hestia.colors.muted },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    height: 60,
     flexDirection: 'row',
-    gap: 2,
-    padding: 4,
-    borderRadius: 999,
-    backgroundColor: theme.colors.paperRaised,
-    borderColor: theme.colors.rule,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  modeButton: {
-    width: 52,
-    height: 34,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
+    gap: 10,
+    paddingHorizontal: 12,
+    backgroundColor: hestia.colors.surface,
+    borderWidth: 1,
+    borderColor: hestia.colors.rule,
+    borderRadius: hestia.radius.card,
   },
-  modeButtonActive: {
-    backgroundColor: theme.colors.accentSoft,
-  },
+  pressed: { opacity: 0.7 },
+  tileText: { flexShrink: 1 },
+  tileName: { fontFamily: hestia.fonts.semiBold, fontSize: 15 },
+  tileHint: { fontSize: 12, color: hestia.colors.muted },
 });

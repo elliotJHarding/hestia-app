@@ -4,7 +4,7 @@
  * bridge (apps/native/theme), so the native UI moves with the shared palette
  * and type scale and never hard-codes a value.
  */
-export { Screen } from './Screen';
+export { Screen, MEALS_AREA_EDGES } from './Screen';
 export { AppText, type AppTextVariant } from './AppText';
 export { Card } from './Card';
 export { Button } from './Button';

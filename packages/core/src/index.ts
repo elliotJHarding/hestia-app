@@ -58,6 +58,16 @@ export {
   useCalendarAuthUrl,
   sortCalendarEvents,
   eventsForDay,
+  useChatConversations,
+  useChatConversation,
+  useStartChat,
+  useSendChatMessage,
+  type ChatApi,
+  type ChatAuthor,
+  type ChatMessageStatus,
+  type ChatMessage,
+  type ChatConversation,
+  type ChatConversationSummary,
 } from './query';
 
 // Auth: the platform-agnostic orchestration + React shell, the platform seam

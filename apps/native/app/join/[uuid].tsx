@@ -73,7 +73,7 @@ export default function JoinGroupScreen() {
       .mutateAsync(uuid)
       .then(() => {
         setStatus('done');
-        router.replace('/(tabs)/profile');
+        router.replace('/(tabs)/household');
       })
       .catch(() => {
         setStatus('error');
@@ -103,7 +103,7 @@ export default function JoinGroupScreen() {
           <Button
             label="Go to profile"
             variant="secondary"
-            onPress={() => router.replace('/(tabs)/profile')}
+            onPress={() => router.replace('/(tabs)/household')}
             style={styles.gap}
           />
         </View>

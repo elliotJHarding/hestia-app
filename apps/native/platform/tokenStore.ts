@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secureStore';
 import type { TokenStorage } from '@meals_client/core';
 
 /**

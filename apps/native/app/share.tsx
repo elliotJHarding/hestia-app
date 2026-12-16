@@ -81,7 +81,7 @@ export default function ShareScreen() {
 
   const close = useCallback(() => {
     resetShareIntent();
-    router.replace('/(tabs)/shop');
+    router.replace('/meals/shop');
   }, [resetShareIntent, router]);
 
   const confirm = useCallback(async () => {

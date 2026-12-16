@@ -9,7 +9,7 @@ import {
   type IngestReceiptRequestFormatEnum,
 } from '@meals_client/core';
 import { theme } from '../../theme';
-import { AppText, LoadingState, Screen } from '../../components/ui';
+import { AppText, LoadingState, MEALS_AREA_EDGES, Screen } from '../../components/ui';
 import { UploadCard } from '../../components/shop/UploadCard';
 import { IngestionResult } from '../../components/shop/IngestionResult';
 
@@ -86,7 +86,7 @@ export default function ShopScreen() {
   );
 
   return (
-    <Screen padded={false}>
+    <Screen edges={MEALS_AREA_EDGES} padded={false}>
       {isLoading ? (
         <LoadingState />
       ) : (

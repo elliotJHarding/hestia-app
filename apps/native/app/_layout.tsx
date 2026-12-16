@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import { Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -28,6 +29,13 @@ import { Montserrat_400Regular } from '@expo-google-fonts/montserrat/400Regular'
 import { Montserrat_500Medium } from '@expo-google-fonts/montserrat/500Medium';
 import { Montserrat_600SemiBold } from '@expo-google-fonts/montserrat/600SemiBold';
 import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
+// Figtree is the Hestia shell's typeface (theme/hestia.ts); Lora and Montserrat
+// stay for the Meals area screens until they are restyled.
+import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
+import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
+import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
+import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
+import { Marcellus_400Regular } from '@expo-google-fonts/marcellus/400Regular';
 
 // One QueryClient for the app lifetime. Its defaults (staleTime 0, retry false,
 // no refetch-on-focus) live in core's createQueryClient so web and native share
@@ -53,6 +61,11 @@ export default function RootLayout() {
     Montserrat_500Medium,
     Montserrat_600SemiBold,
     Montserrat_700Bold,
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+    Marcellus_400Regular,
   });
 
   useEffect(() => {
@@ -81,7 +94,9 @@ export default function RootLayout() {
         <MealsApiProvider config={apiClientConfig}>
           <AuthProvider adapters={authAdapters}>
             <StatusBar style="dark" />
-            <AuthGate />
+            <View style={styles.app}>
+              <AuthGate />
+            </View>
           </AuthProvider>
         </MealsApiProvider>
       </QueryClientProvider>
@@ -135,8 +150,19 @@ function AuthGate() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="login" />
+      <Stack.Screen name="meals" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />
       <Stack.Screen name="join/[uuid]" />
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  // On a wide browser window the app keeps a phone width, centred on the page.
+  app: {
+    flex: 1,
+    width: '100%',
+    alignSelf: 'center',
+    maxWidth: Platform.OS === 'web' ? 480 : undefined,
+  },
+});

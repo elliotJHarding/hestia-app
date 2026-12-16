@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useMeals } from '@meals_client/core';
 import { theme } from '../../theme';
-import { AppText, EmptyState, LoadingState, Screen } from '../../components/ui';
+import { AppText, EmptyState, LoadingState, MEALS_AREA_EDGES, Screen } from '../../components/ui';
 import { MealRow } from '../../components/library/MealRow';
 
 /**
@@ -19,7 +19,7 @@ export default function LibraryScreen() {
 
   if (isLoading) {
     return (
-      <Screen>
+      <Screen edges={MEALS_AREA_EDGES}>
         <LoadingState />
       </Screen>
     );
@@ -27,7 +27,7 @@ export default function LibraryScreen() {
 
   if (isError) {
     return (
-      <Screen>
+      <Screen edges={MEALS_AREA_EDGES}>
         <EmptyState
           title="Couldn't open the library."
           message="Something went wrong fetching your meals. Pull back in a moment."
@@ -40,7 +40,7 @@ export default function LibraryScreen() {
 
   if (library.length === 0) {
     return (
-      <Screen>
+      <Screen edges={MEALS_AREA_EDGES}>
         <Header count={0} />
         <EmptyState
           title="An empty larder."
@@ -51,7 +51,7 @@ export default function LibraryScreen() {
   }
 
   return (
-    <Screen padded={false}>
+    <Screen edges={MEALS_AREA_EDGES} padded={false}>
       <FlatList
         data={library}
         keyExtractor={(meal) => String(meal.id ?? meal.name)}
