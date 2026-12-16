@@ -8,6 +8,7 @@ import {
   ReceiptsApi,
 } from '@elliotJHarding/meals-api';
 import type { AxiosInstance } from 'axios';
+import { createAreasApi, type AreasApi } from './areasApi';
 import { createChatApi, type ChatApi } from './chatApi';
 
 /**
@@ -43,6 +44,7 @@ export interface MealsApiBundle {
   authApi: AuthenticationApi;
   calendarApi: CalendarApi;
   chatApi: ChatApi;
+  areasApi: AreasApi;
 }
 
 export function createMealsApi({
@@ -61,6 +63,7 @@ export function createMealsApi({
     authApi: new AuthenticationApi(configuration, baseUrl, axiosInstance),
     calendarApi: new CalendarApi(configuration, baseUrl, axiosInstance),
     chatApi: createChatApi(axiosInstance, baseUrl),
+    areasApi: createAreasApi(axiosInstance, baseUrl),
   };
 }
 

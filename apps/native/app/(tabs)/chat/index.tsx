@@ -1,20 +1,26 @@
 import { useMemo, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChatConversations, type ChatConversationSummary } from '@meals_client/core';
-import { areaName } from '../../../components/hestia/areas';
+import { useAreaName } from '../../../components/hestia/areas';
 import { FlameMark } from '../../../components/hestia/icons';
 import { HText, SectionLabel } from '../../../components/hestia/Text';
 import { hestia } from '../../../theme/hestia';
 
-/** The Chat tab: the member's chats, grouped by area, newest area first. */
+/**
+ * The Chat tab: the member's chats, grouped by area, newest area first.
+ * An area screen opens it with ?area=<key> to show only that area's chats.
+ */
 export default function ChatsScreen() {
   const router = useRouter();
+  const { area } = useLocalSearchParams<{ area?: string }>();
+  const areaName = useAreaName();
   const { data: chats, isLoading, isError, refetch } = useChatConversations();
   const [search, setSearch] = useState('');
 
-  const groups = useMemo(() => groupByArea(chats ?? [], search), [chats, search]);
+  const shown = useMemo(() => (area ? (chats ?? []).filter((chat) => chat.area === area) : chats ?? []), [chats, area]);
+  const groups = useMemo(() => groupByArea(shown, search), [shown, search]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
@@ -23,12 +29,21 @@ export default function ChatsScreen() {
           <HText accessibilityRole="header" style={styles.title}>Chat</HText>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+            onPress={() => router.push({ pathname: '/chat/[id]', params: area ? { id: 'new', area } : { id: 'new' } })}
             style={({ pressed }) => [styles.newChat, pressed && styles.pressed]}
           >
             <HText style={styles.newChatLabel}>New chat</HText>
           </Pressable>
         </View>
+
+        {area ? (
+          <View style={styles.filter}>
+            <HText style={styles.filterText}>Only {areaName(area)}</HText>
+            <Pressable accessibilityRole="button" onPress={() => router.setParams({ area: undefined })} style={styles.filterClear}>
+              <HText style={styles.filterClearLabel}>Show all</HText>
+            </Pressable>
+          </View>
+        ) : null}
 
         <TextInput
           accessibilityLabel="Search chats"
@@ -45,13 +60,15 @@ export default function ChatsScreen() {
             <HText style={styles.note}>Could not load your chats. Tap to try again.</HText>
           </Pressable>
         )}
-        {chats?.length === 0 && (
-          <HText style={styles.note}>No chats yet. Start one, or open an area from Home.</HText>
+        {chats && shown.length === 0 && (
+          <HText style={styles.note}>
+            {area ? `No chats about ${areaName(area)} yet. Start one.` : 'No chats yet. Start one, or open an area from Home.'}
+          </HText>
         )}
 
-        {groups.map(({ area, items }) => (
-          <View key={area ?? 'none'} style={styles.group}>
-            <SectionLabel>{areaName(area)}</SectionLabel>
+        {groups.map(({ area: groupArea, items }) => (
+          <View key={groupArea ?? 'none'} style={styles.group}>
+            <SectionLabel>{areaName(groupArea)}</SectionLabel>
             <View style={styles.card}>
               {items.map((chat, index) => (
                 <Pressable
@@ -124,6 +141,10 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: hestia.colors.ink,
   },
+  filter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  filterText: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
+  filterClear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  filterClearLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   group: { gap: 6 },
   card: {
     backgroundColor: hestia.colors.surface,

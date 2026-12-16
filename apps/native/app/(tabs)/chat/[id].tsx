@@ -17,7 +17,7 @@ import {
   useStartChat,
   type ChatMessage,
 } from '@meals_client/core';
-import { areaName } from '../../../components/hestia/areas';
+import { useAreaName } from '../../../components/hestia/areas';
 import { BackIcon, FlameMark, SendIcon } from '../../../components/hestia/icons';
 import { HText } from '../../../components/hestia/Text';
 import { hestia } from '../../../theme/hestia';
@@ -30,6 +30,7 @@ export default function ChatScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; area?: string }>();
   const isNew = params.id === 'new';
+  const areaName = useAreaName();
   const area = params.area ?? null;
 
   const { data: chat, isError } = useChatConversation(isNew ? undefined : params.id);

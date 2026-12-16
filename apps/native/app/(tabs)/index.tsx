@@ -1,8 +1,8 @@
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@meals_client/core';
-import { AREAS, type Area } from '../../components/hestia/areas';
+import { useAreas } from '../../components/hestia/areas';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText, SectionLabel } from '../../components/hestia/Text';
 import { hestia } from '../../theme/hestia';
@@ -14,12 +14,8 @@ import { hestia } from '../../theme/hestia';
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const areas = useAreas();
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-
-  const openArea = (area: Area) => {
-    const href: Href = area.href ?? { pathname: '/chat/[id]', params: { id: 'new', area: area.key } };
-    router.push(href);
-  };
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
@@ -49,18 +45,18 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <SectionLabel>Areas</SectionLabel>
           <View style={styles.grid}>
-            {AREAS.map((area) => (
+            {areas.map((area) => (
               <Pressable
                 key={area.key}
                 accessibilityRole="button"
-                accessibilityLabel={area.href ? `Open ${area.name}` : `New chat in ${area.name}`}
-                onPress={() => openArea(area)}
+                accessibilityLabel={`Open ${area.name}`}
+                onPress={() => router.push(area.href)}
                 style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
               >
                 <area.Icon />
                 <View style={styles.tileText}>
                   <HText style={styles.tileName}>{area.name}</HText>
-                  <HText style={styles.tileHint}>{area.href ? 'Week plan and shop' : 'Ask Hestia'}</HText>
+                  <HText style={styles.tileHint} numberOfLines={1}>{area.hint}</HText>
                 </View>
               </Pressable>
             ))}

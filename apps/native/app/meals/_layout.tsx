@@ -1,7 +1,6 @@
 import { Slot, usePathname, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { BackIcon } from '../../components/hestia/icons';
+import { AreaHeader } from '../../components/hestia/AreaScreen';
 import { HText } from '../../components/hestia/Text';
 import { hestia } from '../../theme/hestia';
 
@@ -12,7 +11,7 @@ const SECTIONS = [
 ] as const;
 
 /**
- * The Meals area: a Hestia header with the Plan, Shop and Library sections, as in
+ * The Meals area: the area header with the Plan, Shop and Library sections, as in
  * the "Meals area" mockup. The header owns the top safe area, so the screens below start under it.
  */
 export default function MealsLayout() {
@@ -21,12 +20,7 @@ export default function MealsLayout() {
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top', 'left', 'right']} style={styles.header}>
-        <Pressable accessibilityRole="link" onPress={() => router.navigate('/')} style={styles.back}>
-          <BackIcon />
-          <HText style={styles.backLabel}>Home</HText>
-        </Pressable>
-        <HText accessibilityRole="header" style={styles.title}>Meals</HText>
+      <AreaHeader areaKey="meals" title="Meals">
         <View accessibilityRole="tablist" style={styles.sections}>
           {SECTIONS.map(({ href, label }) => {
             const active = pathname === href;
@@ -43,7 +37,7 @@ export default function MealsLayout() {
             );
           })}
         </View>
-      </SafeAreaView>
+      </AreaHeader>
       <View style={styles.body}>
         <Slot />
       </View>
@@ -53,10 +47,6 @@ export default function MealsLayout() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  header: { paddingHorizontal: hestia.gutter, gap: hestia.spacing.sm },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 12, minHeight: 32 },
-  backLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
-  title: { fontFamily: hestia.fonts.bold, fontSize: 28 },
   sections: {
     flexDirection: 'row',
     padding: 3,

@@ -22,6 +22,15 @@ export const queryKeys = {
     conversations: ['chat', 'conversations'] as const,
     conversation: (id: string) => ['chat', 'conversation', id] as const,
   },
+  areas: {
+    vehicles: ['areas', 'vehicles'] as const,
+    policies: ['areas', 'policies'] as const,
+    custom: ['areas', 'custom'] as const,
+    customArea: (key: string) => ['areas', 'custom', key] as const,
+    upcoming: ['areas', 'upcoming'] as const,
+    upcomingFor: (days: number) => ['areas', 'upcoming', days] as const,
+    calendarWeek: ['areas', 'calendarWeek'] as const,
+  },
   calendar: {
     authorized: ['calendar', 'authorized'] as const,
     list: ['calendar', 'list'] as const,

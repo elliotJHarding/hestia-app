@@ -128,6 +128,10 @@ function AuthGate() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="login" />
       <Stack.Screen name="meals" />
+      <Stack.Screen name="calendar/index" />
+      <Stack.Screen name="cars" />
+      <Stack.Screen name="insurance" />
+      <Stack.Screen name="areas/[key]" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />
       <Stack.Screen name="join/[uuid]" />
     </Stack>
