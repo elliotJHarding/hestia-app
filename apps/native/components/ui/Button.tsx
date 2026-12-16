@@ -1,16 +1,11 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  type ViewStyle,
-} from 'react-native';
-import { theme } from '../../theme';
+import { ActivityIndicator, Pressable, StyleSheet, type ViewStyle } from 'react-native';
+import { hestia } from '../../theme/hestia';
 import { AppText } from './AppText';
 
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  /** Filled accent (default) or a quiet outline for secondary actions. */
+  /** Ember fill for the main action (default), or a quiet outline for the others. */
   variant?: 'primary' | 'secondary';
   /** Show a spinner and block presses while an action is in flight. */
   loading?: boolean;
@@ -19,8 +14,8 @@ type ButtonProps = {
 };
 
 /**
- * The app's pill button. `primary` fills with the accent token; `secondary` is
- * an accent outline on the paper background. Loading swaps the label for a
+ * The Hestia button, as on the sign-in screen: `primary` fills with ember,
+ * `secondary` is an outline in the field colour. Loading swaps the label for a
  * spinner and disables the press, so callers drive one busy flag.
  */
 export function Button({
@@ -42,22 +37,14 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         isPrimary ? styles.primary : styles.secondary,
-        blocked && styles.blocked,
-        pressed && !blocked && styles.pressed,
+        (blocked || pressed) && styles.dimmed,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator
-          color={isPrimary ? theme.colors.paper : theme.colors.accent}
-        />
+        <ActivityIndicator color={isPrimary ? hestia.colors.surface : hestia.colors.inkSoft} />
       ) : (
-        <AppText
-          variant="bodyStrong"
-          color={isPrimary ? 'paper' : 'accent'}
-        >
-          {label}
-        </AppText>
+        <AppText style={isPrimary ? styles.primaryLabel : styles.secondaryLabel}>{label}</AppText>
       )}
     </Pressable>
   );
@@ -65,25 +52,15 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.xl,
-    borderRadius: 999,
+    minHeight: 44,
+    paddingHorizontal: hestia.spacing.lg,
+    borderRadius: hestia.radius.field,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
   },
-  primary: {
-    backgroundColor: theme.colors.accent,
-  },
-  secondary: {
-    backgroundColor: 'transparent',
-    borderColor: theme.colors.accent,
-    borderWidth: 1,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  blocked: {
-    opacity: 0.5,
-  },
+  primary: { backgroundColor: hestia.colors.ember },
+  secondary: { borderWidth: 1, borderColor: hestia.colors.field },
+  primaryLabel: { fontFamily: hestia.fonts.bold, color: hestia.colors.surface },
+  secondaryLabel: { fontFamily: hestia.fonts.semiBold, color: hestia.colors.inkSoft },
+  dimmed: { opacity: 0.6 },
 });

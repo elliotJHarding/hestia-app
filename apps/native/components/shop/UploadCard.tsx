@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { IngestReceiptRequestFormatEnum } from '@meals_client/core';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { AppText, Button, Card, TextField } from '../ui';
 
 type UploadCardProps = {
@@ -14,9 +14,9 @@ type UploadCardProps = {
 };
 
 /**
- * The receipt entry surface, mirroring apps/web's `.upload-card`. Three states:
+ * The receipt entry card. Three states:
  *
- *  - working: a quiet "reading the receipt…" card while the ingest runs;
+ *  - working: a quiet "Reading the receipt…" card while the ingest runs;
  *  - pasting: a multiline field plus cancel / ingest, sending TEXT format;
  *  - idle: the entry actions.
  *
@@ -56,9 +56,9 @@ export function UploadCard({ working, onIngest }: UploadCardProps) {
   if (working) {
     return (
       <Card style={styles.working}>
-        <AppText variant="display">reading the receipt…</AppText>
+        <AppText variant="subheading">Reading the receipt…</AppText>
         <AppText variant="caption" style={styles.workingSub}>
-          linking it to your week
+          Linking it to your week
         </AppText>
       </Card>
     );
@@ -77,12 +77,12 @@ export function UploadCard({ working, onIngest }: UploadCardProps) {
           numberOfLines={8}
           value={pastedText}
           onChangeText={setPastedText}
-          placeholder="paste the order email text here"
+          placeholder="Paste the order email text here"
         />
         <View style={styles.actions}>
-          <Button label="cancel" variant="secondary" onPress={cancel} style={styles.action} />
+          <Button label="Cancel" variant="secondary" onPress={cancel} style={styles.action} />
           <Button
-            label="ingest"
+            label="Add shop"
             disabled={pastedText.trim().length === 0}
             onPress={() => {
               onIngest(pastedText, IngestReceiptRequestFormatEnum.TEXT);
@@ -96,20 +96,20 @@ export function UploadCard({ working, onIngest }: UploadCardProps) {
   }
 
   // Idle: two ways in. The OS share sheet is the primary native entry (a user
-  // shares the order email straight into Grub — handled by app/share.tsx); these
-  // are the in-app entries. "pick a .eml file" reads a saved email as EML; "paste
+  // shares the order email straight into Hestia — handled by app/share.tsx); these
+  // are the in-app entries. "Pick a .eml file" reads a saved email as EML; "paste
   // the order email text" sends pasted body text as TEXT.
   return (
     <Card>
-      <Button label="pick a .eml file" onPress={pickEmlFile} />
+      <Button label="Pick a .eml file" onPress={pickEmlFile} />
       <Button
-        label="paste the order email text"
+        label="Paste the order email text"
         variant="secondary"
         onPress={() => setPasting(true)}
         style={styles.secondAction}
       />
       {pickError ? (
-        <AppText variant="body" color="error" style={styles.pickError}>
+        <AppText color="emberInk" style={styles.pickError}>
           {pickError}
         </AppText>
       ) : null}
@@ -122,20 +122,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   workingSub: {
-    marginTop: theme.spacing.xs,
+    marginTop: hestia.spacing.xs,
   },
   actions: {
     flexDirection: 'row',
-    gap: theme.spacing.sm,
-    marginTop: theme.spacing.md,
+    gap: hestia.spacing.sm,
+    marginTop: hestia.spacing.md,
   },
   action: {
     flex: 1,
   },
   secondAction: {
-    marginTop: theme.spacing.sm,
+    marginTop: hestia.spacing.sm,
   },
   pickError: {
-    marginTop: theme.spacing.sm,
+    marginTop: hestia.spacing.sm,
   },
 });

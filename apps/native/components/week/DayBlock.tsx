@@ -6,14 +6,16 @@ import {
   View,
 } from 'react-native';
 import type { CalendarEventDto, PlanDto } from '@elliotJHarding/meals-api';
-import { theme } from '../../theme';
-import { AppText } from '../ui';
+import { hestia } from '../../theme/hestia';
+import { AppText, cardRowStyle } from '../ui';
 
 type DayBlockProps = {
   date: Date;
   isToday: boolean;
-  /** First row in the week — no top rule above it (mirrors web's `.day-block + .day-block`). */
+  /** First row of the week card: it carries the card's top edge. */
   isFirst: boolean;
+  /** Last row of the week card: it carries the card's bottom edge. */
+  isLast: boolean;
   mode: 'meals' | 'calendar';
   plan?: PlanDto;
   onAdd?: (text: string) => void;
@@ -28,16 +30,16 @@ const eventTime = (time: Date): string =>
   new Date(time).toLocaleTimeString('en-gb', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /**
- * One dated day row of the week: a fixed-width date column (day-of-week + number)
- * and the free-text entries for that day, each removable, plus an inline
- * add-a-meal affordance.
+ * One dated day row of the week card, as in the "Meals area" mockup: a narrow
+ * date column (day of week and number) and the free-text entries for that day,
+ * each removable, plus an inline "Add a meal" control. The rows together draw one white card.
  *
- * Mirrors apps/web DayBlock: tapping "add a meal" reveals an inline input;
+ * A tap on "Add a meal" shows an inline input;
  * committing on submit/blur fires `onAdd`, Escape cancels. Empty trimmed text is
  * dropped without a save. The entry `key` matches web (`id ?? freeText-index`)
  * so optimistic rows with no id still key cleanly.
  */
-export function DayBlock({ date, plan, isToday, isFirst, mode, onAdd, onRemove, events = [] }: DayBlockProps) {
+export function DayBlock({ date, plan, isToday, isFirst, isLast, mode, onAdd, onRemove, events = [] }: DayBlockProps) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
 
@@ -53,12 +55,9 @@ export function DayBlock({ date, plan, isToday, isFirst, mode, onAdd, onRemove, 
   const planMeals = plan?.planMeals ?? [];
 
   return (
-    <View style={[styles.block, !isFirst && styles.blockDivided]}>
+    <View style={[cardRowStyle({ isFirst, isLast }), styles.block]}>
       <View style={styles.dayLabel}>
-        <AppText
-          variant="caption"
-          style={[styles.dow, isToday && styles.todayText]}
-        >
+        <AppText style={[styles.dow, isToday && styles.todayText]}>
           {DOW[date.getDay()]}
         </AppText>
         <AppText style={[styles.num, isToday && styles.todayText]}>
@@ -72,7 +71,7 @@ export function DayBlock({ date, plan, isToday, isFirst, mode, onAdd, onRemove, 
           {events.map((event, index) => (
             <View
               key={`${event.name}-${index}`}
-              style={[styles.eventChip, { backgroundColor: event.colour ?? theme.colors.paperRaised }]}
+              style={[styles.eventChip, { backgroundColor: event.colour ?? hestia.colors.chip }]}
             >
               {!event.allDay && event.time != null ? (
                 <AppText style={[styles.eventTime, event.textColour ? { color: event.textColour } : null]}>
@@ -113,8 +112,8 @@ export function DayBlock({ date, plan, isToday, isFirst, mode, onAdd, onRemove, 
             <TextInput
               autoFocus
               value={draft}
-              placeholder="what's cooking?"
-              placeholderTextColor={theme.colors.inkFaint}
+              placeholder="What's cooking?"
+              placeholderTextColor={hestia.colors.muted}
               onChangeText={setDraft}
               onBlur={commit}
               onSubmitEditing={commit}
@@ -129,9 +128,8 @@ export function DayBlock({ date, plan, isToday, isFirst, mode, onAdd, onRemove, 
             onPress={() => setAdding(true)}
             style={({ pressed }) => [styles.addEntry, pressed && styles.addEntryPressed]}
           >
-            <AppText style={styles.addPlus}>+</AppText>
             <AppText style={styles.addLabel}>
-              {planMeals.length === 0 ? 'add a meal' : 'add another'}
+              {planMeals.length === 0 ? '+ Add a meal' : '+ Add another'}
             </AppText>
           </Pressable>
         )}
@@ -144,39 +142,30 @@ export function DayBlock({ date, plan, isToday, isFirst, mode, onAdd, onRemove, 
 const styles = StyleSheet.create({
   block: {
     flexDirection: 'row',
-    gap: 14,
-    paddingTop: 14,
-    paddingBottom: 10,
-  },
-  blockDivided: {
-    borderTopColor: theme.colors.rule,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: hestia.spacing.md,
+    paddingVertical: 10,
   },
   dayLabel: {
-    width: 56,
-    alignItems: 'center',
-    paddingTop: 2,
+    width: 36,
+    paddingTop: 4,
   },
   dow: {
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 10,
-    letterSpacing: 1.8,
-    color: theme.colors.inkFaded,
+    fontFamily: hestia.fonts.bold,
+    fontSize: 12,
+    color: hestia.colors.muted,
   },
   num: {
-    fontFamily: theme.fonts.displayMedium,
-    fontSize: 29,
-    lineHeight: 33,
-    color: theme.colors.ink,
+    fontFamily: hestia.fonts.bold,
+    fontSize: 17,
   },
   todayText: {
-    color: theme.colors.accent,
+    color: hestia.colors.ink,
   },
   todayUnderline: {
-    width: 22,
+    width: 18,
     height: 3,
     borderRadius: 2,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: hestia.colors.ink,
     marginTop: 2,
   },
   entries: {
@@ -186,80 +175,62 @@ const styles = StyleSheet.create({
   entryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingTop: 7,
-    paddingBottom: 6,
-    borderBottomColor: theme.colors.rule,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: hestia.spacing.sm,
+    minHeight: 36,
   },
   eventChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: hestia.spacing.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    marginVertical: 4,
-    borderRadius: 8,
+    marginVertical: 3,
+    borderRadius: hestia.radius.control,
   },
   eventTime: {
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 14,
-    color: theme.colors.ink,
+    fontFamily: hestia.fonts.semiBold,
+    fontSize: 13,
   },
   eventName: {
     flex: 1,
-    fontSize: 16,
-    color: theme.colors.ink,
+    fontSize: 14,
   },
   linkedDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: theme.colors.sage,
+    backgroundColor: hestia.colors.muted,
   },
   entryText: {
     flex: 1,
-    fontSize: 17,
-    color: theme.colors.ink,
   },
   remove: {
     paddingHorizontal: 6,
     paddingVertical: 4,
-    opacity: 0.7,
   },
   removePressed: {
-    opacity: 1,
+    opacity: 0.6,
   },
   removeGlyph: {
     fontSize: 18,
     lineHeight: 18,
-    color: theme.colors.inkFaint,
+    color: hestia.colors.dashed,
   },
   input: {
     flex: 1,
-    fontFamily: theme.fonts.body,
-    fontSize: 17,
-    color: theme.colors.ink,
+    fontFamily: hestia.fonts.regular,
+    fontSize: 15,
+    color: hestia.colors.ink,
     padding: 0,
   },
   addEntry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 7,
-    paddingBottom: 6,
+    minHeight: 36,
+    justifyContent: 'center',
   },
   addEntryPressed: {
-    opacity: 0.7,
-  },
-  addPlus: {
-    fontFamily: theme.fonts.display,
-    fontSize: 19,
-    lineHeight: 19,
-    color: theme.colors.inkFaint,
+    opacity: 0.6,
   },
   addLabel: {
-    fontSize: 17,
-    color: theme.colors.inkFaint,
+    color: hestia.colors.muted,
   },
 });

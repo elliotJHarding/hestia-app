@@ -16,21 +16,9 @@ import { apiClientConfig, authAdapters } from '../platform/nativePlatform';
 import { onReauthRequired } from '../platform/reauth';
 import { takePendingJoin } from '../platform/pendingJoin';
 
-// Granular @expo-google-fonts subpath imports — the form documented for the
-// SDK-56-era packages. These names double as the React Native font-family
-// strings used in styles (e.g. fontFamily: 'Lora_700Bold'); the theme bridge
-// maps core's CSS font stacks onto exactly these names.
-import { useFonts } from '@expo-google-fonts/lora/useFonts';
-import { Lora_400Regular } from '@expo-google-fonts/lora/400Regular';
-import { Lora_500Medium } from '@expo-google-fonts/lora/500Medium';
-import { Lora_600SemiBold } from '@expo-google-fonts/lora/600SemiBold';
-import { Lora_700Bold } from '@expo-google-fonts/lora/700Bold';
-import { Montserrat_400Regular } from '@expo-google-fonts/montserrat/400Regular';
-import { Montserrat_500Medium } from '@expo-google-fonts/montserrat/500Medium';
-import { Montserrat_600SemiBold } from '@expo-google-fonts/montserrat/600SemiBold';
-import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
-// Figtree is the Hestia shell's typeface (theme/hestia.ts); Lora and Montserrat
-// stay for the Meals area screens until they are restyled.
+// The Hestia typefaces (theme/hestia.ts). Each import name is also the React
+// Native font-family string that styles use, for example 'Figtree_700Bold'.
+import { useFonts } from '@expo-google-fonts/figtree/useFonts';
 import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
 import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
 import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
@@ -44,23 +32,12 @@ import { Marcellus_400Regular } from '@expo-google-fonts/marcellus/400Regular';
 const queryClient = createQueryClient();
 
 // Hold the splash screen until the fonts are ready, so no screen flashes in the
-// system font before swapping to Lora/Montserrat.
+// system font before it changes to Figtree.
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  // Every weight the theme bridge's font roles reference (theme/fonts.ts:
-  // fontRoles) is loaded here, so role === loaded-weight exactly — no role can
-  // silently fall back to the system font. Lora 400/500/600/700 back display*,
-  // Montserrat 400/500/600/700 back body*.
+  // Every weight in hestiaFonts is loaded here, so no style falls back to the system font.
   const [fontsLoaded, fontError] = useFonts({
-    Lora_400Regular,
-    Lora_500Medium,
-    Lora_600SemiBold,
-    Lora_700Bold,
-    Montserrat_400Regular,
-    Montserrat_500Medium,
-    Montserrat_600SemiBold,
-    Montserrat_700Bold,
     Figtree_400Regular,
     Figtree_500Medium,
     Figtree_600SemiBold,

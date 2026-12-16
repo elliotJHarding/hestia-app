@@ -1,41 +1,35 @@
 import { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { AppText } from './AppText';
 
-/**
- * Centred spinner for the brief window while a screen's query resolves.
- * Fills its parent so it can drop straight into a Screen's content area.
- */
+/** Centred spinner for the short time while a screen's query resolves. */
 export function LoadingState() {
   return (
     <View style={styles.center}>
-      <ActivityIndicator color={theme.colors.accent} />
+      <ActivityIndicator color={hestia.colors.muted} />
     </View>
   );
 }
 
 type EmptyStateProps = {
-  /** What's absent, e.g. "No meals planned yet." */
+  /** What is absent, for example "No meals planned yet." */
   title: string;
-  /** Optional one-line nudge on how to fill it. */
+  /** Optional one line on how to fill it. */
   message?: string;
-  /** Optional action (e.g. a Button) rendered below the message. */
+  /** Optional action (for example a Button) below the message. */
   children?: ReactNode;
 };
 
-/**
- * Centred empty placeholder for a screen or list with no data — the resting
- * state before the user adds their first meal / receipt / library item.
- */
+/** Centred placeholder for a screen or list with no data. */
 export function EmptyState({ title, message, children }: EmptyStateProps) {
   return (
     <View style={styles.center}>
-      <AppText variant="display" style={styles.title}>
+      <AppText variant="subheading" style={styles.text}>
         {title}
       </AppText>
       {message ? (
-        <AppText variant="caption" style={styles.message}>
+        <AppText variant="caption" style={[styles.text, styles.message]}>
           {message}
         </AppText>
       ) : null}
@@ -45,20 +39,8 @@ export function EmptyState({ title, message, children }: EmptyStateProps) {
 }
 
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: theme.spacing.xl,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  message: {
-    textAlign: 'center',
-    marginTop: theme.spacing.sm,
-  },
-  action: {
-    marginTop: theme.spacing.lg,
-  },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: hestia.spacing.xxl },
+  text: { textAlign: 'center' },
+  message: { marginTop: hestia.spacing.sm },
+  action: { marginTop: hestia.spacing.xl, gap: hestia.spacing.sm, alignItems: 'center' },
 });

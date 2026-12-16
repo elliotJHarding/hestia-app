@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { AppText } from '../ui';
 
 type AvatarProps = {
@@ -11,12 +11,11 @@ type AvatarProps = {
 };
 
 /**
- * Round profile avatar — the native port of apps/web Avatar.
+ * Round profile avatar.
  *
  * Renders the Google profile picture when present, falling back to the name's
  * initials when there is no URL or the image fails to load (Google profile URLs
- * expire, exactly the web fallback). The circle, ring and initials all draw
- * from the shared palette so it moves with the theme.
+ * expire).
  */
 export function Avatar({ pictureUrl, name, size = 40 }: AvatarProps) {
   const [broken, setBroken] = useState(false);
@@ -38,11 +37,7 @@ export function Avatar({ pictureUrl, name, size = 40 }: AvatarProps) {
       accessibilityLabel={name}
       style={[styles.avatar, styles.initials, dimension]}
     >
-      <AppText
-        variant="bodyStrong"
-        color="accent"
-        style={{ fontSize: size * 0.4 }}
-      >
+      <AppText style={[styles.initialsText, { fontSize: size * 0.4 }]}>
         {initialsOf(name)}
       </AppText>
     </View>
@@ -51,7 +46,7 @@ export function Avatar({ pictureUrl, name, size = 40 }: AvatarProps) {
 
 /**
  * First letters of the first two words: "Alex Harding" -> "AH", "Alex" -> "A",
- * empty -> "?". Mirrors the web Avatar's initials rule exactly.
+ * empty -> "?".
  */
 function initialsOf(name?: string): string {
   const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -65,7 +60,10 @@ function initialsOf(name?: string): string {
 
 const styles = StyleSheet.create({
   avatar: {
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: hestia.colors.rule,
+  },
+  initialsText: {
+    fontFamily: hestia.fonts.bold,
   },
   initials: {
     alignItems: 'center',

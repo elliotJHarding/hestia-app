@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Grub",
+    "name": "Hestia",
     "slug": "grub",
     "version": "0.1.1",
     "orientation": "portrait",
@@ -20,7 +20,7 @@
       "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#f3f4ed"
+        "backgroundColor": "#f6f3ee"
       },
       "edgeToEdgeEnabled": true
     },

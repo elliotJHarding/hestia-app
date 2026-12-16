@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { type ReceiptIngestionResultDto } from '@elliotJHarding/meals-api';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { AppText, Card } from '../ui';
 
 type IngestionResultProps = {
@@ -8,12 +8,9 @@ type IngestionResultProps = {
 };
 
 /**
- * The post-ingest summary, mirroring apps/web's `.ingestion-result`: a headline
+ * The post-ingest summary: a headline
  * of item count and receipt total, then one row per linked meal (flagging new
  * library meals and confidence), and a tail count of items not tied to a meal.
- *
- * Web animates this in with framer-motion; native drops the animation (no DOM
- * motion lib in this app) and keeps the same information and order.
  */
 export function IngestionResult({ result }: IngestionResultProps) {
   const itemCount = result.receipt?.groceryItems?.length ?? 0;
@@ -23,9 +20,9 @@ export function IngestionResult({ result }: IngestionResultProps) {
 
   return (
     <View style={styles.section}>
-      <AppText variant="display">
+      <AppText variant="heading">
         {itemCount} items ·{' '}
-        {total != null ? `£${total.toFixed(2)}` : 'receipt read'}
+        {total != null ? `£${total.toFixed(2)}` : 'Receipt read'}
       </AppText>
 
       {linkedMeals.map((link) => (
@@ -33,9 +30,7 @@ export function IngestionResult({ result }: IngestionResultProps) {
           <View style={styles.mealHead}>
             <AppText variant="bodyStrong">{link.mealName}</AppText>
             {link.newMeal ? (
-              <AppText variant="caption" color="accent">
-                new in library
-              </AppText>
+              <AppText style={styles.newTag}>NEW IN LIBRARY</AppText>
             ) : null}
           </View>
           <AppText variant="caption">
@@ -47,7 +42,7 @@ export function IngestionResult({ result }: IngestionResultProps) {
 
       {unlinkedCount > 0 ? (
         <AppText variant="caption" style={styles.unlinked}>
-          {unlinkedCount} items not tied to meals (snacks, staples, household)
+          {unlinkedCount} items not linked to meals (snacks, staples, household)
         </AppText>
       ) : null}
     </View>
@@ -56,18 +51,24 @@ export function IngestionResult({ result }: IngestionResultProps) {
 
 const styles = StyleSheet.create({
   section: {
-    gap: theme.spacing.sm,
+    gap: hestia.spacing.sm,
   },
   meal: {
-    gap: theme.spacing.xs,
+    gap: hestia.spacing.xs,
   },
   mealHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: theme.spacing.sm,
+    gap: hestia.spacing.sm,
+  },
+  newTag: {
+    fontFamily: hestia.fonts.bold,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    color: hestia.colors.muted,
   },
   unlinked: {
-    marginTop: theme.spacing.xs,
+    marginTop: hestia.spacing.xs,
   },
 });

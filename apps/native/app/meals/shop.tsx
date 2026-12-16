@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type ReceiptDto, type ReceiptIngestionResultDto } from '@elliotJHarding/meals-api';
 import {
   useReceipts,
@@ -8,26 +7,24 @@ import {
   ingestErrorMessage,
   type IngestReceiptRequestFormatEnum,
 } from '@meals_client/core';
-import { theme } from '../../theme';
-import { AppText, LoadingState, MEALS_AREA_EDGES, Screen } from '../../components/ui';
+import { hestia } from '../../theme/hestia';
+import { AppText, cardRowStyle, LoadingState, MEALS_AREA_EDGES, Screen } from '../../components/ui';
+import { SectionLabel } from '../../components/hestia/Text';
 import { UploadCard } from '../../components/shop/UploadCard';
 import { IngestionResult } from '../../components/shop/IngestionResult';
 
 /**
- * Shop — receipt ingestion plus the past-receipts list, the native port of
- * apps/web ShopView.
+ * Shop: receipt ingestion and the list of past receipts.
  *
  * Server state comes entirely from core: `useReceipts` for the list and
  * `useIngestReceipt` for the upload. The list re-fetches itself after a
  * successful ingest (the mutation invalidates ['receipts']); a list fetch error
  * is benign (an empty list), matching the web view's `data: receipts = []`.
  *
- * The whole screen is one FlatList of past receipts — the header carries the
- * title, the upload card, any ingest error, and the result summary — so it
- * scrolls as a unit and clears the bottom tab bar.
+ * The whole screen is one FlatList of past receipts. Its header holds the
+ * upload card, any ingest error and the result summary, so it scrolls as a unit.
  */
 export default function ShopScreen() {
-  const insets = useSafeAreaInsets();
   // A list-fetch failure is non-fatal: receipts stays [] (an empty list is
   // acceptable, matching web's `data: receipts = []`), so we don't read isError.
   const { data: receipts = [], isLoading } = useReceipts();
@@ -50,23 +47,16 @@ export default function ShopScreen() {
     }
   };
 
-  // The bottom tab bar is a fixed nav height plus the safe-area inset (see
-  // (tabs)/_layout.tsx); pad the list by that so the last row clears it.
-  const bottomClearance = theme.layout.navHeight + insets.bottom + theme.spacing.lg;
-
   const header = (
     <View style={styles.header}>
-      <AppText variant="displayLarge">Shop</AppText>
-      <AppText variant="caption" style={styles.subtitle}>
-        drop in the order email after each shop
-      </AppText>
+      <AppText variant="caption">Add the order email after each shop.</AppText>
 
       <View style={styles.uploadBlock}>
         <UploadCard working={working} onIngest={ingest} />
       </View>
 
       {errorMessage ? (
-        <AppText variant="body" color="error" style={styles.error}>
+        <AppText color="emberInk" style={styles.error}>
           {errorMessage}
         </AppText>
       ) : null}
@@ -78,9 +68,9 @@ export default function ShopScreen() {
       ) : null}
 
       {receipts.length > 0 ? (
-        <AppText variant="caption" style={styles.pastShops}>
-          past shops
-        </AppText>
+        <View style={styles.pastShops}>
+          <SectionLabel>Past shops</SectionLabel>
+        </View>
       ) : null}
     </View>
   );
@@ -94,11 +84,10 @@ export default function ShopScreen() {
           data={receipts}
           keyExtractor={(receipt) => String(receipt.id)}
           ListHeaderComponent={header}
-          renderItem={({ item }) => <ReceiptRow receipt={item} />}
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: bottomClearance },
-          ]}
+          renderItem={({ item, index }) => (
+            <ReceiptRow receipt={item} isFirst={index === 0} isLast={index === receipts.length - 1} />
+          )}
+          contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -106,10 +95,12 @@ export default function ShopScreen() {
   );
 }
 
-function ReceiptRow({ receipt }: { receipt: ReceiptDto }) {
+type ReceiptRowProps = { receipt: ReceiptDto; isFirst: boolean; isLast: boolean };
+
+function ReceiptRow({ receipt, isFirst, isLast }: ReceiptRowProps) {
   return (
-    <View style={styles.row}>
-      <AppText variant="body" style={styles.rowDate}>
+    <View style={[cardRowStyle({ isFirst, isLast }), styles.row]}>
+      <AppText style={styles.rowDate}>
         {receipt.orderDate ? String(receipt.orderDate) : '—'}
       </AppText>
       <AppText variant="caption" style={styles.rowItems}>
@@ -124,40 +115,35 @@ function ReceiptRow({ receipt }: { receipt: ReceiptDto }) {
 
 const styles = StyleSheet.create({
   listContent: {
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.sm,
+    paddingHorizontal: hestia.gutter,
+    paddingTop: hestia.spacing.lg,
+    paddingBottom: hestia.spacing.xxl,
   },
   header: {
-    marginBottom: theme.spacing.sm,
-  },
-  subtitle: {
-    marginTop: theme.spacing.xs,
+    marginBottom: hestia.spacing.sm,
   },
   uploadBlock: {
-    marginTop: theme.spacing.lg,
+    marginTop: hestia.spacing.md,
   },
   error: {
-    marginTop: theme.spacing.md,
+    marginTop: hestia.spacing.md,
   },
   resultBlock: {
-    marginTop: theme.spacing.xl,
+    marginTop: hestia.spacing.xl,
   },
   pastShops: {
-    marginTop: theme.spacing.xl,
-    marginBottom: theme.spacing.xs,
+    marginTop: hestia.spacing.xl,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: theme.spacing.md,
-    borderBottomColor: theme.colors.rule,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: hestia.spacing.md,
   },
   rowDate: {
     flex: 1,
   },
   rowItems: {
-    marginHorizontal: theme.spacing.md,
+    marginHorizontal: hestia.spacing.md,
   },
   rowTotal: {
     minWidth: 64,

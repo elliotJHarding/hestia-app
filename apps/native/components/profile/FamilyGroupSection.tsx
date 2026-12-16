@@ -5,15 +5,16 @@ import {
   useFamilyGroup,
   useJoinFamilyGroup,
 } from '@meals_client/core';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { AppText, Button, Card, TextField } from '../ui';
+import { SectionLabel } from '../hestia/Text';
 import { Avatar } from './Avatar';
 
 type Mode = 'idle' | 'join';
 
 /**
- * The family-group block: who shares the week, plus invite-by-code and
- * join-by-code. Native port of apps/web ProfileView's FamilyGroupSection.
+ * The household's members, plus invite by code and join by code. The server
+ * calls the household a family group, so the hooks keep that name.
  *
  * Server state comes entirely from core: useFamilyGroup maps "no group" to
  * null (so members = group?.users ?? []), useCreateFamilyGroup lazily mints a
@@ -44,7 +45,7 @@ export function FamilyGroupSection() {
     const uuid = group?.uuid ?? (await createFamilyGroup.mutateAsync());
     if (!uuid) return;
     await Share.share({
-      message: `Join my Grub family group with this code: ${uuid}`,
+      message: `Join my household on Hestia with this code: ${uuid}`,
     });
   };
 
@@ -69,12 +70,12 @@ export function FamilyGroupSection() {
 
   return (
     <View style={styles.section}>
-      <AppText variant="displaySmall">Family group</AppText>
+      <SectionLabel>Members</SectionLabel>
 
       <Card style={styles.members}>
         {members.length === 0 ? (
           <AppText variant="caption">
-            Just you for now — invite someone to share the week.
+            Only you for now. Invite someone to share the household.
           </AppText>
         ) : (
           members.map((member, index) => (
@@ -87,15 +88,15 @@ export function FamilyGroupSection() {
                 name={member.name}
                 size={36}
               />
-              <AppText variant="body">{member.name ?? 'Member'}</AppText>
+              <AppText variant="bodyStrong">{member.name ?? 'Member'}</AppText>
             </View>
           ))
         )}
       </Card>
 
       {isError ? (
-        <AppText variant="caption" color="error" style={styles.note}>
-          Could not load your family group.
+        <AppText variant="caption" color="emberInk">
+          Could not load your household.
         </AppText>
       ) : null}
 
@@ -148,31 +149,27 @@ export function FamilyGroupSection() {
 
 const styles = StyleSheet.create({
   section: {
-    marginTop: theme.spacing.xl,
-    gap: theme.spacing.md,
+    gap: hestia.spacing.sm,
   },
   members: {
-    gap: theme.spacing.none,
+    paddingVertical: 0,
   },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    gap: hestia.spacing.md,
+    paddingVertical: hestia.spacing.md,
   },
   memberDivider: {
-    borderTopColor: theme.colors.rule,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  note: {
-    marginTop: -theme.spacing.sm,
+    borderTopColor: hestia.colors.ruleSoft,
+    borderTopWidth: 1,
   },
   actions: {
-    gap: theme.spacing.sm,
+    gap: hestia.spacing.sm,
   },
   joinButtons: {
     flexDirection: 'row',
-    gap: theme.spacing.sm,
+    gap: hestia.spacing.sm,
   },
   action: {
     flex: 1,

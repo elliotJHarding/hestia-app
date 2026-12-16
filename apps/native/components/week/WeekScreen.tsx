@@ -7,7 +7,7 @@ import { Calendar, Meal, MEALS_AREA_EDGES, Screen } from '../ui';
 import { WeekBar } from './WeekBar';
 import { WeekList } from './WeekList';
 import { addDays, mondayOf, weeksBetween } from './dates';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 
 type Mode = 'meals' | 'calendar';
 
@@ -27,13 +27,12 @@ const SLOTS = 2 * HALF + 1;
 const RENDER_RADIUS = 1;
 
 /**
- * The Week screen — the app's home / daily-use surface, ported from apps/web's
- * WeekView. A fixed WeekBar (month + week controls) sits above a horizontally
- * swipeable body of weeks.
+ * The Plan screen of the Meals area. A fixed WeekBar (date range and week
+ * controls) sits above a horizontally swipeable body of weeks.
  *
  * Swipe is a `PagerView` over a fixed window of weeks centred on the week the
  * screen mounted in. `activeIndex` tracks the visible page and is the only
- * state; the chevrons and the "today" pill drive the pager with `setPage`, whose
+ * state; the chevrons and "Go to today" drive the pager with `setPage`, whose
  * `onPageSelected` echo simply updates `activeIndex`. There is no anchor,
  * recentre, or programmatic-snap suppression — navigation is fully declarative,
  * so "today" lands deterministically. Each page is a `WeekList` owning its own
@@ -87,8 +86,8 @@ export default function WeekScreen() {
         ))}
       </PagerView>
 
-      {/* Floating bottom-centre pill: meals (default) ⇄ calendar. Sits just
-          above the tab bar; the empty area passes touches through (box-none)
+      {/* Floating bottom-centre switch: meals (default) ⇄ calendar. Sits just
+          above the bottom edge; the empty area passes touches through (box-none)
           so only the pill itself is interactive. */}
       <View style={styles.modeSwitch} pointerEvents="box-none">
         <View style={styles.modeSwitchPill}>
@@ -99,7 +98,7 @@ export default function WeekScreen() {
             onPress={() => setMode('meals')}
             style={[styles.modeButton, mode === 'meals' && styles.modeButtonActive]}
           >
-            <Meal size={20} color={mode === 'meals' ? theme.colors.accent : theme.colors.inkFaded} />
+            <Meal size={20} color={mode === 'meals' ? hestia.colors.ink : hestia.colors.muted} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -108,7 +107,7 @@ export default function WeekScreen() {
             onPress={() => setMode('calendar')}
             style={[styles.modeButton, mode === 'calendar' && styles.modeButtonActive]}
           >
-            <Calendar size={20} color={mode === 'calendar' ? theme.colors.accent : theme.colors.inkFaded} />
+            <Calendar size={20} color={mode === 'calendar' ? hestia.colors.ink : hestia.colors.muted} />
           </Pressable>
         </View>
       </View>
@@ -127,31 +126,26 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: theme.spacing.lg,
+    bottom: hestia.spacing.xl,
     alignItems: 'center',
   },
+  // The same segmented control as the Meals sections, floating over the week.
   modeSwitchPill: {
     flexDirection: 'row',
-    gap: 2,
-    padding: 4,
-    borderRadius: 999,
-    backgroundColor: theme.colors.paperRaised,
-    borderColor: theme.colors.rule,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    padding: 3,
+    borderRadius: hestia.radius.field,
+    backgroundColor: hestia.colors.chip,
+    borderColor: hestia.colors.rule,
+    borderWidth: 1,
   },
   modeButton: {
-    width: 52,
-    height: 34,
+    width: 56,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 999,
+    borderRadius: hestia.radius.control,
   },
   modeButtonActive: {
-    backgroundColor: theme.colors.accentSoft,
+    backgroundColor: hestia.colors.surface,
   },
 });

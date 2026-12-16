@@ -1,59 +1,50 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import type { MealDto } from '@elliotJHarding/meals-api';
-import { theme } from '../../theme';
-import { AppText } from '../ui';
+import { hestia } from '../../theme/hestia';
+import { AppText, cardRowStyle } from '../ui';
 
 type MealRowProps = {
   meal: MealDto;
+  /** First row of the library card: it carries the card's top edge. */
+  isFirst: boolean;
+  /** Last row of the library card: it carries the card's bottom edge. */
+  isLast: boolean;
   expanded: boolean;
   onToggle: () => void;
 };
 
 /**
- * One library entry: the meal's name with an ingredient count, expanding on tap
- * to reveal its details line and ingredient list. Mirrors apps/web's
- * `.meal-card` — name in the display face, a dotted leader filling the gap to a
- * right-aligned count, and the name/count tinting to accent while expanded.
+ * One library entry, as a row of a white card: the meal's name and its
+ * ingredient count. A tap expands it to show its details line and its ingredients.
  *
- * The detail line composes the same fields web does (serves · effort · prep),
- * dropping any that are absent, since a library meal is built by ingestion and
- * may not carry all of them yet.
+ * The details line joins the fields that are present (serves · effort · prep),
+ * because ingestion builds a library meal and it may not have all of them yet.
  */
-export function MealRow({ meal, expanded, onToggle }: MealRowProps) {
+export function MealRow({ meal, isFirst, isLast, expanded, onToggle }: MealRowProps) {
   const ingredients = meal.ingredients ?? [];
   const details = [
-    meal.serves != null ? `serves ${meal.serves}` : null,
+    meal.serves != null ? `Serves ${meal.serves}` : null,
     meal.effort?.toLowerCase(),
     meal.prepTimeMinutes != null ? `${meal.prepTimeMinutes} min` : null,
   ]
     .filter(Boolean)
     .join(' · ');
 
-  const activeColor = expanded ? 'accent' : undefined;
-
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded }}
       onPress={onToggle}
-      style={styles.card}
+      style={[cardRowStyle({ isFirst, isLast }), styles.card]}
     >
       <View style={styles.row}>
-        {meal.image?.url ? (
-          <Image source={{ uri: meal.image.url }} style={styles.thumb} />
-        ) : null}
-        <AppText
-          variant="displaySmall"
-          color={activeColor}
-          style={styles.name}
-          numberOfLines={2}
-        >
+        {meal.image?.url ? <Image source={{ uri: meal.image.url }} style={styles.thumb} /> : null}
+        <AppText variant={expanded ? 'bodyStrong' : 'body'} style={styles.name} numberOfLines={2}>
           {meal.name}
         </AppText>
-        <View style={styles.leader} />
         {ingredients.length > 0 ? (
-          <AppText variant="displaySmall" color={activeColor ?? 'inkFaded'}>
-            {ingredients.length}
+          <AppText variant="caption">
+            {ingredients.length} {ingredients.length === 1 ? 'ingredient' : 'ingredients'}
           </AppText>
         ) : null}
       </View>
@@ -62,16 +53,11 @@ export function MealRow({ meal, expanded, onToggle }: MealRowProps) {
         <View style={styles.ingredients}>
           {details ? (
             <AppText variant="caption" style={styles.details}>
-              {details.toUpperCase()}
+              {details}
             </AppText>
           ) : null}
           {ingredients.map((ingredient) => (
-            <AppText
-              key={ingredient.id ?? ingredient.name}
-              variant="caption"
-              style={styles.ingredient}
-            >
-              {'·  '}
+            <AppText key={ingredient.id ?? ingredient.name} style={styles.ingredient}>
               {ingredient.name}
             </AppText>
           ))}
@@ -83,44 +69,30 @@ export function MealRow({ meal, expanded, onToggle }: MealRowProps) {
 
 const styles = StyleSheet.create({
   card: {
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.sm + 3,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.rule,
+    paddingVertical: hestia.spacing.md,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.sm + 2,
+    gap: hestia.spacing.md,
   },
   thumb: {
     width: 40,
     height: 40,
-    borderRadius: 6,
-    flexShrink: 0,
+    borderRadius: hestia.radius.control,
   },
   name: {
-    flexShrink: 1,
-  },
-  // The web leader is a dotted line filling the gap; RN has no dotted
-  // background, so this is a thin rule in the faint-ink tone — same role,
-  // flexing to push the count to the right edge.
-  leader: {
     flex: 1,
-    minWidth: 24,
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: theme.spacing.sm,
-    backgroundColor: theme.colors.inkFaint,
   },
   ingredients: {
-    paddingTop: theme.spacing.xs,
-    paddingLeft: theme.spacing.md,
+    paddingTop: hestia.spacing.sm,
+    gap: 2,
   },
   details: {
-    marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.xs,
+    marginBottom: hestia.spacing.xs,
   },
   ingredient: {
-    paddingVertical: 1,
+    fontSize: 14,
+    color: hestia.colors.inkSoft,
   },
 });

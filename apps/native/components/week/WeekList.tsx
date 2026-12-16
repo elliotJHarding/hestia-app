@@ -5,7 +5,7 @@ import { formatDate, queryKeys, useCalendarEvents, useWeekPlans } from '@meals_c
 import { AppText, Button, EmptyState, LoadingState } from '../ui';
 import { DayBlock } from './DayBlock';
 import { addDays } from './dates';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { credentialProvider } from '../../platform/nativePlatform';
 import { SignInCancelledError } from '../../platform/googleAuth';
 
@@ -42,6 +42,7 @@ function WeekListComponent({ weekStart, mode }: WeekListProps) {
           date={date}
           isToday={formatDate(date) === todayKey}
           isFirst={index === 0}
+          isLast={index === weekDates.length - 1}
           mode={mode}
           plan={mode === 'meals' ? planFor(date) : undefined}
           events={mode === 'calendar' ? eventsFor(date) : undefined}
@@ -75,7 +76,7 @@ function WeekListComponent({ weekStart, mode }: WeekListProps) {
           <AppText
             style={[styles.savingLabel, saveState === 'error' && styles.savingErrorLabel]}
           >
-            {saveState === 'saving' ? 'saving…' : "couldn't save"}
+            {saveState === 'saving' ? 'Saving…' : "Couldn't save"}
           </AppText>
         </View>
       ) : null}
@@ -118,7 +119,7 @@ function ConnectCalendarPrompt() {
     >
       <Button label="Connect Google" onPress={onConnect} loading={connecting} />
       {error ? (
-        <AppText variant="caption" color="error">
+        <AppText variant="caption" color="emberInk">
           {error}
         </AppText>
       ) : null}
@@ -143,34 +144,28 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   list: {
-    // Clear the floating mode-switch pill (which sits just above the tab bar)
-    // so the last day's last row is never hidden behind it.
-    paddingBottom: theme.spacing.xxl + 56,
+    // Clear the floating meals/calendar switch, so it never hides the last day.
+    paddingBottom: hestia.spacing.xxl + 64,
   },
   saving: {
     position: 'absolute',
-    top: theme.spacing.sm,
-    right: theme.spacing.md,
+    top: hestia.spacing.sm,
+    right: hestia.spacing.sm,
     zIndex: 20,
-    backgroundColor: theme.colors.paperRaised,
-    borderColor: theme.colors.rule,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    backgroundColor: hestia.colors.chip,
+    borderRadius: hestia.radius.control,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   savingError: {
-    backgroundColor: theme.colors.error,
-    borderColor: theme.colors.error,
+    backgroundColor: hestia.colors.emberWash,
   },
   savingLabel: {
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 11,
-    letterSpacing: 1.3,
-    textTransform: 'uppercase',
-    color: theme.colors.inkFaded,
+    fontFamily: hestia.fonts.semiBold,
+    fontSize: 12,
+    color: hestia.colors.muted,
   },
   savingErrorLabel: {
-    color: theme.colors.paper,
+    color: hestia.colors.emberInk,
   },
 });

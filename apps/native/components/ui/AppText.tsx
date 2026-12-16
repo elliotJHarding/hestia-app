@@ -1,71 +1,29 @@
 import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 
-/**
- * Type-scale variants. `display*` map to Lora (headings), `body*` to Montserrat
- * — the same role split core's `type` tokens carry. Each variant fixes a font
- * role (so weight === a loaded font, never a system fallback), a size and an
- * ink colour; pass `color`/`style` to override per use.
- */
-export type AppTextVariant =
-  | 'displayLarge'
-  | 'display'
-  | 'displaySmall'
-  | 'body'
-  | 'bodyStrong'
-  | 'caption';
+/** The type scale of the mockups, all in Figtree. */
+export type AppTextVariant = 'title' | 'heading' | 'subheading' | 'body' | 'bodyStrong' | 'caption';
 
 type AppTextProps = TextProps & {
   variant?: AppTextVariant;
-  /** Override the variant's default ink colour with any palette token. */
-  color?: keyof typeof theme.colors;
+  /** Override the variant's colour with a theme colour. */
+  color?: keyof typeof hestia.colors;
 };
 
 /**
- * The single text component for the app. Screens pick a `variant` rather than
- * hand-assembling fontFamily/fontSize/color, so the type scale stays in one place.
+ * Text on the Hestia type scale. Screens pick a `variant` rather than set
+ * fontFamily, fontSize and colour, so the scale stays in one place.
  */
-export function AppText({
-  variant = 'body',
-  color,
-  style,
-  ...rest
-}: AppTextProps) {
-  const colorStyle: TextStyle | undefined = color
-    ? { color: theme.colors[color] }
-    : undefined;
+export function AppText({ variant = 'body', color, style, ...rest }: AppTextProps) {
+  const colorStyle: TextStyle | undefined = color ? { color: hestia.colors[color] } : undefined;
   return <Text style={[styles[variant], colorStyle, style]} {...rest} />;
 }
 
 const styles = StyleSheet.create({
-  displayLarge: {
-    fontFamily: theme.fonts.displayBold,
-    fontSize: 32,
-    color: theme.colors.ink,
-  },
-  display: {
-    fontFamily: theme.fonts.displaySemiBold,
-    fontSize: 24,
-    color: theme.colors.ink,
-  },
-  displaySmall: {
-    fontFamily: theme.fonts.displayMedium,
-    fontSize: 18,
-    color: theme.colors.ink,
-  },
-  body: {
-    fontFamily: theme.fonts.body,
-    fontSize: 15,
-    color: theme.colors.ink,
-  },
-  bodyStrong: {
-    fontFamily: theme.fonts.bodySemiBold,
-    fontSize: 15,
-    color: theme.colors.ink,
-  },
-  caption: {
-    fontFamily: theme.fonts.body,
-    fontSize: 13,
-    color: theme.colors.inkFaded,
-  },
+  title: { fontFamily: hestia.fonts.bold, fontSize: 28, color: hestia.colors.ink },
+  heading: { fontFamily: hestia.fonts.bold, fontSize: 20, color: hestia.colors.ink },
+  subheading: { fontFamily: hestia.fonts.semiBold, fontSize: 17, color: hestia.colors.ink },
+  body: { fontFamily: hestia.fonts.regular, fontSize: 15, color: hestia.colors.ink },
+  bodyStrong: { fontFamily: hestia.fonts.semiBold, fontSize: 15, color: hestia.colors.ink },
+  caption: { fontFamily: hestia.fonts.regular, fontSize: 13, color: hestia.colors.muted },
 });

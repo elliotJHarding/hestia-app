@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth, useJoinFamilyGroup } from '@meals_client/core';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { AppText, Button, LoadingState, Screen } from '../../components/ui';
 import { setPendingJoin, takePendingJoin } from '../../platform/pendingJoin';
 
 /**
- * Join-a-family-group deep link — the target of `grub://join/<uuid>` (and, once
- * the domain association is provisioned in Phase 8, `https://grubplanner.co.uk/
- * join/<uuid>`). expo-router maps this file to both the in-app route /join/:uuid
+ * Join-a-household deep link (the server calls it a family group): the target of
+ * `grub://join/<uuid>` (and, once the domain association is provisioned in Phase 8,
+ * `https://grubplanner.co.uk/join/<uuid>`). expo-router maps this file to both the in-app route /join/:uuid
  * and the external deep link, with no manual linking config: the `grub://` prefix
  * is derived from app.json's `scheme`, and +native-intent.ts passes the path
  * through unchanged so expo-router resolves it here.
@@ -94,14 +94,14 @@ export default function JoinGroupScreen() {
     return (
       <Screen>
         <View style={styles.centred}>
-          <AppText variant="display">Could not join that group</AppText>
+          <AppText variant="heading">Could not join that household</AppText>
           <AppText variant="caption" style={styles.gap}>
             {uuid
-              ? 'The invite link did not work. Ask for a fresh one, or paste the code on your profile.'
+              ? 'The invite link did not work. Ask for a fresh one, or paste the code in Household.'
               : 'This invite link is missing its code.'}
           </AppText>
           <Button
-            label="Go to profile"
+            label="Go to Household"
             variant="secondary"
             onPress={() => router.replace('/(tabs)/household')}
             style={styles.gap}
@@ -116,7 +116,7 @@ export default function JoinGroupScreen() {
   return (
     <Screen>
       <View style={styles.centred}>
-        <AppText variant="display">Joining the group…</AppText>
+        <AppText variant="heading">Joining the household…</AppText>
         <View style={styles.gap}>
           <LoadingState />
         </View>
@@ -130,9 +130,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: theme.spacing.xl,
+    paddingHorizontal: hestia.spacing.xxl,
   },
   gap: {
-    marginTop: theme.spacing.md,
+    marginTop: hestia.spacing.lg,
   },
 });

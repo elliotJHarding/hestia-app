@@ -8,16 +8,16 @@ import {
   useCalendars,
   useUpdateActiveCalendars,
 } from '@meals_client/core';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { credentialProvider } from '../../platform/nativePlatform';
 import { SignInCancelledError } from '../../platform/googleAuth';
 import { AppText, Button, Card } from '../ui';
+import { SectionLabel } from '../hestia/Text';
 
 /**
  * The Google connection block: the offline-grant status and the calendars the
- * week reads. Native port of apps/web ProfileView's CalendarSection, reframed
- * around the offline grant because that is what the SPEC's nightly sweep and
- * the invalid_grant re-auth surface care about.
+ * week reads. It centres on the offline grant, because the nightly sweep and
+ * the invalid_grant re-auth surface depend on it.
  *
  * Status is core's useCalendarAuthorized — tri-state like web: undefined while
  * in flight (render no dot yet), then a boolean. Any error maps to false (not
@@ -71,17 +71,17 @@ export function GoogleConnectionSection() {
   return (
     <View style={styles.section}>
       <View style={styles.head}>
-        <AppText variant="displaySmall">Google</AppText>
+        <SectionLabel>Google</SectionLabel>
         {authorized !== undefined ? (
           <View style={styles.status}>
             <View
               style={[
                 styles.dot,
-                { backgroundColor: authorized ? theme.colors.accent : theme.colors.error },
+                { backgroundColor: authorized ? hestia.colors.ok : hestia.colors.emberInk },
               ]}
             />
-            <AppText variant="caption" color={authorized ? 'accent' : 'error'}>
-              {authorized ? 'connected' : 'not connected'}
+            <AppText style={[styles.statusLabel, { color: authorized ? hestia.colors.ok : hestia.colors.emberInk }]}>
+              {authorized ? 'Connected' : 'Not connected'}
             </AppText>
           </View>
         ) : null}
@@ -90,7 +90,7 @@ export function GoogleConnectionSection() {
       {authorized === false ? (
         <View style={styles.disconnected}>
           <AppText variant="caption">
-            Reconnect Google so the week can read your calendar and run AI features.
+            Reconnect Google so the week can show your calendar.
           </AppText>
           <Button
             label="Reconnect Google"
@@ -98,7 +98,7 @@ export function GoogleConnectionSection() {
             loading={connecting}
           />
           {connectError ? (
-            <AppText variant="caption" color="error">
+            <AppText variant="caption" color="emberInk">
               {connectError}
             </AppText>
           ) : null}
@@ -120,7 +120,7 @@ export function GoogleConnectionSection() {
               style={[styles.calendarRow, index > 0 && styles.calendarDivider]}
             >
               <View
-                style={[styles.swatch, { backgroundColor: calendar.colour ?? theme.colors.rule }]}
+                style={[styles.swatch, { backgroundColor: calendar.colour ?? hestia.colors.rule }]}
               />
               <AppText variant="body" style={styles.calendarName}>
                 {calendar.name ?? 'Calendar'}
@@ -148,8 +148,7 @@ export function GoogleConnectionSection() {
 
 const styles = StyleSheet.create({
   section: {
-    marginTop: theme.spacing.xl,
-    gap: theme.spacing.md,
+    gap: hestia.spacing.sm,
   },
   head: {
     flexDirection: 'row',
@@ -159,7 +158,11 @@ const styles = StyleSheet.create({
   status: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.xs,
+    gap: hestia.spacing.xs,
+  },
+  statusLabel: {
+    fontFamily: hestia.fonts.semiBold,
+    fontSize: 13,
   },
   dot: {
     width: 8,
@@ -167,20 +170,20 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   disconnected: {
-    gap: theme.spacing.sm,
+    gap: hestia.spacing.sm,
   },
   calendarList: {
-    gap: theme.spacing.none,
+    paddingVertical: 0,
   },
   calendarRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    gap: hestia.spacing.md,
+    minHeight: 48,
   },
   calendarDivider: {
-    borderTopColor: theme.colors.rule,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: hestia.colors.ruleSoft,
+    borderTopWidth: 1,
   },
   swatch: {
     width: 14,
@@ -198,16 +201,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleOn: {
-    backgroundColor: theme.colors.accent,
+    backgroundColor: hestia.colors.ink,
   },
   toggleOff: {
-    backgroundColor: theme.colors.rule,
+    backgroundColor: hestia.colors.field,
   },
   knob: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: theme.colors.paper,
+    backgroundColor: hestia.colors.surface,
   },
   knobOn: {
     alignSelf: 'flex-end',

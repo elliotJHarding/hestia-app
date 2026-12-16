@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { useMeals } from '@meals_client/core';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 import { AppText, EmptyState, LoadingState, MEALS_AREA_EDGES, Screen } from '../../components/ui';
 import { MealRow } from '../../components/library/MealRow';
 
 /**
- * The meal library (mirrors apps/web's LibraryView). A read-mostly list of the
- * meals ingestion has gathered, sorted alphabetically. The sort and all server
+ * The meal library: a read-mostly list, in one card, of the meals that
+ * ingestion has gathered, sorted alphabetically. The sort and all server
  * state come from core's `useMeals` — this screen owns only which row is
  * expanded.
  */
@@ -29,8 +29,8 @@ export default function LibraryScreen() {
     return (
       <Screen edges={MEALS_AREA_EDGES}>
         <EmptyState
-          title="Couldn't open the library."
-          message="Something went wrong fetching your meals. Pull back in a moment."
+          title="Could not open the library"
+          message="Something went wrong while loading your meals. Try again in a moment."
         />
       </Screen>
     );
@@ -41,10 +41,9 @@ export default function LibraryScreen() {
   if (library.length === 0) {
     return (
       <Screen edges={MEALS_AREA_EDGES}>
-        <Header count={0} />
         <EmptyState
-          title="An empty larder."
-          message="Meals you write into the week will gather here on their own — no filing required."
+          title="No meals yet"
+          message="Meals that you add to the week show here."
         />
       </Screen>
     );
@@ -56,11 +55,13 @@ export default function LibraryScreen() {
         data={library}
         keyExtractor={(meal) => String(meal.id ?? meal.name)}
         ListHeaderComponent={<Header count={library.length} />}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const id = item.id ?? null;
           return (
             <MealRow
               meal={item}
+              isFirst={index === 0}
+              isLast={index === library.length - 1}
               expanded={expandedId !== null && expandedId === id}
               onToggle={() =>
                 setExpandedId((current) => (current === id ? null : id))
@@ -75,31 +76,22 @@ export default function LibraryScreen() {
   );
 }
 
-/** Title + count line, matching web's `.week-header` / `.week-subtitle`. */
+/** The count above the list. The Meals header already names the section. */
 function Header({ count }: { count: number }) {
   return (
-    <View style={styles.header}>
-      <AppText variant="displayLarge">Library</AppText>
-      <AppText variant="caption" style={styles.subtitle}>
-        {count === 0
-          ? 'NOTHING IN HERE YET'
-          : `${count} MEALS YOU COOK`}
-      </AppText>
-    </View>
+    <AppText variant="caption" style={styles.header}>
+      {count} meals you cook
+    </AppText>
   );
 }
 
 const styles = StyleSheet.create({
   listContent: {
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.xxl,
+    paddingHorizontal: hestia.gutter,
+    paddingTop: hestia.spacing.lg,
+    paddingBottom: hestia.spacing.xxl,
   },
   header: {
-    marginBottom: theme.spacing.sm,
-  },
-  subtitle: {
-    marginTop: theme.spacing.xs,
-    letterSpacing: 1.4,
+    marginBottom: hestia.spacing.sm,
   },
 });

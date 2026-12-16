@@ -1,6 +1,6 @@
 import type { ColorValue } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { theme } from '../../theme';
+import { hestia } from '../../theme/hestia';
 
 /**
  * Line icons for the native shell, ported from apps/web's hand-drawn SVGs so the
@@ -25,7 +25,7 @@ const stroke = {
 };
 
 /** Week tab — calendar (BottomNav.tsx). */
-export function Calendar({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1.8 }: IconProps) {
+export function Calendar({ size = 24, color = hestia.colors.muted, strokeWidth = 1.8 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x={3} y={5} width={18} height={16} rx={2} stroke={color} strokeWidth={strokeWidth} {...stroke} />
@@ -35,7 +35,7 @@ export function Calendar({ size = 24, color = theme.colors.inkFaded, strokeWidth
 }
 
 /** Meals side of the Week mode-switch — fork + spoon (matches apps/web WeekView). */
-export function Meal({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1.8 }: IconProps) {
+export function Meal({ size = 24, color = hestia.colors.muted, strokeWidth = 1.8 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M5 3v8a2 2 0 0 0 4 0V3M7 11v10" stroke={color} strokeWidth={strokeWidth} {...stroke} />
@@ -50,7 +50,7 @@ export function Meal({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1
 }
 
 /** Library tab — open book (BottomNav.tsx). */
-export function Book({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1.8 }: IconProps) {
+export function Book({ size = 24, color = hestia.colors.muted, strokeWidth = 1.8 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" stroke={color} strokeWidth={strokeWidth} {...stroke} />
@@ -60,7 +60,7 @@ export function Book({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1
 }
 
 /** Shop tab — shopping bag/trolley (BottomNav.tsx). */
-export function Cart({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1.8 }: IconProps) {
+export function Cart({ size = 24, color = hestia.colors.muted, strokeWidth = 1.8 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" stroke={color} strokeWidth={strokeWidth} {...stroke} />
@@ -70,7 +70,7 @@ export function Cart({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1
 }
 
 /** Profile tab fallback when there is no user avatar — matches the tab line weight. */
-export function Person({ size = 24, color = theme.colors.inkFaded, strokeWidth = 1.8 }: IconProps) {
+export function Person({ size = 24, color = hestia.colors.muted, strokeWidth = 1.8 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx={12} cy={8} r={4} stroke={color} strokeWidth={strokeWidth} {...stroke} />
@@ -80,7 +80,7 @@ export function Person({ size = 24, color = theme.colors.inkFaded, strokeWidth =
 }
 
 /** Previous-week chevron (WeekView.tsx) — drawn at weight 2 like web. */
-export function ChevronLeft({ size = 24, color = theme.colors.inkFaded, strokeWidth = 2 }: IconProps) {
+export function ChevronLeft({ size = 24, color = hestia.colors.muted, strokeWidth = 2 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M15 6l-6 6 6 6" stroke={color} strokeWidth={strokeWidth} {...stroke} />
@@ -89,7 +89,7 @@ export function ChevronLeft({ size = 24, color = theme.colors.inkFaded, strokeWi
 }
 
 /** Next-week chevron (WeekView.tsx). */
-export function ChevronRight({ size = 24, color = theme.colors.inkFaded, strokeWidth = 2 }: IconProps) {
+export function ChevronRight({ size = 24, color = hestia.colors.muted, strokeWidth = 2 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M9 6l6 6-6 6" stroke={color} strokeWidth={strokeWidth} {...stroke} />

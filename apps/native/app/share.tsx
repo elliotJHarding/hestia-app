@@ -9,7 +9,7 @@ import {
   ingestErrorMessage,
   IngestReceiptRequestFormatEnum,
 } from '@meals_client/core';
-import { theme } from '../theme';
+import { hestia } from '../theme/hestia';
 import { AppText, Button, Card, LoadingState, Screen } from '../components/ui';
 import { IngestionResult } from '../components/shop/IngestionResult';
 
@@ -105,11 +105,11 @@ export default function ShareScreen() {
     return (
       <Screen>
         <View style={styles.centred}>
-          <AppText variant="display">Nothing shared</AppText>
+          <AppText variant="heading">Nothing shared</AppText>
           <AppText variant="caption" style={styles.gap}>
-            share an order email into Grub to add a shop
+            Share an order email into Hestia to add a shop.
           </AppText>
-          <Button label="close" variant="secondary" onPress={close} style={styles.gap} />
+          <Button label="Close" variant="secondary" onPress={close} style={styles.gap} />
         </View>
       </Screen>
     );
@@ -119,11 +119,11 @@ export default function ShareScreen() {
     return (
       <Screen>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <AppText variant="displayLarge">added your shop</AppText>
+          <AppText variant="title">Shop added</AppText>
           <View style={styles.gap}>
             <IngestionResult result={result} />
           </View>
-          <Button label="done" onPress={close} style={styles.action} />
+          <Button label="Done" onPress={close} style={styles.action} />
         </ScrollView>
       </Screen>
     );
@@ -133,9 +133,9 @@ export default function ShareScreen() {
     return (
       <Screen>
         <View style={styles.centred}>
-          <AppText variant="display">reading the receipt…</AppText>
+          <AppText variant="heading">Reading the receipt…</AppText>
           <AppText variant="caption" style={styles.gap}>
-            linking it to your week
+            Linking it to your week
           </AppText>
           <View style={styles.gap}>
             <LoadingState />
@@ -157,25 +157,25 @@ export default function ShareScreen() {
   const surfacedError = readError || error || '';
   const previewLabel =
     format === IngestReceiptRequestFormatEnum.EML
-      ? `shared file: ${shareIntent.files?.[0]?.fileName ?? 'email'}`
-      : 'shared email text';
+      ? `Shared file: ${shareIntent.files?.[0]?.fileName ?? 'email'}`
+      : 'Shared email text';
 
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <AppText variant="displayLarge">add this shop?</AppText>
+        <AppText variant="title">Add this shop?</AppText>
         <AppText variant="caption" style={styles.subtitle}>
           {previewLabel}
         </AppText>
 
         {surfacedError ? (
-          <AppText variant="body" color="error" style={styles.gap}>
+          <AppText color="emberInk" style={styles.gap}>
             {surfacedError}
           </AppText>
         ) : null}
 
         {ingestErr ? (
-          <AppText variant="body" color="error" style={styles.gap}>
+          <AppText color="emberInk" style={styles.gap}>
             {ingestErr}
           </AppText>
         ) : null}
@@ -189,9 +189,9 @@ export default function ShareScreen() {
         ) : null}
 
         <View style={styles.actions}>
-          <Button label="cancel" variant="secondary" onPress={close} style={styles.action} />
+          <Button label="Cancel" variant="secondary" onPress={close} style={styles.action} />
           <Button
-            label="add shop"
+            label="Add shop"
             disabled={!content}
             onPress={confirm}
             style={styles.action}
@@ -204,7 +204,7 @@ export default function ShareScreen() {
 
 const styles = StyleSheet.create({
   scroll: {
-    paddingBottom: theme.spacing.xl,
+    paddingBottom: hestia.spacing.xxl,
   },
   centred: {
     flex: 1,
@@ -212,18 +212,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   subtitle: {
-    marginTop: theme.spacing.xs,
+    marginTop: hestia.spacing.xs,
   },
   gap: {
-    marginTop: theme.spacing.md,
+    marginTop: hestia.spacing.lg,
   },
   preview: {
-    marginTop: theme.spacing.lg,
+    marginTop: hestia.spacing.xl,
   },
   actions: {
     flexDirection: 'row',
-    gap: theme.spacing.sm,
-    marginTop: theme.spacing.xl,
+    gap: hestia.spacing.sm,
+    marginTop: hestia.spacing.xxl,
   },
   action: {
     flex: 1,

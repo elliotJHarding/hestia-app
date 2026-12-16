@@ -10,7 +10,6 @@ import { hestia } from '../../theme/hestia';
 
 /**
  * Household settings: who you are, your household and your Google connection.
- * The family-group and Google sections are the Grub ones until they are restyled.
  * Sign-out: the AuthGate in app/_layout routes to /login when `user` becomes null.
  */
 export default function HouseholdScreen() {

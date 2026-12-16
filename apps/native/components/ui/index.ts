@@ -6,7 +6,7 @@
  */
 export { Screen, MEALS_AREA_EDGES } from './Screen';
 export { AppText, type AppTextVariant } from './AppText';
-export { Card } from './Card';
+export { Card, cardRowStyle } from './Card';
 export { Button } from './Button';
 export { TextField } from './TextField';
 export { LoadingState, EmptyState } from './StateView';
