@@ -97,6 +97,14 @@ export {
   type AreaCard,
   type CustomArea,
   type CustomAreaSummary,
+  useMailConnection,
+  useMailAccessLog,
+  useConnectMail,
+  useDisconnectMail,
+  type MailApi,
+  type MailConnection,
+  type MailAccess,
+  type MailAccessKind,
 } from './query';
 
 // Auth: the platform-agnostic orchestration + React shell, the platform seam

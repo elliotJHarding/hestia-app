@@ -31,6 +31,10 @@ export const queryKeys = {
     upcomingFor: (days: number) => ['areas', 'upcoming', days] as const,
     calendarWeek: ['areas', 'calendarWeek'] as const,
   },
+  mail: {
+    connection: ['mail', 'connection'] as const,
+    access: ['mail', 'access'] as const,
+  },
   calendar: {
     authorized: ['calendar', 'authorized'] as const,
     list: ['calendar', 'list'] as const,

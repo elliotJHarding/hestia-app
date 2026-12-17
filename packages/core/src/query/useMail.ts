@@ -1,0 +1,42 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { MailAccess, MailConnection } from './mailApi';
+import { queryKeys } from './keys';
+import { useMealsApi } from './provider';
+
+export function useMailConnection() {
+  const { mailApi } = useMealsApi();
+  return useQuery<MailConnection>({ queryKey: queryKeys.mail.connection, queryFn: () => mailApi.connection() });
+}
+
+export function useMailAccessLog(enabled: boolean) {
+  const { mailApi } = useMealsApi();
+  return useQuery<MailAccess[]>({ queryKey: queryKeys.mail.access, queryFn: () => mailApi.accessLog(), enabled });
+}
+
+/** Takes a Google auth code with the mail scope. */
+export function useConnectMail() {
+  const { mailApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (authCode: string) => mailApi.connect(authCode),
+    onSuccess: (connection) => {
+      queryClient.setQueryData(queryKeys.mail.connection, connection);
+      // The new grant replaces the stored Google token, so the calendar status can change too.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.authorized });
+    },
+  });
+}
+
+/** Disconnect ends the whole Google grant, so the calendar link ends too. */
+export function useDisconnectMail() {
+  const { mailApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => mailApi.disconnect(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mail.connection });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.authorized });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.list });
+    },
+  });
+}

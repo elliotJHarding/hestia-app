@@ -10,6 +10,7 @@ import {
 import type { AxiosInstance } from 'axios';
 import { createAreasApi, type AreasApi } from './areasApi';
 import { createChatApi, type ChatApi } from './chatApi';
+import { createMailApi, type MailApi } from './mailApi';
 
 /**
  * The api-client platform seam.
@@ -45,6 +46,7 @@ export interface MealsApiBundle {
   calendarApi: CalendarApi;
   chatApi: ChatApi;
   areasApi: AreasApi;
+  mailApi: MailApi;
 }
 
 export function createMealsApi({
@@ -64,6 +66,7 @@ export function createMealsApi({
     calendarApi: new CalendarApi(configuration, baseUrl, axiosInstance),
     chatApi: createChatApi(axiosInstance, baseUrl),
     areasApi: createAreasApi(axiosInstance, baseUrl),
+    mailApi: createMailApi(axiosInstance, baseUrl),
   };
 }
 

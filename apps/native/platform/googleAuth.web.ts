@@ -16,3 +16,10 @@ export class SignInCancelledError extends Error {
 export async function signInAndAuthorise(_config: ApiClientConfig): Promise<string> {
   throw new Error('Google sign-in is not available on the web yet.');
 }
+
+/** The web app has no Google sign-in yet, so a member connects mail in the phone app. */
+export const canConnectMail = false;
+
+export async function requestMailAuthCode(): Promise<string> {
+  throw new Error('Connect your inbox in the Hestia phone app.');
+}

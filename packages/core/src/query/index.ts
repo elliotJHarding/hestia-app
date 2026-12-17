@@ -95,3 +95,10 @@ export type {
   CustomArea,
   CustomAreaSummary,
 } from './areasApi';
+export {
+  useConnectMail,
+  useDisconnectMail,
+  useMailAccessLog,
+  useMailConnection,
+} from './useMail';
+export type { MailAccess, MailAccessKind, MailApi, MailConnection } from './mailApi';

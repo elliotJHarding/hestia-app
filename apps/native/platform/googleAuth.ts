@@ -29,6 +29,8 @@ const SCOPES = [
   'https://www.googleapis.com/auth/generative-language.retriever',
 ];
 
+const GMAIL_READONLY = 'https://www.googleapis.com/auth/gmail.readonly';
+
 let configured = false;
 
 /**
@@ -112,4 +114,39 @@ export async function signInAndAuthorise(
   }
 
   return idToken;
+}
+
+/** Mail can be connected on this platform. */
+export const canConnectMail = true;
+
+/**
+ * Asks Google for read access to the member's inbox, and gives the auth code for the server.
+ *
+ * On Android, GoogleSignin.addScopes() returns no auth code, so this signs in again with the mail
+ * scope added. forceCodeForRefreshToken makes Google send a new refresh token for the whole grant:
+ * without it, the server keeps the old refresh token, which has no mail scope.
+ * accountName offers the account of the last sign-in first; the server refuses any other account.
+ * Afterwards the normal configuration comes back, so a later sign-in asks for no mail access.
+ */
+export async function requestMailAuthCode(): Promise<string> {
+  GoogleSignin.configure({
+    webClientId: googleWebClientId(),
+    offlineAccess: true,
+    forceCodeForRefreshToken: true,
+    accountName: GoogleSignin.getCurrentUser()?.user.email,
+    scopes: [...SCOPES, GMAIL_READONLY],
+  });
+  configured = false;
+  try {
+    const response = await GoogleSignin.signIn();
+    if (isCancelledResponse(response)) {
+      throw new SignInCancelledError();
+    }
+    if (!isSuccessResponse(response) || !response.data.serverAuthCode) {
+      throw new Error('Google gave no auth code for the inbox');
+    }
+    return response.data.serverAuthCode;
+  } finally {
+    configureGoogleSignin();
+  }
 }

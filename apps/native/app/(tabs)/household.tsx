@@ -5,11 +5,12 @@ import { useAuth } from '@meals_client/core';
 import { Avatar } from '../../components/profile/Avatar';
 import { FamilyGroupSection } from '../../components/profile/FamilyGroupSection';
 import { GoogleConnectionSection } from '../../components/profile/GoogleConnectionSection';
+import { MailConnectionSection } from '../../components/profile/MailConnectionSection';
 import { HText } from '../../components/hestia/Text';
 import { hestia } from '../../theme/hestia';
 
 /**
- * Household settings: who you are, your household and your Google connection.
+ * Household settings: who you are, your household, your Google calendar and your inbox.
  * Sign-out: the AuthGate in app/_layout routes to /login when `user` becomes null.
  */
 export default function HouseholdScreen() {
@@ -37,6 +38,7 @@ export default function HouseholdScreen() {
 
         <FamilyGroupSection />
         <GoogleConnectionSection />
+        <MailConnectionSection />
 
         <Pressable
           accessibilityRole="button"
