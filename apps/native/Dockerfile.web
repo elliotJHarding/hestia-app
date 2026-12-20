@@ -1,0 +1,29 @@
+# Hestia web app: the Expo app (apps/native) exported for the web, served by nginx.
+#
+# The build context is a folder that holds hestia-app/ and meals_model/ side by side,
+# because packages/core depends on file:../../../meals_model/build/typescript-package.
+# The Deploy Hestia Web workflow lays the context out this way.
+
+FROM --platform=linux/amd64 node:22 AS build
+WORKDIR /workspace
+
+COPY meals_model/build/typescript-package ./meals_model/build/typescript-package
+COPY hestia-app/package.json hestia-app/package-lock.json ./hestia-app/
+COPY hestia-app/packages/core ./hestia-app/packages/core
+COPY hestia-app/apps/native ./hestia-app/apps/native
+
+WORKDIR /workspace/hestia-app
+# --ignore-scripts: the contract package's prepare script needs tsc, and its dist/ is already built.
+RUN npm install --workspaces --include-workspace-root --ignore-scripts
+
+# Expo inlines EXPO_PUBLIC_* at export time. The API is on the same origin, under /api.
+ARG EXPO_PUBLIC_API_BASE_URL=/api
+ARG EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+ENV EXPO_PUBLIC_API_BASE_URL=$EXPO_PUBLIC_API_BASE_URL \
+    EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+RUN cd apps/native && npx expo export -p web --output-dir /workspace/dist
+
+FROM --platform=linux/amd64 nginxinc/nginx-unprivileged:1.29-alpine
+COPY hestia-app/apps/native/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/dist /usr/share/nginx/html
+EXPOSE 8080

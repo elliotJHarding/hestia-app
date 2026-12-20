@@ -1,0 +1,11 @@
+# Copied to the root of the Hestia web build context by the Deploy Hestia Web workflow.
+**/node_modules
+**/.expo
+**/dist
+**/android
+**/ios
+**/.git
+**/.env*.local
+**/*.json.local
+hestia-app/apps/native/google-services*.json
+hestia-app/apps/web

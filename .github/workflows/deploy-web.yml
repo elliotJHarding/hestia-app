@@ -1,65 +1,21 @@
-name: Deploy Web
+# Builds the Grub Planner web client (apps/web) into
+# grubplanner.co.uk:32000/meals_client_web:<sha> and commits that tag to hestia-cluster. ArgoCD deploys it.
 
-# Builds apps/web into grubplanner.co.uk:32000/meals_client_web and applies the
-# meals-client-web Deployment, Service and the shared Ingress from meals_cluster.
-#
-# mode=diff  : read-only; prints `kubectl diff` of those manifests against the live cluster.
-# mode=deploy: builds and pushes the image, applies the manifests, restarts the deployment.
+name: Deploy Web
 
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: 'diff (read-only) or deploy'
-        required: true
-        default: 'diff'
-        type: choice
-        options:
-          - diff
-          - deploy
       meals_model_ref:
         description: 'meals_model tag or branch the contract TypeScript package is generated from'
         required: true
         default: 'v1.0.4'
-      meals_cluster_ref:
-        description: 'meals_cluster branch the manifests are read from'
-        required: true
-        default: 'main'
 
 env:
-  MANIFESTS: >-
-    meals_cluster/apps/meals-client-web/deployment.yaml
-    meals_cluster/apps/meals-client-web/service.yaml
-    meals_cluster/infrastructure/ingress/ingress.yaml
+  IMAGE: grubplanner.co.uk:32000/meals_client_web
 
 jobs:
-  diff:
-    if: ${{ inputs.mode == 'diff' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: elliotJHarding/meals_cluster
-          ref: ${{ inputs.meals_cluster_ref }}
-          path: meals_cluster
-
-      - uses: azure/setup-kubectl@v4
-        with:
-          version: 'v1.31.5'
-
-      - name: Configure kubectl
-        run: echo -n "${{ secrets.KUBECONFIG }}" | base64 -d > kubeconfig
-
-      - name: Diff against the live cluster
-        # kubectl diff exits 1 when there are differences and >1 on error
-        run: |
-          set +e
-          kubectl diff --kubeconfig=kubeconfig $(for f in $MANIFESTS; do echo -f $f; done)
-          status=$?
-          [ $status -le 1 ] || exit $status
-
   deploy:
-    if: ${{ inputs.mode == 'deploy' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,12 +27,6 @@ jobs:
           repository: elliotJHarding/meals_model
           ref: ${{ inputs.meals_model_ref }}
           path: meals_model
-
-      - uses: actions/checkout@v4
-        with:
-          repository: elliotJHarding/meals_cluster
-          ref: ${{ inputs.meals_cluster_ref }}
-          path: meals_cluster
 
       - uses: actions/setup-java@v4
         with:
@@ -113,19 +63,14 @@ jobs:
           context: .
           file: meals_client/apps/web/Dockerfile
           push: true
-          tags: grubplanner.co.uk:32000/meals_client_web:latest
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
           build-args: |
             VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
 
-      - uses: azure/setup-kubectl@v4
+      - name: Deploy the new tag through hestia-cluster
+        uses: elliotJHarding/hestia-cluster/.github/actions/set-image@main
         with:
-          version: 'v1.31.5'
-
-      - name: Configure kubectl
-        run: echo -n "${{ secrets.KUBECONFIG }}" | base64 -d > kubeconfig
-
-      - name: Apply manifests and restart
-        run: |
-          kubectl apply --kubeconfig=kubeconfig $(for f in $MANIFESTS; do echo -f $f; done)
-          kubectl rollout restart deployment meals-client-web --kubeconfig=kubeconfig
-          kubectl rollout status deployment meals-client-web --timeout=180s --kubeconfig=kubeconfig
+          deploy-key: ${{ secrets.CLUSTER_DEPLOY_KEY }}
+          manifest: hestia/meals-client-web/deployment.yaml
+          image: ${{ env.IMAGE }}
+          tag: ${{ github.sha }}
