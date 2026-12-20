@@ -11,7 +11,7 @@ import { devSignIn, devSignInAvailable } from '../platform/devSignIn';
 import { onReauthRequired } from '../platform/reauth';
 
 // iOS sign-in is disabled: no iOS-type OAuth client is provisioned (AUTH_SPIKE_NOTES.md).
-const GOOGLE_SIGN_IN_SUPPORTED = Platform.OS === 'android';
+const GOOGLE_SIGN_IN_SUPPORTED = Platform.OS === 'android' || Platform.OS === 'web';
 
 /**
  * Sign-in. Android uses Google: the credential provider does the authCode

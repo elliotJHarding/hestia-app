@@ -142,7 +142,7 @@ export {
   useMailAccessLog,
   useMailConnection,
 } from './useMail';
-export type { MailAccess, MailAccessKind, MailApi, MailConnection } from './mailApi';
+export type { GoogleAuthCode, MailAccess, MailAccessKind, MailApi, MailConnection } from './mailApi';
 export type { PushApi } from './pushApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export type { DiscoveryApi, DiscoveryStatus } from './discoveryApi';

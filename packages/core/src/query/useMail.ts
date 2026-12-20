@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { MailAccess, MailConnection } from './mailApi';
+import type { GoogleAuthCode, MailAccess, MailConnection } from './mailApi';
 import { queryKeys } from './keys';
 import { useMealsApi } from './provider';
 
@@ -18,7 +18,7 @@ export function useConnectMail() {
   const { mailApi } = useMealsApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (authCode: string) => mailApi.connect(authCode),
+    mutationFn: (code: GoogleAuthCode) => mailApi.connect(code),
     onSuccess: (connection) => {
       queryClient.setQueryData(queryKeys.mail.connection, connection);
       // The new grant replaces the stored Google token, so the calendar status can change too.

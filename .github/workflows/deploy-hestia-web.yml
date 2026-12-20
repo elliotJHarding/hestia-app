@@ -1,0 +1,80 @@
+# Builds the Hestia web app (apps/native exported for the web) into
+# grubplanner.co.uk:32000/hestia-web:<sha> and commits that tag to hestia-cluster. ArgoCD deploys it.
+
+name: Deploy Hestia Web
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'apps/native/**'
+      - 'packages/core/**'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-hestia-web.yml'
+  workflow_dispatch:
+    inputs:
+      meals_model_ref:
+        description: 'meals_model tag or branch the contract TypeScript package is generated from'
+        required: true
+        default: 'v1.0.4'
+
+env:
+  IMAGE: grubplanner.co.uk:32000/hestia-web
+  MEALS_MODEL_REF: ${{ inputs.meals_model_ref || 'v1.0.4' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hestia-app
+
+      - uses: actions/checkout@v4
+        with:
+          repository: elliotJHarding/meals_model
+          ref: ${{ env.MEALS_MODEL_REF }}
+          path: meals_model
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate the contract TypeScript package
+        working-directory: meals_model
+        run: |
+          ./gradlew prepareTypeScriptPackage
+          cd build/typescript-package && npm install && npm run build
+          npm pkg delete scripts.prepare
+
+      - name: Place the .dockerignore at the build context root
+        run: cp hestia-app/apps/native/.dockerignore .dockerignore
+
+      - uses: docker/login-action@v3
+        with:
+          registry: 'grubplanner.co.uk:32000'
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: hestia-app/apps/native/Dockerfile.web
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: |
+            EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+
+      - name: Deploy the new tag through hestia-cluster
+        uses: elliotJHarding/hestia-cluster/.github/actions/set-image@main
+        with:
+          deploy-key: ${{ secrets.CLUSTER_DEPLOY_KEY }}
+          manifest: hestia/hestia-web/deployment.yaml
+          image: ${{ env.IMAGE }}
+          tag: ${{ github.sha }}

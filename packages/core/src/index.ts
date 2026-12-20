@@ -147,6 +147,7 @@ export {
   type MailConnection,
   type MailAccess,
   type MailAccessKind,
+  type GoogleAuthCode,
   useDiscoveryStatus,
   useStartDiscovery,
   type DiscoveryApi,
