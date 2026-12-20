@@ -41,7 +41,12 @@ export function googleWebClientId(): string {
  * Base URL of the meals server API (the `/api` context path included). Read from
  * EXPO_PUBLIC_API_BASE_URL via `extra`; defaults to the local dev server so the
  * app runs against the standard local stack without extra config.
+ *
+ * A relative base (the web build uses "/api", the same origin) is made absolute. Why: the
+ * base is also axios's baseURL, and axios puts it in front of any URL that is not absolute,
+ * so "/api" + "/api/vehicles" would become "/api/api/vehicles".
  */
 export function apiBaseUrl(): string {
-  return readExtra('apiBaseUrl') ?? 'http://localhost:8080/api';
+  const base = readExtra('apiBaseUrl') ?? 'http://localhost:8080/api';
+  return base.startsWith('/') && typeof window !== 'undefined' ? `${window.location.origin}${base}` : base;
 }
