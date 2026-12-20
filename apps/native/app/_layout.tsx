@@ -13,7 +13,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { ShareIntentProvider } from 'expo-share-intent';
 
 import { apiClientConfig, authAdapters } from '../platform/nativePlatform';
-import { keepCarsOnPhone } from '../platform/offlineCopy';
+import { keepHelpOnPhone } from '../platform/offlineCopy';
 import { onReauthRequired } from '../platform/reauth';
 import { takePendingJoin } from '../platform/pendingJoin';
 
@@ -31,8 +31,8 @@ import { Marcellus_400Regular } from '@expo-google-fonts/marcellus/400Regular';
 // identical server-state behaviour. Created at module scope, not per-render, so
 // the cache survives re-renders.
 const queryClient = createQueryClient();
-// The breakdown screen works with no signal: the phone keeps a copy of the cars and policies.
-keepCarsOnPhone(queryClient);
+// The breakdown and house help screens work with no signal: the phone keeps a copy of what they show.
+keepHelpOnPhone(queryClient);
 
 // Hold the splash screen until the fonts are ready, so no screen flashes in the
 // system font before it changes to Figtree.
@@ -145,6 +145,8 @@ function AuthGate() {
       <Stack.Screen name="calendar/index" />
       <Stack.Screen name="cars" />
       <Stack.Screen name="insurance" />
+      <Stack.Screen name="house" />
+      <Stack.Screen name="bills" />
       <Stack.Screen name="todos" />
       <Stack.Screen name="areas/[key]" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />

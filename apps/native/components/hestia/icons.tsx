@@ -105,6 +105,25 @@ export function InsuranceIcon({ size = 22, color = hestiaColors.ink }: IconProps
   );
 }
 
+export function HouseIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3.5 11L12 4l8.5 7" stroke={color} {...line} />
+      <Path d="M6 9.5V20h12V9.5M10 20v-5h4v5" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
+/** A bill: a sheet with a torn foot and a pound sign. */
+export function BillsIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" stroke={color} {...line} />
+      <Path d="M13.8 8.5a2 2 0 00-3.3 1.5v4.5M9.5 12h3.5M9.5 14.5h5" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
 export function PlusIcon({ size = 18, color = hestiaColors.surface }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

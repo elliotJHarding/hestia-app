@@ -19,7 +19,7 @@ export function inDays(date: string): string {
 }
 
 /** "Jul 2027": a date that is far off reads as its month. */
-function monthOf(date: string): string {
+export function monthOf(date: string): string {
   const [year, month] = date.split('-').map(Number);
   return new Date(year, month - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 }

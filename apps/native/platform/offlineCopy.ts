@@ -3,7 +3,8 @@ import { File, Paths } from 'expo-file-system';
 import { queryKeys } from '@meals_client/core';
 
 /**
- * The phone's copy of the cars and insurance policies, so that the breakdown screen works with no signal.
+ * The phone's copy of the cars, the insurance policies and the house, so that the breakdown screen and the
+ * house's "Something wrong?" screen work with no signal.
  *
  * Each time either list loads, the phone writes it to a file. When the app starts, it puts the copy
  * into the query cache as old data: a screen shows it at once, and refetches it when it can.
@@ -12,9 +13,10 @@ import { queryKeys } from '@meals_client/core';
 const KEPT: { key: QueryKey; fileName: string }[] = [
   { key: queryKeys.areas.vehicles, fileName: 'hestia-cars.json' },
   { key: queryKeys.areas.policies, fileName: 'hestia-insurance-policies.json' },
+  { key: queryKeys.areas.house, fileName: 'hestia-house.json' },
 ];
 
-export function keepCarsOnPhone(queryClient: QueryClient): void {
+export function keepHelpOnPhone(queryClient: QueryClient): void {
   for (const kept of KEPT) {
     void restore(queryClient, kept.key, new File(Paths.document, kept.fileName));
   }
@@ -33,7 +35,7 @@ async function restore(queryClient: QueryClient, key: QueryKey, file: File): Pro
     // copy as old, so a screen still fetches the list when it opens.
     if (queryClient.getQueryData(key) === undefined) queryClient.setQueryData(key, copy, { updatedAt: 0 });
   } catch (error) {
-    console.warn('Could not read the copy of the cars kept on the phone', error);
+    console.warn('Could not read a copy kept on the phone', error);
   }
 }
 
@@ -42,7 +44,7 @@ function save(file: File, data: unknown): void {
     if (!file.exists) file.create();
     file.write(JSON.stringify(data));
   } catch (error) {
-    console.warn('Could not keep a copy of the cars on the phone', error);
+    console.warn('Could not keep a copy on the phone', error);
   }
 }
 
