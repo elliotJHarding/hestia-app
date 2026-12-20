@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@meals_client/core';
+import { FlameMark } from '../components/hestia/icons';
 import { HText } from '../components/hestia/Text';
 import { hestia } from '../theme/hestia';
 import { credentialProvider } from '../platform/nativePlatform';
@@ -45,51 +46,58 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.content}>
-        <HText accessibilityRole="header" style={styles.wordmark}>Hestia</HText>
-        <HText style={styles.tagline}>Your household, looked after.</HText>
-
-        {error && <HText style={styles.error}>{error}</HText>}
-
-        {GOOGLE_SIGN_IN_SUPPORTED && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => signIn(() => credentialProvider!.obtainCredential())}
-            style={({ pressed }) => [styles.primary, (pressed || busy) && styles.dimmed]}
-          >
-            {busy ? (
-              <ActivityIndicator color={hestia.colors.surface} />
-            ) : (
-              <HText style={styles.primaryLabel}>Sign in with Google</HText>
-            )}
-          </Pressable>
-        )}
-
-        {devSignInAvailable && (
-          <View style={styles.dev}>
-            <HText style={styles.devLabel}>Development sign-in (local server only)</HText>
-            <TextInput
-              accessibilityLabel="Dev sign-in email"
-              value={devEmail}
-              onChangeText={setDevEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              style={styles.devInput}
-            />
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy || !devEmail.includes('@')}
-              onPress={() => signIn(() => devSignIn(devEmail.trim()))}
-              style={({ pressed }) => [styles.secondary, (pressed || busy) && styles.dimmed]}
-            >
-              <HText style={styles.secondaryLabel}>Sign in as this member</HText>
-            </Pressable>
+        <View style={styles.panel}>
+          <View style={styles.brand}>
+            <FlameMark size={36} />
+            <HText accessibilityRole="header" style={styles.wordmark}>Hestia</HText>
+            <HText style={styles.tagline}>Your household, looked after.</HText>
           </View>
-        )}
 
-        {!GOOGLE_SIGN_IN_SUPPORTED && !devSignInAvailable && (
-          <HText style={styles.note}>Sign-in on this platform is not available yet.</HText>
-        )}
+          <View style={styles.card}>
+            {error && <HText accessibilityLiveRegion="polite" style={styles.error}>{error}</HText>}
+
+            {GOOGLE_SIGN_IN_SUPPORTED && (
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => signIn(() => credentialProvider!.obtainCredential())}
+                style={({ pressed }) => [styles.primary, (pressed || busy) && styles.dimmed]}
+              >
+                {busy ? (
+                  <ActivityIndicator color={hestia.colors.surface} />
+                ) : (
+                  <HText style={styles.primaryLabel}>Sign in with Google</HText>
+                )}
+              </Pressable>
+            )}
+
+            {devSignInAvailable && (
+              <View style={styles.dev}>
+                <HText style={styles.devLabel}>Development sign-in (local server only)</HText>
+                <TextInput
+                  accessibilityLabel="Dev sign-in email"
+                  value={devEmail}
+                  onChangeText={setDevEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  style={styles.devInput}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy || !devEmail.includes('@')}
+                  onPress={() => signIn(() => devSignIn(devEmail.trim()))}
+                  style={({ pressed }) => [styles.secondary, (pressed || busy) && styles.dimmed]}
+                >
+                  <HText style={styles.secondaryLabel}>Sign in as this member</HText>
+                </Pressable>
+              </View>
+            )}
+
+            {!GOOGLE_SIGN_IN_SUPPORTED && !devSignInAvailable && (
+              <HText style={styles.note}>Sign-in on this platform is not available yet.</HText>
+            )}
+          </View>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -97,12 +105,22 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  content: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 12 },
+  content: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: hestia.spacing.xl },
+  // One column on every screen size: narrow enough to read as a single task on a desktop.
+  panel: { width: '100%', maxWidth: 400, gap: hestia.spacing.xxl },
+  brand: { alignItems: 'center', gap: hestia.spacing.sm },
   wordmark: { fontFamily: hestia.fonts.wordmark, fontSize: 44, letterSpacing: 0.9 },
-  tagline: { color: hestia.colors.muted, marginBottom: 24 },
+  tagline: { color: hestia.colors.muted },
+  card: {
+    gap: hestia.spacing.md,
+    padding: hestia.spacing.xl,
+    backgroundColor: hestia.colors.surface,
+    borderWidth: 1,
+    borderColor: hestia.colors.rule,
+    borderRadius: hestia.radius.card,
+  },
   error: { fontSize: 14, color: hestia.colors.emberInk, textAlign: 'center' },
   primary: {
-    minWidth: 260,
     height: 48,
     borderRadius: hestia.radius.field,
     backgroundColor: hestia.colors.ember,
@@ -111,16 +129,14 @@ const styles = StyleSheet.create({
   },
   primaryLabel: { fontFamily: hestia.fonts.bold, color: hestia.colors.surface },
   dev: {
-    width: 260,
     gap: 8,
-    marginTop: 16,
     padding: 14,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: hestia.colors.dashed,
     borderRadius: hestia.radius.card,
   },
-  devLabel: { fontSize: 12, color: hestia.colors.muted },
+  devLabel: { fontSize: 13, color: hestia.colors.muted },
   devInput: {
     height: 44,
     paddingHorizontal: 12,
@@ -141,6 +157,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryLabel: { fontFamily: hestia.fonts.semiBold, color: hestia.colors.inkSoft },
-  note: { fontSize: 13, color: hestia.colors.muted, textAlign: 'center' },
+  note: { fontSize: 14, lineHeight: 20, color: hestia.colors.muted, textAlign: 'center' },
   dimmed: { opacity: 0.6 },
 });

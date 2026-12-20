@@ -41,7 +41,7 @@ import { NeedsYou } from '../../../components/todos/TodoRow';
 import { todosOfCar } from '../../../components/todos/todos';
 import { BackIcon } from '../../../components/hestia/icons';
 import { HText } from '../../../components/hestia/Text';
-import { hestia } from '../../../theme/hestia';
+import { contentColumn, hestia } from '../../../theme/hestia';
 
 /** One car: everything about it, as the "One car" mockup. */
 export default function CarScreen() {
@@ -428,9 +428,7 @@ const styles = StyleSheet.create({
   serviceSource: { marginTop: 2, fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   content: {
-    width: '100%',
-    maxWidth: hestia.contentMaxWidth,
-    alignSelf: 'center',
+    ...contentColumn,
     paddingHorizontal: hestia.gutter,
     paddingTop: 14,
     paddingBottom: 24,

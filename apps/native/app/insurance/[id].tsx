@@ -13,7 +13,7 @@ import { HText } from '../../components/hestia/Text';
 import { NeedsYou } from '../../components/todos/TodoRow';
 import { todosOfPolicies } from '../../components/todos/todos';
 import { carOf, policyState, renewalChange, renewalChangeText } from '../../components/insurance/policyStatus';
-import { hestia } from '../../theme/hestia';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /** One policy: its state, who to call, and the details a member needs to make a claim or to compare prices. */
 export default function PolicyScreen() {
@@ -199,9 +199,7 @@ function CoverChecks({ cover }: { cover: BreakdownCover }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   content: {
-    width: '100%',
-    maxWidth: hestia.contentMaxWidth,
-    alignSelf: 'center',
+    ...contentColumn,
     paddingHorizontal: hestia.gutter,
     paddingTop: 14,
     paddingBottom: 24,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -16,6 +16,8 @@ import { apiClientConfig, authAdapters } from '../platform/nativePlatform';
 import { keepHelpOnPhone } from '../platform/offlineCopy';
 import { onReauthRequired } from '../platform/reauth';
 import { takePendingJoin } from '../platform/pendingJoin';
+import { SideNav } from '../components/hestia/SideNav';
+import { useIsWide } from '../components/ui/useIsWide';
 
 // The Hestia typefaces (theme/hestia.ts). Each import name is also the React
 // Native font-family string that styles use, for example 'Figtree_700Bold'.
@@ -105,6 +107,7 @@ function AuthGate() {
   const { user: authUser, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const wide = useIsWide();
 
   const [expiredUser, setExpiredUser] = useState<typeof authUser>(null);
   const user = authUser === expiredUser ? null : authUser;
@@ -137,6 +140,20 @@ function AuthGate() {
     }
   }, [user, loading, segments, router]);
 
+  // Sign-in, share and join are single tasks: they show no navigation.
+  const showSideNav = wide && !!user && !['login', 'share', 'join'].includes(segments[0] ?? '');
+
+  return (
+    <View style={styles.shell}>
+      {showSideNav ? <SideNav /> : null}
+      <View style={styles.main}>
+        <Screens />
+      </View>
+    </View>
+  );
+}
+
+function Screens() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
@@ -156,11 +173,7 @@ function AuthGate() {
 }
 
 const styles = StyleSheet.create({
-  // On a wide browser window the app keeps a phone width, centred on the page.
-  app: {
-    flex: 1,
-    width: '100%',
-    alignSelf: 'center',
-    maxWidth: Platform.OS === 'web' ? 480 : undefined,
-  },
+  app: { flex: 1 },
+  shell: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1 },
 });

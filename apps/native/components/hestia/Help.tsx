@@ -4,7 +4,7 @@ import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { DateSource } from '@meals_client/core';
 import { BackIcon, CheckIcon } from './icons';
 import { HText } from './Text';
-import { hestia } from '../../theme/hestia';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /**
  * The pieces of the help screens that work with no signal: "Broken down" for a car, and
@@ -102,9 +102,7 @@ export function HelpNote() {
 export const helpStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   content: {
-    width: '100%',
-    maxWidth: hestia.contentMaxWidth,
-    alignSelf: 'center',
+    ...contentColumn,
     paddingHorizontal: hestia.gutter,
     paddingTop: 14,
     paddingBottom: 24,

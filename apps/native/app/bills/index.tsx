@@ -243,7 +243,7 @@ function BillRow({ bill }: { bill: Bill }) {
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.rowText}>
-        <HText style={styles.rowTitle} numberOfLines={1}>{bill.name}</HText>
+        <HText style={styles.rowTitle} numberOfLines={2}>{bill.name}</HText>
         {detail ? <HText style={styles.rowDetail} numberOfLines={1}>{detail}</HText> : null}
       </View>
       <View style={styles.rowEnd}>

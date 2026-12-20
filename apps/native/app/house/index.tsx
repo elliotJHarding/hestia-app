@@ -306,7 +306,7 @@ function People({ contacts }: { contacts: HouseItem[] }) {
               onPress={() => router.push({ pathname: '/house/item', params: { id: contact.id } })}
               style={({ pressed }) => [styles.rowText, pressed && styles.pressed]}
             >
-              <HText style={styles.rowTitle} numberOfLines={1}>{title}</HText>
+              <HText style={styles.rowTitle} numberOfLines={2}>{title}</HText>
               {detail ? <HText style={styles.rowDetail} numberOfLines={1}>{detail}</HText> : null}
             </Pressable>
             {contact.phone ? (
@@ -349,7 +349,7 @@ function ItemRow({
     >
       {icon ? <View style={styles.rowIcon}>{icon}</View> : null}
       <View style={styles.rowText}>
-        <HText style={styles.rowTitle} numberOfLines={1}>{title}</HText>
+        <HText style={styles.rowTitle} numberOfLines={2}>{title}</HText>
         {detail ? <HText style={styles.rowDetail} numberOfLines={1}>{detail}</HText> : null}
       </View>
       {state ? (

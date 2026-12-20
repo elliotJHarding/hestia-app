@@ -9,7 +9,8 @@ import { HText, SectionLabel } from '../../components/hestia/Text';
 import { TodoRow } from '../../components/todos/TodoRow';
 import { byUrgency, isOpen } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
-import { hestia } from '../../theme/hestia';
+import { useIsWide } from '../../components/ui/useIsWide';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /** Home shows this many todos. The rest are on the To do screen. */
 const HOME_TODOS = 5;
@@ -17,6 +18,7 @@ const HOME_TODOS = 5;
 /**
  * Home: what needs the household, and the areas. "To do" is the household's one todo list.
  * The discovery suggestion is the first suggestion. Proposals and Today come later.
+ * On a wide window To do and Areas sit side by side.
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -26,11 +28,12 @@ export default function HomeScreen() {
   const { data: todos } = useTodos();
   const { aboutOf, openOf } = useTodoLinks();
   const open = (todos ?? []).filter(isOpen).sort(byUrgency);
+  const wide = useIsWide();
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]}>
         <View>
           <HText style={styles.date}>{today}</HText>
           <HText accessibilityRole="header" style={styles.title}>Home</HText>
@@ -46,44 +49,46 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.section}>
-          <SectionLabel>To do</SectionLabel>
-          {discoverySuggestion}
-          <View style={styles.todos}>
-            {open.slice(0, HOME_TODOS).map((todo) => (
-              <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} />
-            ))}
-            {open.length === 0 ? <HText style={styles.nothing}>Nothing to do. Hestia adds todos here.</HText> : null}
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push('/todos')}
-              style={({ pressed }) => [styles.allTodos, pressed && styles.pressed]}
-            >
-              <HText style={styles.allTodosLabel}>
-                {open.length > HOME_TODOS ? `All ${open.length} todos` : 'All todos'}
-              </HText>
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <SectionLabel>Areas</SectionLabel>
-          <View style={styles.grid}>
-            {areas.map((area) => (
+        <View style={wide ? styles.columns : styles.stack}>
+          <View style={[styles.section, wide && styles.todoColumn]}>
+            <SectionLabel>To do</SectionLabel>
+            {discoverySuggestion}
+            <View style={styles.todos}>
+              {open.slice(0, HOME_TODOS).map((todo) => (
+                <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} />
+              ))}
+              {open.length === 0 ? <HText style={styles.nothing}>Nothing to do. Hestia adds todos here.</HText> : null}
               <Pressable
-                key={area.key}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${area.name}`}
-                onPress={() => router.push(area.href)}
-                style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+                accessibilityRole="link"
+                onPress={() => router.push('/todos')}
+                style={({ pressed }) => [styles.allTodos, pressed && styles.pressed]}
               >
-                <area.Icon />
-                <View style={styles.tileText}>
-                  <HText style={styles.tileName}>{area.name}</HText>
-                  <HText style={styles.tileHint} numberOfLines={1}>{area.hint}</HText>
-                </View>
+                <HText style={styles.allTodosLabel}>
+                  {open.length > HOME_TODOS ? `All ${open.length} todos` : 'All todos'}
+                </HText>
               </Pressable>
-            ))}
+            </View>
+          </View>
+
+          <View style={[styles.section, wide && styles.areasColumn]}>
+            <SectionLabel>Areas</SectionLabel>
+            <View style={styles.grid}>
+              {areas.map((area) => (
+                <Pressable
+                  key={area.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${area.name}`}
+                  onPress={() => router.push(area.href)}
+                  style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+                >
+                  <area.Icon />
+                  <View style={styles.tileText}>
+                    <HText style={styles.tileName}>{area.name}</HText>
+                    <HText style={styles.tileHint} numberOfLines={2}>{area.hint}</HText>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -93,7 +98,12 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  content: { padding: hestia.gutter, paddingTop: 24, gap: 16 },
+  content: { ...contentColumn, padding: hestia.gutter, paddingTop: 24, gap: 16 },
+  contentWide: { maxWidth: 1040, paddingTop: hestia.spacing.xxl },
+  stack: { gap: 16 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: hestia.spacing.xl },
+  todoColumn: { flex: 3 },
+  areasColumn: { flex: 2 },
   date: { fontSize: 13, color: hestia.colors.muted },
   title: { fontFamily: hestia.fonts.bold, fontSize: 28, marginTop: 2, marginBottom: 6 },
   agentLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
@@ -113,7 +123,8 @@ const styles = StyleSheet.create({
   tile: {
     flexGrow: 1,
     flexBasis: '45%',
-    height: 60,
+    minHeight: 60,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

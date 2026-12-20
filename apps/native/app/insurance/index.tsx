@@ -159,7 +159,7 @@ function PolicyRow({ policy, icon, kindOnly }: { policy: InsurancePolicy; icon: 
         {icon === 'car' ? <CarsIcon size={18} color={hestia.colors.stone} /> : <AreaIcon name={icon} size={18} color={hestia.colors.stone} />}
       </View>
       <View style={styles.policyText}>
-        <HText style={styles.policyName} numberOfLines={1}>{title}</HText>
+        <HText style={styles.policyName} numberOfLines={2}>{title}</HText>
         {policy.provider ? <HText style={styles.policyProvider} numberOfLines={1}>{policy.provider}</HText> : null}
       </View>
       <View style={styles.policyState}>

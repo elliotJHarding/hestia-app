@@ -7,7 +7,7 @@ import { GoogleConnectionSection } from '../../components/profile/GoogleConnecti
 import { MailConnectionSection } from '../../components/profile/MailConnectionSection';
 import { HText } from '../../components/hestia/Text';
 import { Button } from '../../components/ui';
-import { hestia } from '../../theme/hestia';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /**
  * Household settings: the members, your Google calendar and your inbox.
@@ -43,6 +43,6 @@ export default function HouseholdScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  content: { padding: hestia.gutter, paddingTop: hestia.spacing.xl, gap: hestia.spacing.xl },
+  content: { ...contentColumn, padding: hestia.gutter, paddingTop: hestia.spacing.xl, gap: hestia.spacing.xl },
   title: { fontFamily: hestia.fonts.bold, fontSize: 28 },
 });

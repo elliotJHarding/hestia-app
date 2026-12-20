@@ -4,12 +4,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatIcon, HomeTabIcon, HouseholdIcon } from '../../components/hestia/icons';
 import { hestia } from '../../theme/hestia';
 import { usePushNotifications } from '../../platform/pushNotifications';
+import { useIsWide } from '../../components/ui/useIsWide';
 
 const BAR_HEIGHT = 68;
 
-/** The Hestia shell: Home, Chat and Household, as in the mockups. Areas open from Home. */
+/**
+ * The Hestia shell: Home, Chat and Household, as in the mockups. Areas open from Home.
+ * On a wide window the side navigation (app/_layout.tsx) takes the place of the tab bar.
+ */
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const wide = useIsWide();
   usePushNotifications();
 
   return (
@@ -18,7 +23,9 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: hestia.colors.ink,
         tabBarInactiveTintColor: hestia.colors.muted,
-        tabBarStyle: [styles.tabBar, { height: BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom }],
+        tabBarStyle: wide
+          ? styles.hidden
+          : [styles.tabBar, { height: BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom }],
         tabBarLabelStyle: styles.label,
       }}
     >
@@ -39,6 +46,7 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+  hidden: { display: 'none' },
   tabBar: {
     backgroundColor: hestia.colors.surface,
     borderTopColor: hestia.colors.rule,

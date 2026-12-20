@@ -21,7 +21,7 @@ import { FlameLoader } from '../../../components/hestia/FlameLoader';
 import { BackIcon, CheckIcon, FlameMark, SendIcon } from '../../../components/hestia/icons';
 import { HMarkdown } from '../../../components/hestia/Markdown';
 import { HText } from '../../../components/hestia/Text';
-import { hestia } from '../../../theme/hestia';
+import { contentColumn, hestia } from '../../../theme/hestia';
 
 /**
  * One chat with Hestia. The route id "new" is a chat that does not exist yet:
@@ -66,19 +66,21 @@ export default function ChatScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/chat'))}
-            style={styles.back}
-          >
-            <BackIcon />
-            <HText style={styles.backLabel}>Chat</HText>
-          </Pressable>
-          <HText accessibilityRole="header" style={styles.title} numberOfLines={1}>
-            {chat?.title ?? 'New chat'}
-          </HText>
-          <HText style={styles.meta}>{areaName(chat?.area ?? area)} · only you</HText>
+        <View style={styles.headerBar}>
+          <View style={styles.header}>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/chat'))}
+              style={styles.back}
+            >
+              <BackIcon />
+              <HText style={styles.backLabel}>Chat</HText>
+            </Pressable>
+            <HText accessibilityRole="header" style={styles.title} numberOfLines={1}>
+              {chat?.title ?? 'New chat'}
+            </HText>
+            <HText style={styles.meta}>{areaName(chat?.area ?? area)} · only you</HText>
+          </View>
         </View>
 
         <ScrollView
@@ -103,37 +105,39 @@ export default function ChatScreen() {
         </ScrollView>
 
         {sendError && <HText style={[styles.failed, styles.sendError]}>{sendError}</HText>}
-        <View style={styles.composer}>
-          <TextInput
-            accessibilityLabel="Message Hestia"
-            placeholder="Message Hestia"
-            placeholderTextColor={hestia.colors.muted}
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={send}
-            onKeyPress={(event) => {
-              // On the web a multiline box takes Enter as a new line: send instead, unless Shift is down.
-              const key = event.nativeEvent as { key: string; shiftKey?: boolean };
-              if (Platform.OS === 'web' && key.key === 'Enter' && !key.shiftKey) {
-                event.preventDefault();
-                void send();
-              }
-            }}
-            submitBehavior="submit"
-            returnKeyType="send"
-            multiline
-            style={styles.input}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send"
-            accessibilityState={{ disabled: !canSend }}
-            disabled={!canSend}
-            onPress={send}
-            style={[styles.send, !canSend && styles.sendDisabled]}
-          >
-            <SendIcon />
-          </Pressable>
+        <View style={styles.composerBar}>
+          <View style={styles.composer}>
+            <TextInput
+              accessibilityLabel="Message Hestia"
+              placeholder="Message Hestia"
+              placeholderTextColor={hestia.colors.muted}
+              value={draft}
+              onChangeText={setDraft}
+              onSubmitEditing={send}
+              onKeyPress={(event) => {
+                // On the web a multiline box takes Enter as a new line: send instead, unless Shift is down.
+                const key = event.nativeEvent as { key: string; shiftKey?: boolean };
+                if (Platform.OS === 'web' && key.key === 'Enter' && !key.shiftKey) {
+                  event.preventDefault();
+                  void send();
+                }
+              }}
+              submitBehavior="submit"
+              returnKeyType="send"
+              multiline
+              style={styles.input}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send"
+              accessibilityState={{ disabled: !canSend }}
+              disabled={!canSend}
+              onPress={send}
+              style={[styles.send, !canSend && styles.sendDisabled]}
+            >
+              <SendIcon />
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -183,18 +187,13 @@ function Thinking({ steps }: { steps: string[] }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   flex: { flex: 1 },
-  header: {
-    paddingHorizontal: hestia.gutter,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: hestia.colors.rule,
-  },
+  headerBar: { borderBottomWidth: 1, borderBottomColor: hestia.colors.rule },
+  header: { ...contentColumn, paddingHorizontal: hestia.gutter, paddingTop: 12, paddingBottom: 12 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, alignSelf: 'flex-start', minHeight: 32 },
   backLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   title: { fontFamily: hestia.fonts.bold, fontSize: 20 },
   meta: { fontSize: 12, color: hestia.colors.muted, marginTop: 2 },
-  messages: { padding: hestia.gutter, paddingTop: 16, gap: 12, flexGrow: 1, justifyContent: 'flex-end' },
+  messages: { ...contentColumn, padding: hestia.gutter, paddingTop: 16, gap: 12, flexGrow: 1, justifyContent: 'flex-end' },
   intro: { alignItems: 'center', gap: 10, paddingVertical: 32 },
   introText: { color: hestia.colors.muted, textAlign: 'center' },
   memberBubble: {
@@ -211,22 +210,14 @@ const styles = StyleSheet.create({
   memberText: { color: hestia.colors.paper },
   agent: { alignSelf: 'flex-start', maxWidth: '88%' },
   failed: { fontSize: 14, lineHeight: 20, color: hestia.colors.emberInk },
-  sendError: { paddingHorizontal: hestia.gutter, paddingBottom: 6 },
+  sendError: { ...contentColumn, paddingHorizontal: hestia.gutter, paddingBottom: 6 },
   thinking: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, alignSelf: 'flex-start', maxWidth: '100%' },
   steps: { flexShrink: 1, gap: 8, paddingTop: 5 },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   stepText: { flexShrink: 1, fontSize: 14, lineHeight: 19, color: hestia.colors.inkSoft },
   thinkingText: { fontSize: 14, lineHeight: 19, color: hestia.colors.muted },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.rule,
-    backgroundColor: hestia.colors.surface,
-  },
+  composerBar: { borderTopWidth: 1, borderTopColor: hestia.colors.rule, backgroundColor: hestia.colors.surface },
+  composer: { ...contentColumn, flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10, paddingHorizontal: 12 },
   input: {
     flex: 1,
     minHeight: 44,

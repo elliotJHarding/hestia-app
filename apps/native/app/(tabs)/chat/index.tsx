@@ -6,7 +6,7 @@ import { useChatConversations, type ChatConversationSummary } from '@meals_clien
 import { useAreaName } from '../../../components/hestia/areas';
 import { FlameMark } from '../../../components/hestia/icons';
 import { HText, SectionLabel } from '../../../components/hestia/Text';
-import { hestia } from '../../../theme/hestia';
+import { contentColumn, hestia } from '../../../theme/hestia';
 
 /**
  * The Chat tab: the member's chats, grouped by area, newest area first.
@@ -119,7 +119,7 @@ function shortTime(iso: string): string {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  content: { padding: hestia.gutter, paddingTop: 24, gap: 16 },
+  content: { ...contentColumn, padding: hestia.gutter, paddingTop: 24, gap: 16 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: hestia.fonts.bold, fontSize: 28 },
   newChat: {

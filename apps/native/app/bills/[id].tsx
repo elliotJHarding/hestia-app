@@ -35,7 +35,7 @@ import { NeedsYou } from '../../components/todos/TodoRow';
 import { todosOfBills } from '../../components/todos/todos';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
-import { hestia } from '../../theme/hestia';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /** One bill, as the "One bill" mockup: what it costs and when, what changes, its meters, and its contract. */
 export default function BillScreen() {
@@ -315,9 +315,7 @@ function Contract({ bill }: { bill: Bill }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   content: {
-    width: '100%',
-    maxWidth: hestia.contentMaxWidth,
-    alignSelf: 'center',
+    ...contentColumn,
     paddingHorizontal: hestia.gutter,
     paddingTop: 14,
     paddingBottom: 24,

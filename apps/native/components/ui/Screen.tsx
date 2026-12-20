@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { hestia } from '../../theme/hestia';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /** A Meals area screen: the area header owns the top inset, and no tab bar owns the bottom. */
 export const MEALS_AREA_EDGES: readonly Edge[] = ['left', 'right', 'bottom'];
@@ -29,6 +29,6 @@ export function Screen({ children, edges = ['top', 'left', 'right'], padded = tr
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  content: { flex: 1, width: '100%', maxWidth: hestia.contentMaxWidth, alignSelf: 'center' },
+  content: { flex: 1, ...contentColumn },
   padded: { paddingHorizontal: hestia.gutter, paddingTop: hestia.spacing.md },
 });

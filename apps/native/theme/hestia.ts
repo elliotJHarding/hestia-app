@@ -66,4 +66,13 @@ export const hestia = {
   gutter: 20,
   /** The widest a content column grows, on a tablet or a wide browser window. */
   contentMaxWidth: 640,
+  /** From this window width the app shows the side navigation instead of the tab bar. */
+  wideMinWidth: 900,
+} as const;
+
+/** A content column: full width on a phone, centred and capped at contentMaxWidth on a wider screen. */
+export const contentColumn = {
+  width: '100%',
+  maxWidth: hestia.contentMaxWidth,
+  alignSelf: 'center',
 } as const;

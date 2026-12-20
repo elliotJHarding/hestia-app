@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../ui/Button';
 import { BackIcon } from './icons';
 import { HText } from './Text';
-import { hestia } from '../../theme/hestia';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /** An add or edit screen of an area: back to the area, a title, the fields, and Save. */
 export function FormScreen({
@@ -92,9 +92,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   flex: { flex: 1 },
   content: {
-    width: '100%',
-    maxWidth: hestia.contentMaxWidth,
-    alignSelf: 'center',
+    ...contentColumn,
     padding: hestia.gutter,
     paddingTop: hestia.spacing.md,
     gap: hestia.spacing.lg,

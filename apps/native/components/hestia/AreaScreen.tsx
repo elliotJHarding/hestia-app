@@ -6,17 +6,20 @@ import { useChatConversations, type ChangeSource } from '@meals_client/core';
 import { changeDate } from './dates';
 import { BackIcon, ChatIcon, PlusIcon } from './icons';
 import { HText } from './Text';
-import { hestia } from '../../theme/hestia';
+import { useIsWide } from '../ui/useIsWide';
+import { contentColumn, hestia } from '../../theme/hestia';
 
 /**
  * The top of every area, as in the Cars mockup: back to Home, the area's name, and its chats.
  * The chats button counts the member's chats in this area and opens them; with none, it starts one.
  * Children go under the title, for example the Meals sections.
+ * On a wide window the side navigation leads Home, so the back link is not shown.
  */
 export function AreaHeader({ areaKey, title, children }: { areaKey: string; title: string; children?: ReactNode }) {
   const router = useRouter();
   const { data: chats } = useChatConversations();
   const chatCount = chats?.filter((chat) => chat.area === areaKey).length ?? 0;
+  const wide = useIsWide();
 
   const openChats = () =>
     chatCount > 0
@@ -24,11 +27,13 @@ export function AreaHeader({ areaKey, title, children }: { areaKey: string; titl
       : router.push({ pathname: '/chat/[id]', params: { id: 'new', area: areaKey } });
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.header}>
-      <Pressable accessibilityRole="link" onPress={() => router.navigate('/')} style={styles.back}>
-        <BackIcon />
-        <HText style={styles.backLabel}>Home</HText>
-      </Pressable>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.header, wide && styles.headerWide]}>
+      {wide ? null : (
+        <Pressable accessibilityRole="link" onPress={() => router.navigate('/')} style={styles.back}>
+          <BackIcon />
+          <HText style={styles.backLabel}>Home</HText>
+        </Pressable>
+      )}
       <View style={styles.titleRow}>
         <HText accessibilityRole="header" style={styles.title} numberOfLines={1}>{title}</HText>
         <Pressable
@@ -115,7 +120,8 @@ export function newestChange(changes: (ChangeSource | null | undefined)[]): Chan
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  header: { paddingHorizontal: hestia.gutter, gap: hestia.spacing.sm, backgroundColor: hestia.colors.paper },
+  header: { ...contentColumn, paddingHorizontal: hestia.gutter, gap: hestia.spacing.sm, backgroundColor: hestia.colors.paper },
+  headerWide: { paddingTop: hestia.spacing.xl },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 12, minHeight: 32, alignSelf: 'flex-start' },
   backLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -123,9 +129,7 @@ const styles = StyleSheet.create({
   chats: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   chatCount: { position: 'absolute', top: 4, right: 2, fontFamily: hestia.fonts.bold, fontSize: 10 },
   content: {
-    width: '100%',
-    maxWidth: hestia.contentMaxWidth,
-    alignSelf: 'center',
+    ...contentColumn,
     padding: hestia.gutter,
     paddingTop: hestia.spacing.md,
     gap: hestia.spacing.lg,

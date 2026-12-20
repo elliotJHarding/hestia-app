@@ -1,15 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import PagerView, { type PagerViewOnPageSelectedEvent } from 'react-native-pager-view';
 import { formatDate } from '@meals_client/core';
 
-import { Calendar, Meal, MEALS_AREA_EDGES, Screen } from '../ui';
+import { MEALS_AREA_EDGES, Screen } from '../ui';
 import { WeekBar } from './WeekBar';
 import { WeekList } from './WeekList';
+import { WeekModeSwitch, type WeekMode } from './WeekModeSwitch';
 import { addDays, mondayOf, weeksBetween } from './dates';
-import { hestia } from '../../theme/hestia';
-
-type Mode = 'meals' | 'calendar';
 
 // A fixed set of week pages mounted once, centred on the reference week. HALF
 // weeks of swipe in each direction is far beyond any realistic use of a meal
@@ -45,7 +43,7 @@ export default function WeekScreen() {
   const [activeIndex, setActiveIndex] = useState(HALF);
   // Screen-level so it survives page swipes (each WeekList is memoised per week);
   // defaults to meals and is not persisted across reload.
-  const [mode, setMode] = useState<Mode>('meals');
+  const [mode, setMode] = useState<WeekMode>('meals');
   const pagerRef = useRef<PagerView>(null);
 
   const pages = useMemo(
@@ -86,31 +84,7 @@ export default function WeekScreen() {
         ))}
       </PagerView>
 
-      {/* Floating bottom-centre switch: meals (default) ⇄ calendar. Sits just
-          above the bottom edge; the empty area passes touches through (box-none)
-          so only the pill itself is interactive. */}
-      <View style={styles.modeSwitch} pointerEvents="box-none">
-        <View style={styles.modeSwitchPill}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Show meals"
-            accessibilityState={{ selected: mode === 'meals' }}
-            onPress={() => setMode('meals')}
-            style={[styles.modeButton, mode === 'meals' && styles.modeButtonActive]}
-          >
-            <Meal size={20} color={mode === 'meals' ? hestia.colors.ink : hestia.colors.muted} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Show calendar"
-            accessibilityState={{ selected: mode === 'calendar' }}
-            onPress={() => setMode('calendar')}
-            style={[styles.modeButton, mode === 'calendar' && styles.modeButtonActive]}
-          >
-            <Calendar size={20} color={mode === 'calendar' ? hestia.colors.ink : hestia.colors.muted} />
-          </Pressable>
-        </View>
-      </View>
+      <WeekModeSwitch mode={mode} onChange={setMode} />
     </Screen>
   );
 }
@@ -121,31 +95,5 @@ const styles = StyleSheet.create({
   },
   pageHost: {
     flex: 1,
-  },
-  modeSwitch: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: hestia.spacing.xl,
-    alignItems: 'center',
-  },
-  // The same segmented control as the Meals sections, floating over the week.
-  modeSwitchPill: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: hestia.radius.field,
-    backgroundColor: hestia.colors.chip,
-    borderColor: hestia.colors.rule,
-    borderWidth: 1,
-  },
-  modeButton: {
-    width: 56,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: hestia.radius.control,
-  },
-  modeButtonActive: {
-    backgroundColor: hestia.colors.surface,
   },
 });
