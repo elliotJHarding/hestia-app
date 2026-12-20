@@ -1,7 +1,7 @@
 import type { AxiosInstance } from 'axios';
 
 /**
- * The area dashboards: Cars, Insurance, the Calendar summary and the areas the agent makes.
+ * The area dashboards: Cars, Insurance, House, Bills, the Calendar summary and the areas the agent makes.
  * Hand-written like chatApi.ts, because these APIs are not in the meals_model contract yet.
  * The types mirror hestia/AREAS_CONTRACT.md. Dates are ISO dates (2026-12-16); money is in pounds.
  */
@@ -67,9 +67,11 @@ export type TodoKind =
   | 'FINE'
   | 'ROAD_CHARGE'
   | 'RECALL'
+  | 'WARRANTY'
+  | 'METER_READING'
   | 'OTHER';
 
-/** A member's todo. vehicleId and policyId say what it is about. */
+/** A member's todo. At most one of vehicleId, policyId, houseItemId and billId says what it is about. */
 export interface TodoInput {
   title: string;
   notes?: string | null;
@@ -78,11 +80,13 @@ export interface TodoInput {
   amount?: number | null;
   vehicleId?: string | null;
   policyId?: string | null;
+  houseItemId?: string | null;
+  billId?: string | null;
 }
 
 /**
  * One thing that a household member must do. origin RULE: Hestia made it from a near or past date, and it
- * closes itself when the date moves on. An open PAYMENT todo on a policy marks the policy unpaid.
+ * closes itself when the date moves on. An open PAYMENT todo on a policy or a bill marks it unpaid.
  */
 export interface Todo {
   id: string;
@@ -93,6 +97,8 @@ export interface Todo {
   amount: number | null;
   vehicleId: string | null;
   policyId: string | null;
+  houseItemId: string | null;
+  billId: string | null;
   origin: 'MEMBER' | 'AGENT' | 'RULE';
   /** Why it exists, like "Aviva Zero email, 14 Aug 2026". */
   basis: string | null;
@@ -153,7 +159,8 @@ export interface Vehicle extends VehicleFields {
   lastChange: ChangeSource;
 }
 
-export type PolicyKind = 'HOME' | 'CONTENTS' | 'CAR' | 'BREAKDOWN' | 'LIFE' | 'TRAVEL' | 'PET' | 'HEALTH' | 'OTHER';
+export type PolicyKind =
+  | 'HOME' | 'CONTENTS' | 'HOME_EMERGENCY' | 'CAR' | 'BREAKDOWN' | 'LIFE' | 'TRAVEL' | 'PET' | 'HEALTH' | 'OTHER';
 /** Whether the cover is in force. A failed payment is an open PAYMENT todo on the policy, not a status. */
 export type PolicyStatus = 'ACTIVE' | 'ENDED' | 'UNCONFIRMED';
 export type PremiumFrequency = 'MONTHLY' | 'ANNUAL';
@@ -201,6 +208,144 @@ export interface InsurancePolicy extends InsurancePolicyInput {
   /** From the server's one status rule. */
   state: StatusView;
   lastChange: ChangeSource;
+}
+
+/**
+ * The home itself: one for each household. A save replaces every field.
+ * The places (stopcock to spareKey) are for the emergency screen: members write them, and the agent
+ * fills only the empty ones.
+ */
+export interface HouseInput {
+  /** One line: "9 Example Close, Wokingham". A new address starts a drawing. */
+  address: string | null;
+  postcode: string | null;
+  propertyType: string | null;
+  bedrooms: number | null;
+  floorAreaM2: number | null;
+  tenure: 'OWNED' | 'RENTED' | null;
+  /** When the household moved in. */
+  since: string | null;
+  /** One letter, A to I. */
+  councilTaxBand: string | null;
+  council: string | null;
+  /** The EPC letter, A to G, and score, 1 to 100. */
+  energyRating: string | null;
+  energyScore: number | null;
+  energyValidUntil: string | null;
+  heating: string | null;
+  stopcock: string | null;
+  fuseBox: string | null;
+  gasMeter: string | null;
+  electricityMeter: string | null;
+  spareKey: string | null;
+  notes: string | null;
+}
+
+export interface House extends HouseInput {
+  /** When Hestia drew the house; null when it has none. Each new picture changes it. */
+  pictureMadeAt: string | null;
+  /** Where the drawing came from, "Google Street View, Jul 2025": shown under the drawing. */
+  pictureSource: string | null;
+  lastChange: ChangeSource | null;
+}
+
+/**
+ * CHECK: a safety check that repeats, like the boiler service. APPLIANCE: a thing the household owns, with
+ * its warranty. CONTACT: a tradesperson the household used.
+ */
+export type HouseItemKind = 'CHECK' | 'APPLIANCE' | 'CONTACT';
+
+export interface HouseItemInput {
+  kind: HouseItemKind;
+  name: string;
+  /** Make and model, or the person's name. */
+  detail: string | null;
+  /** CHECK: last done. APPLIANCE: bought on. CONTACT: the last job. */
+  lastDone: string | null;
+  /** CHECK: next due. APPLIANCE: the warranty ends. CONTACT: null. */
+  dueOn: string | null;
+  dueOnSource?: DateSource | null;
+  dueOnBasis?: string | null;
+  /** CHECK only, 1 to 240. A CHECK saved with lastDone and everyMonths and no dueOn gets its dueOn worked out. */
+  everyMonths: number | null;
+  /** CONTACT only. */
+  phone: string | null;
+  /** Pounds: the last job, or the price paid. */
+  cost: number | null;
+  notes: string | null;
+}
+
+export interface HouseItem extends HouseItemInput {
+  id: string;
+  /** From dueOn, for CHECK and APPLIANCE. UNKNOWN for CONTACT. */
+  state: StatusView;
+  lastChange: ChangeSource;
+}
+
+/** Insurance premiums and car costs are not bills: Bills reads them from Insurance and Cars. */
+export type BillKind =
+  | 'MORTGAGE' | 'RENT' | 'COUNCIL_TAX' | 'ENERGY' | 'WATER' | 'BROADBAND' | 'MOBILE'
+  | 'TV_LICENCE' | 'SUBSCRIPTION' | 'OTHER';
+export type BillFrequency = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
+export type PaymentMethod = 'DIRECT_DEBIT' | 'CARD' | 'MANUAL';
+
+export interface BillInput {
+  kind: BillKind;
+  name: string;
+  provider: string | null;
+  accountNumber: string | null;
+  /** Pounds, each payment. */
+  amount: number | null;
+  frequency: BillFrequency | null;
+  /** When it is not the frequency's: council tax is often 10 monthly payments. */
+  paymentsPerYear: number | null;
+  /** Day of the month, 1 to 31. */
+  paymentDay: number | null;
+  /** 1 to 12, ANNUAL and QUARTERLY only (the first quarter's month). */
+  paymentMonth: number | null;
+  paymentMethod: PaymentMethod | null;
+  /** A fixed rate's end (mortgage), or a minimum term's end (broadband). */
+  contractEndsOn: string | null;
+  contractEndsOnSource?: DateSource | null;
+  contractEndsOnBasis?: string | null;
+  /** A price change that the provider announced. The server moves it into amount when newAmountFrom passes. */
+  newAmount: number | null;
+  newAmountFrom: string | null;
+  newAmountBasis?: string | null;
+  /** Free text: "Flexible Octopus: 24.50p a kWh, 53.00p a day". */
+  tariff: string | null;
+  notes: string | null;
+}
+
+export interface Bill extends BillInput {
+  id: string;
+  /** amount × payments a year. */
+  yearlyCost: number | null;
+  /** PAYMENT_FAILED while an open PAYMENT todo names the bill; else from contractEndsOn. */
+  state: StatusView;
+  lastChange: ChangeSource;
+}
+
+/** At least one value. ENERGY and WATER bills only. */
+export interface MeterReadingInput {
+  readOn: string;
+  electricityKwh?: number | null;
+  gasM3?: number | null;
+  waterM3?: number | null;
+  supplierEstimate?: boolean;
+}
+
+export interface MeterReading {
+  id: string;
+  billId: string;
+  readOn: string;
+  electricityKwh: number | null;
+  gasM3: number | null;
+  waterM3: number | null;
+  /** The supplier estimated it. Members' readings are never estimates. */
+  supplierEstimate: boolean;
+  /** A member's name, "Hestia" or the provider. */
+  by: string;
 }
 
 export interface UpcomingDate {
@@ -280,6 +425,29 @@ export interface AreasApi {
   updatePolicy(id: string, input: InsurancePolicyInput): Promise<InsurancePolicy>;
   deletePolicy(id: string): Promise<void>;
 
+  /** The household's house, or null until a member or the agent saves it. */
+  getHouse(): Promise<House | null>;
+  /** A new or changed address also starts a drawing. */
+  saveHouse(input: HouseInput): Promise<House>;
+  /** The house drawing as a data URI, fetched with the member's sign-in, as vehiclePicture. */
+  housePicture(house: Pick<House, 'pictureMadeAt'>): Promise<string>;
+  /** Asks Hestia to draw the house again, from Street View. Returns the chat in which the agent replies. */
+  drawHousePicture(): Promise<{ conversationId: string }>;
+  listHouseItems(): Promise<HouseItem[]>;
+  createHouseItem(input: HouseItemInput): Promise<HouseItem>;
+  updateHouseItem(id: string, input: HouseItemInput): Promise<HouseItem>;
+  deleteHouseItem(id: string): Promise<void>;
+
+  listBills(): Promise<Bill[]>;
+  createBill(input: BillInput): Promise<Bill>;
+  updateBill(id: string, input: BillInput): Promise<Bill>;
+  /** Its readings and todos go too. */
+  deleteBill(id: string): Promise<void>;
+  /** Newest first. */
+  listMeterReadings(billId: string): Promise<MeterReading[]>;
+  addMeterReading(billId: string, input: MeterReadingInput): Promise<MeterReading>;
+  deleteMeterReading(billId: string, readingId: string): Promise<void>;
+
   /** The open todos by due date, then those closed in the last 30 days. */
   listTodos(): Promise<Todo[]>;
   addTodo(input: TodoInput): Promise<Todo>;
@@ -327,6 +495,36 @@ export function createAreasApi(axios: AxiosInstance, baseUrl: string): AreasApi 
       (await axios.put<InsurancePolicy>(url(`/insurance-policies/${id}`), input)).data,
     deletePolicy: async (id) => {
       await axios.delete(url(`/insurance-policies/${id}`));
+    },
+
+    // The server answers null with an empty body, which axios reads as an empty string.
+    getHouse: async () => (await axios.get<House | ''>(url('/house'))).data || null,
+    saveHouse: async (input) => (await axios.put<House>(url('/house'), input)).data,
+    housePicture: async ({ pictureMadeAt }) => {
+      const response = await axios.get<Blob>(url(`/house/picture?v=${encodeURIComponent(pictureMadeAt ?? '')}`), {
+        responseType: 'blob',
+      });
+      return dataUriOf(response.data);
+    },
+    drawHousePicture: async () => (await axios.post<{ conversationId: string }>(url('/house/picture/draw'))).data,
+    listHouseItems: async () => (await axios.get<HouseItem[]>(url('/house-items'))).data,
+    createHouseItem: async (input) => (await axios.post<HouseItem>(url('/house-items'), input)).data,
+    updateHouseItem: async (id, input) => (await axios.put<HouseItem>(url(`/house-items/${id}`), input)).data,
+    deleteHouseItem: async (id) => {
+      await axios.delete(url(`/house-items/${id}`));
+    },
+
+    listBills: async () => (await axios.get<Bill[]>(url('/bills'))).data,
+    createBill: async (input) => (await axios.post<Bill>(url('/bills'), input)).data,
+    updateBill: async (id, input) => (await axios.put<Bill>(url(`/bills/${id}`), input)).data,
+    deleteBill: async (id) => {
+      await axios.delete(url(`/bills/${id}`));
+    },
+    listMeterReadings: async (billId) => (await axios.get<MeterReading[]>(url(`/bills/${billId}/readings`))).data,
+    addMeterReading: async (billId, input) =>
+      (await axios.post<MeterReading>(url(`/bills/${billId}/readings`), input)).data,
+    deleteMeterReading: async (billId, readingId) => {
+      await axios.delete(url(`/bills/${billId}/readings/${readingId}`));
     },
 
     listTodos: async () => (await axios.get<Todo[]>(url('/todos'))).data,

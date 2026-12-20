@@ -1,4 +1,4 @@
-import type { InsurancePolicy, Todo } from '@meals_client/core';
+import type { Bill, InsurancePolicy, Todo } from '@meals_client/core';
 import { pounds } from '../cars/carStatus';
 import { daysUntil, shortDate } from '../hestia/dates';
 
@@ -15,6 +15,20 @@ export function todosOfCar(todos: Todo[] | undefined, vehicleId: string, policie
 /** The open todos about policies: one policy, or with no id, every policy. */
 export function todosOfPolicies(todos: Todo[] | undefined, policyId?: string) {
   return (todos ?? []).filter(isOpen).filter((todo) => (policyId ? todo.policyId === policyId : todo.policyId !== null));
+}
+
+/** The bills that are about the home itself: House shows their todos too, like a new mortgage deal. */
+const HOME_BILLS: readonly Bill['kind'][] = ['MORTGAGE', 'RENT'];
+
+/** The open todos about the house: those about a house item, and those about the mortgage or the rent. */
+export function todosOfHouse(todos: Todo[] | undefined, bills: Bill[] | undefined) {
+  const homeBillIds = new Set((bills ?? []).filter((bill) => HOME_BILLS.includes(bill.kind)).map((bill) => bill.id));
+  return (todos ?? []).filter(isOpen).filter((todo) => Boolean(todo.houseItemId) || Boolean(todo.billId && homeBillIds.has(todo.billId)));
+}
+
+/** The open todos about bills: one bill, or with no id, every bill. */
+export function todosOfBills(todos: Todo[] | undefined, billId?: string) {
+  return (todos ?? []).filter(isOpen).filter((todo) => (billId ? todo.billId === billId : Boolean(todo.billId)));
 }
 
 /** A PAYMENT todo is done when it is paid. */

@@ -22,6 +22,7 @@ export const GROUPS: readonly { key: CoverGroup; title: string; icon: string }[]
 const GROUP_OF: Record<PolicyKind, CoverGroup> = {
   HOME: 'home',
   CONTENTS: 'home',
+  HOME_EMERGENCY: 'home',
   CAR: 'cars',
   BREAKDOWN: 'cars',
   TRAVEL: 'people',

@@ -1,13 +1,20 @@
-import type { ReactNode } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useInsurancePolicies, useVehicles, type DateSource, type InsurancePolicy } from '@meals_client/core';
+import { useInsurancePolicies, useVehicles, type InsurancePolicy } from '@meals_client/core';
 import { carDescription, policiesOf } from '../../../components/cars/carStatus';
 import { PhoneIcon, WarningIcon } from '../../../components/cars/icons';
 import { GridRow, Section } from '../../../components/cars/parts';
 import { shortDate } from '../../../components/hestia/dates';
-import { BackIcon, CheckIcon } from '../../../components/hestia/icons';
+import {
+  CallCard,
+  callPhone,
+  HelpNote,
+  HelpTopBar,
+  helpStyles,
+  PhoneValue,
+  phoneSource,
+} from '../../../components/hestia/Help';
 import { HText } from '../../../components/hestia/Text';
 import { hestia } from '../../../theme/hestia';
 
@@ -18,16 +25,12 @@ const SAFETY_STEPS = [
   'If you cannot get out of a live lane, stay in the car with your seat belt on, and call 999.',
 ];
 
-/** Opens the phone's dialler. The server keeps only digits, spaces, +, - and brackets in a help number. */
-const call = (phone: string) => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`);
-
 /**
  * Broken down: what to do, as the "Broken down" mockup. It reads only the cars and policies that the
  * phone keeps a copy of (platform/offlineCopy.ts), so it works with no signal.
  * The numbers are selectable text: the app has no clipboard module, so a long press copies them.
  */
 export default function BreakdownScreen() {
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: vehicles } = useVehicles();
   const { data: policies } = useInsurancePolicies();
@@ -35,33 +38,18 @@ export default function BreakdownScreen() {
   const { insurance, breakdown } = vehicle ? policiesOf(vehicle, policies) : { insurance: null, breakdown: null };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.topBar}>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/cars'))}
-            style={styles.back}
-          >
-            <BackIcon />
-            <HText style={styles.backLabel}>{vehicle?.name ?? 'Cars'}</HText>
-          </Pressable>
-          {Platform.OS !== 'web' && vehicles ? (
-            <View style={styles.saved}>
-              <CheckIcon size={13} color={hestia.colors.muted} />
-              <HText style={styles.savedText}>Saved on this phone</HText>
-            </View>
-          ) : null}
-        </View>
+    <SafeAreaView edges={['top', 'left', 'right']} style={helpStyles.screen}>
+      <ScrollView contentContainerStyle={helpStyles.content}>
+        <HelpTopBar backLabel={vehicle?.name ?? 'Cars'} fallback="/cars" saved={Boolean(vehicles)} />
 
-        <HText accessibilityRole="header" style={styles.title}>Broken down</HText>
+        <HText accessibilityRole="header" style={helpStyles.title}>Broken down</HText>
 
         <CallCard
           colour={hestia.colors.problem}
           icon={<WarningIcon size={26} color={hestia.colors.surface} />}
           title="In danger? Call 999"
           detail="If the car is in a live lane, or someone is hurt"
-          onPress={() => call('999')}
+          onPress={() => callPhone('999')}
         />
         <BreakdownCall breakdown={breakdown} />
 
@@ -104,49 +92,10 @@ export default function BreakdownScreen() {
           </HText>
         </Section>
 
-        <HText style={styles.note}>
-          {Platform.OS === 'web'
-            ? 'Each number shows the email it came from. Press and hold a number to copy it.'
-            : 'This screen works with no signal: the phone keeps a copy. Each number shows the email it came from. Press and hold a number to copy it.'}
-        </HText>
+        <HelpNote />
       </ScrollView>
     </SafeAreaView>
   );
-}
-
-function CallCard({
-  colour, icon, title, detail, aside, onPress,
-}: {
-  colour: string;
-  icon: ReactNode;
-  title: string;
-  detail: string;
-  aside?: string | null;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${detail}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.call, { backgroundColor: colour }, pressed && styles.pressed]}
-    >
-      {icon}
-      <View style={styles.callText}>
-        <HText style={styles.callTitle}>{title}</HText>
-        <HText style={styles.callDetail}>{detail}</HText>
-      </View>
-      {aside ? <HText style={styles.callAside}>{aside}</HText> : null}
-    </Pressable>
-  );
-}
-
-/** "From an RAC email, 2 May": where the number came from, so a member can check it. */
-function phoneSource(provider: string | null, source: DateSource | null | undefined, basis: string | null | undefined) {
-  if (basis) return basis;
-  if (source === 'MEMBER') return 'You typed it';
-  if (source === 'EMAIL') return provider ? `From a ${provider} email` : 'From an email';
-  return null;
 }
 
 function BreakdownCall({ breakdown }: { breakdown: InsurancePolicy | null }) {
@@ -171,22 +120,8 @@ function BreakdownCall({ breakdown }: { breakdown: InsurancePolicy | null }) {
       title={`Call ${provider} breakdown`}
       detail={phone}
       aside={phoneSource(breakdown.provider, breakdown.helpPhoneSource, breakdown.helpPhoneBasis)}
-      onPress={() => call(phone)}
+      onPress={() => callPhone(phone)}
     />
-  );
-}
-
-/** A provider and its phone number, which a tap calls, and where the number came from. */
-function PhoneValue({ name, phone, source }: { name: string; phone: string | null; source: string | null }) {
-  if (!phone) return <HText style={styles.strongText}>{name}</HText>;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Call ${name}, ${phone}`} onPress={() => call(phone)}>
-      <HText selectable style={styles.strongText}>
-        {`${name}, `}
-        <HText style={styles.phoneLink}>{phone}</HText>
-      </HText>
-      {source ? <HText style={styles.phoneSource}>{source}</HText> : null}
-    </Pressable>
   );
 }
 
@@ -220,27 +155,6 @@ function YourCover({ breakdown }: { breakdown: InsurancePolicy }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: hestia.colors.paper },
-  content: {
-    width: '100%',
-    maxWidth: hestia.contentMaxWidth,
-    alignSelf: 'center',
-    paddingHorizontal: hestia.gutter,
-    paddingTop: 14,
-    paddingBottom: 24,
-    gap: 14,
-  },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
-  backLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
-  saved: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  savedText: { fontSize: 12, color: hestia.colors.muted },
-  title: { fontFamily: hestia.fonts.bold, fontSize: 26 },
-  call: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: hestia.radius.card },
-  callText: { flex: 1 },
-  callTitle: { fontFamily: hestia.fonts.bold, fontSize: 16, color: hestia.colors.surface },
-  callDetail: { fontSize: 13, color: hestia.colors.surface, opacity: 0.9 },
-  callAside: { maxWidth: 110, fontSize: 12, textAlign: 'right', color: hestia.colors.surface, opacity: 0.75 },
   step: {
     flexDirection: 'row',
     gap: 10,
@@ -270,11 +184,7 @@ const styles = StyleSheet.create({
     color: hestia.colors.stone,
   },
   strongText: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
-  phoneLink: { fontFamily: hestia.fonts.semiBold, color: hestia.colors.emberDeep },
-  phoneSource: { marginTop: 2, fontSize: 12, color: hestia.colors.muted },
   yes: { color: hestia.colors.okInk },
   no: { color: hestia.colors.problem },
   unknown: { fontSize: 14, color: hestia.colors.muted },
-  note: { fontSize: 12, lineHeight: 18, color: hestia.colors.muted },
-  pressed: { opacity: 0.7 },
 });

@@ -22,6 +22,10 @@ const SHAPES: Record<TodoKind, { card?: boolean; paths: string[] }> = {
   // A road: a charge to drive somewhere.
   ROAD_CHARGE: { paths: ['M8 3L5 21M16 3l3 18', 'M12 4v3M12 10.5v3M12 17v3'] },
   RECALL: { paths: ['M12 3l9.5 17h-19z', 'M12 10v4M12 17v.5'] },
+  // A shop tag: a warranty that ends.
+  WARRANTY: { paths: ['M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5z', 'M8 8.5v.01'] },
+  // A dial with a needle: a meter to read.
+  METER_READING: { paths: ['M4.5 16a7.5 7.5 0 1115 0', 'M12 16l3.5-4.5', 'M3.5 19.5h17'] },
   OTHER: { paths: ['M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17z', 'M8 12.5l2.5 2.5 5.5-5.5'] },
 };
 
