@@ -56,6 +56,27 @@ function createAxios(baseUrl: string): AxiosInstance {
   // Refresh-on-401: one attempt, then retry the original request once. The
   // /auth/refresh call is made on a BARE axios (not `instance`) so it cannot be
   // intercepted/retried recursively and carries no stale Authorization header.
+  //
+  // Requests that fail together share one refresh. Why: the server rotates the refresh
+  // token, so a second refresh with the same token is refused and would sign the member out.
+  let refreshInFlight: Promise<string> | null = null;
+
+  const refreshAccessToken = async (): Promise<string> => {
+    const refreshToken = await getRefreshToken();
+    if (!refreshToken) throw new Error('no refresh token');
+    const refreshed = await axios.post<TokenResponse>(
+      `${baseUrl}/auth/refresh`,
+      { refreshToken },
+      { headers: { 'X-Client-Type': 'mobile' } },
+    );
+    const next = refreshed.data;
+    if (!next.accessToken || !next.refreshToken) {
+      throw new Error('refresh response missing tokens');
+    }
+    await storeTokenPair(next.accessToken, next.refreshToken);
+    return next.accessToken;
+  };
+
   instance.interceptors.response.use(
     (response) => response,
     async (error: AxiosError) => {
@@ -66,32 +87,18 @@ function createAxios(baseUrl: string): AxiosInstance {
         return Promise.reject(error);
       }
 
-      const refreshToken = await getRefreshToken();
-      if (!refreshToken) {
-        // No way to recover — surface re-auth and propagate the original failure.
-        await clearTokens();
-        signalReauthRequired('refresh-failed');
-        return Promise.reject(error);
-      }
-
       try {
-        const refreshed = await axios.post<TokenResponse>(
-          `${baseUrl}/auth/refresh`,
-          { refreshToken },
-          { headers: { 'X-Client-Type': 'mobile' } },
-        );
-        const next = refreshed.data;
-        if (!next.accessToken || !next.refreshToken) {
-          throw new Error('refresh response missing tokens');
-        }
-        await storeTokenPair(next.accessToken, next.refreshToken);
+        refreshInFlight ??= refreshAccessToken().finally(() => {
+          refreshInFlight = null;
+        });
+        const accessToken = await refreshInFlight;
 
         original._retried = true;
-        original.headers.set('Authorization', `Bearer ${next.accessToken}`);
+        original.headers.set('Authorization', `Bearer ${accessToken}`);
         return instance(original);
       } catch {
-        // The refresh token itself is rejected — session is dead. Clear and
-        // surface the re-connect-Google state rather than failing silently.
+        // There is no refresh token, or the server refused it — the session is dead. Clear
+        // and surface the re-connect-Google state rather than failing silently.
         await clearTokens();
         signalReauthRequired('refresh-failed');
         return Promise.reject(error);
