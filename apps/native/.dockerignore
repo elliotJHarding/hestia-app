@@ -9,3 +9,9 @@
 **/*.json.local
 hestia-app/apps/native/google-services*.json
 hestia-app/apps/web
+
+# The contract package's built dist/ is needed (file: dependency), so re-include it.
+!meals_model/build
+!meals_model/build/typescript-package
+!meals_model/build/typescript-package/**
+meals_model/build/typescript-package/node_modules
