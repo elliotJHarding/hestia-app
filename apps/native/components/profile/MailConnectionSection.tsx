@@ -36,8 +36,7 @@ export function MailConnectionSection() {
     setError(null);
     setAsking(true);
     try {
-      const authCode = await requestMailAuthCode();
-      await connectMail.mutateAsync(authCode);
+      await connectMail.mutateAsync(await requestMailAuthCode());
     } catch (e) {
       if (!(e instanceof SignInCancelledError)) {
         setError(messageOf(e, 'Could not connect your inbox. Please try again.'));

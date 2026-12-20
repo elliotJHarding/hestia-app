@@ -4,7 +4,7 @@ import {
   isCancelledResponse,
 } from '@react-native-google-signin/google-signin';
 import { AuthenticationApi, type LoginRequest } from '@elliotJHarding/meals-api';
-import type { ApiClientConfig } from '@meals_client/core';
+import type { ApiClientConfig, GoogleAuthCode } from '@meals_client/core';
 import { googleWebClientId } from './config';
 import { storeTokenPair } from './tokenStore';
 
@@ -128,7 +128,7 @@ export const canConnectMail = true;
  * accountName offers the account of the last sign-in first; the server refuses any other account.
  * Afterwards the normal configuration comes back, so a later sign-in asks for no mail access.
  */
-export async function requestMailAuthCode(): Promise<string> {
+export async function requestMailAuthCode(): Promise<GoogleAuthCode> {
   GoogleSignin.configure({
     webClientId: googleWebClientId(),
     offlineAccess: true,
@@ -145,7 +145,7 @@ export async function requestMailAuthCode(): Promise<string> {
     if (!isSuccessResponse(response) || !response.data.serverAuthCode) {
       throw new Error('Google gave no auth code for the inbox');
     }
-    return response.data.serverAuthCode;
+    return { authCode: response.data.serverAuthCode, codeFlow: 'NATIVE' };
   } finally {
     configureGoogleSignin();
   }

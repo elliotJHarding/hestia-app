@@ -25,10 +25,19 @@ export interface MailAccess {
   resultCount: number;
 }
 
+/**
+ * A Google auth code, and how the app got it. The server must exchange a native serverAuthCode
+ * and a web popup code with different redirect URIs.
+ */
+export interface GoogleAuthCode {
+  authCode: string;
+  codeFlow: 'NATIVE' | 'WEB_POPUP';
+}
+
 export interface MailApi {
   connection(): Promise<MailConnection>;
   /** Sends a Google auth code that includes the gmail.readonly scope. */
-  connect(authCode: string): Promise<MailConnection>;
+  connect(code: GoogleAuthCode): Promise<MailConnection>;
   /** Ends the whole Google grant: the calendar link ends too. */
   disconnect(): Promise<void>;
   accessLog(): Promise<MailAccess[]>;
@@ -38,7 +47,7 @@ export function createMailApi(axios: AxiosInstance, baseUrl: string): MailApi {
   const url = (path: string) => `${baseUrl}/mail${path}`;
   return {
     connection: async () => (await axios.get<MailConnection>(url('/connection'))).data,
-    connect: async (authCode) => (await axios.post<MailConnection>(url('/connection'), { authCode })).data,
+    connect: async (code) => (await axios.post<MailConnection>(url('/connection'), code)).data,
     disconnect: async () => {
       await axios.delete(url('/connection'));
     },
