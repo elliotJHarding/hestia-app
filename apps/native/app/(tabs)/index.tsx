@@ -1,20 +1,31 @@
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@meals_client/core';
+import { useAuth, useTodos } from '@meals_client/core';
 import { useAreas } from '../../components/hestia/areas';
+import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText, SectionLabel } from '../../components/hestia/Text';
+import { TodoRow } from '../../components/todos/TodoRow';
+import { byUrgency, isOpen } from '../../components/todos/todos';
+import { useTodoLinks } from '../../components/todos/useTodoLinks';
 import { hestia } from '../../theme/hestia';
 
+/** Home shows this many todos. The rest are on the To do screen. */
+const HOME_TODOS = 5;
+
 /**
- * Home: what needs the household, and the areas.
- * Suggestions and Today come later with Proposals and the calendar summary.
+ * Home: what needs the household, and the areas. "To do" is the household's one todo list.
+ * The discovery suggestion is the first suggestion. Proposals and Today come later.
  */
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const areas = useAreas();
+  const discoverySuggestion = useDiscoverySuggestion();
+  const { data: todos } = useTodos();
+  const { aboutOf, openOf } = useTodoLinks();
+  const open = (todos ?? []).filter(isOpen).sort(byUrgency);
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -36,9 +47,22 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.section}>
-          <SectionLabel>Needs you</SectionLabel>
-          <View style={styles.card}>
-            <HText style={styles.empty}>Nothing needs you. Hestia's suggestions will show here.</HText>
+          <SectionLabel>To do</SectionLabel>
+          {discoverySuggestion}
+          <View style={styles.todos}>
+            {open.slice(0, HOME_TODOS).map((todo) => (
+              <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} />
+            ))}
+            {open.length === 0 ? <HText style={styles.nothing}>Nothing to do. Hestia adds todos here.</HText> : null}
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => router.push('/todos')}
+              style={({ pressed }) => [styles.allTodos, pressed && styles.pressed]}
+            >
+              <HText style={styles.allTodosLabel}>
+                {open.length > HOME_TODOS ? `All ${open.length} todos` : 'All todos'}
+              </HText>
+            </Pressable>
           </View>
         </View>
 
@@ -75,15 +99,16 @@ const styles = StyleSheet.create({
   agentLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   agentText: { fontSize: 13, color: hestia.colors.muted },
   section: { gap: 8 },
-  card: {
+  todos: {
     backgroundColor: hestia.colors.surface,
     borderWidth: 1,
     borderColor: hestia.colors.rule,
     borderRadius: hestia.radius.card,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+    overflow: 'hidden',
   },
-  empty: { fontSize: 14, color: hestia.colors.muted },
+  nothing: { paddingVertical: 11, paddingHorizontal: 14, fontSize: 14, color: hestia.colors.muted },
+  allTodos: { paddingVertical: 11, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
+  allTodosLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: {
     flexGrow: 1,

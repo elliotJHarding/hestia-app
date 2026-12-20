@@ -3,12 +3,14 @@ import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatIcon, HomeTabIcon, HouseholdIcon } from '../../components/hestia/icons';
 import { hestia } from '../../theme/hestia';
+import { usePushNotifications } from '../../platform/pushNotifications';
 
 const BAR_HEIGHT = 68;
 
 /** The Hestia shell: Home, Chat and Household, as in the mockups. Areas open from Home. */
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  usePushNotifications();
 
   return (
     <Tabs

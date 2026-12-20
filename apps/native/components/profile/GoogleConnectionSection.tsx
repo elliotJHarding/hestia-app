@@ -11,12 +11,13 @@ import {
 import { hestia } from '../../theme/hestia';
 import { credentialProvider } from '../../platform/nativePlatform';
 import { SignInCancelledError } from '../../platform/googleAuth';
-import { AppText, Button, Card } from '../ui';
-import { SectionLabel } from '../hestia/Text';
+import { AppText } from '../ui';
+import { RowAction, RowStatus, SettingsRow, SettingsSection } from './SettingsList';
 
 /**
  * The Google connection block: the offline-grant status and the calendars the
- * week reads. It centres on the offline grant, because the nightly sweep and
+ * week reads. The calendar list folds away behind Choose, because a member
+ * rarely changes it. It centres on the offline grant, because the nightly sweep and
  * the invalid_grant re-auth surface depend on it.
  *
  * Status is core's useCalendarAuthorized — tri-state like web: undefined while
@@ -41,6 +42,7 @@ export function GoogleConnectionSection() {
 
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
 
   const onReconnect = async () => {
     setConnectError(null);
@@ -68,154 +70,76 @@ export function GoogleConnectionSection() {
     updateActiveCalendars.mutate(updated);
   };
 
+  const shown = calendars.filter((calendar) => calendar.active).length;
+
   return (
-    <View style={styles.section}>
-      <View style={styles.head}>
-        <SectionLabel>Google</SectionLabel>
-        {authorized !== undefined ? (
-          <View style={styles.status}>
-            <View
-              style={[
-                styles.dot,
-                { backgroundColor: authorized ? hestia.colors.ok : hestia.colors.emberInk },
-              ]}
-            />
-            <AppText style={[styles.statusLabel, { color: authorized ? hestia.colors.ok : hestia.colors.emberInk }]}>
-              {authorized ? 'Connected' : 'Not connected'}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
-
+    <SettingsSection label="Calendar" hint={connectError ?? undefined}>
       {authorized === false ? (
-        <View style={styles.disconnected}>
-          <AppText variant="caption">
-            Reconnect Google so the week can show your calendar.
-          </AppText>
-          <Button
-            label="Reconnect Google"
-            onPress={onReconnect}
-            loading={connecting}
-          />
-          {connectError ? (
-            <AppText variant="caption" color="emberInk">
-              {connectError}
-            </AppText>
-          ) : null}
-        </View>
-      ) : null}
-
-      {authorized === true && calendars.length === 0 ? (
-        <AppText variant="caption">No calendars found on your Google account.</AppText>
-      ) : null}
-
-      {authorized === true && calendars.length > 0 ? (
-        <Card style={styles.calendarList}>
-          {calendars.map((calendar, index) => (
+        <SettingsRow
+          title="Google Calendar"
+          detail="Not connected. Reconnect so the week can show your calendar."
+          trailing={<RowAction label="Reconnect" onPress={onReconnect} loading={connecting} />}
+        />
+      ) : (
+        <SettingsRow
+          title="Google Calendar"
+          detail={describeCalendars(authorized, calendars.length, shown)}
+          trailing={
+            calendars.length > 0 ? (
+              <RowAction
+                label={choosing ? 'Done' : 'Choose'}
+                variant="text"
+                onPress={() => setChoosing(!choosing)}
+              />
+            ) : authorized ? (
+              <RowStatus label="Connected" ok />
+            ) : null
+          }
+        />
+      )}
+      {choosing
+        ? calendars.map((calendar, index) => (
             <Pressable
               key={calendar.id ?? index}
               accessibilityRole="switch"
               accessibilityState={{ checked: !!calendar.active }}
               onPress={() => onToggle(calendar)}
-              style={[styles.calendarRow, index > 0 && styles.calendarDivider]}
+              style={styles.calendarRow}
             >
-              <View
-                style={[styles.swatch, { backgroundColor: calendar.colour ?? hestia.colors.rule }]}
-              />
-              <AppText variant="body" style={styles.calendarName}>
+              <View style={[styles.swatch, { backgroundColor: calendar.colour ?? hestia.colors.rule }]} />
+              <AppText variant="body" style={styles.calendarName} numberOfLines={1}>
                 {calendar.name ?? 'Calendar'}
               </AppText>
-              <View
-                style={[
-                  styles.toggle,
-                  calendar.active ? styles.toggleOn : styles.toggleOff,
-                ]}
-              >
-                <View
-                  style={[
-                    styles.knob,
-                    calendar.active ? styles.knobOn : styles.knobOff,
-                  ]}
-                />
+              <View style={[styles.toggle, calendar.active ? styles.toggleOn : styles.toggleOff]}>
+                <View style={[styles.knob, calendar.active ? styles.knobOn : styles.knobOff]} />
               </View>
             </Pressable>
-          ))}
-        </Card>
-      ) : null}
-    </View>
+          ))
+        : null}
+    </SettingsSection>
   );
 }
 
+function describeCalendars(authorized: boolean | undefined, total: number, shown: number): string | undefined {
+  if (authorized === undefined) return undefined;
+  if (total === 0) return 'Connected. No calendars found on your Google account.';
+  return `Connected. Hestia reads ${shown} of ${total} calendars.`;
+}
+
 const styles = StyleSheet.create({
-  section: {
-    gap: hestia.spacing.sm,
-  },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  status: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: hestia.spacing.xs,
-  },
-  statusLabel: {
-    fontFamily: hestia.fonts.semiBold,
-    fontSize: 13,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  disconnected: {
-    gap: hestia.spacing.sm,
-  },
-  calendarList: {
-    paddingVertical: 0,
-  },
   calendarRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: hestia.spacing.md,
     minHeight: 48,
+    paddingHorizontal: 14,
   },
-  calendarDivider: {
-    borderTopColor: hestia.colors.ruleSoft,
-    borderTopWidth: 1,
-  },
-  swatch: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
-  },
-  calendarName: {
-    flex: 1,
-  },
-  toggle: {
-    width: 40,
-    height: 24,
-    borderRadius: 12,
-    padding: 2,
-    justifyContent: 'center',
-  },
-  toggleOn: {
-    backgroundColor: hestia.colors.ink,
-  },
-  toggleOff: {
-    backgroundColor: hestia.colors.field,
-  },
-  knob: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: hestia.colors.surface,
-  },
-  knobOn: {
-    alignSelf: 'flex-end',
-  },
-  knobOff: {
-    alignSelf: 'flex-start',
-  },
+  swatch: { width: 14, height: 14, borderRadius: 4 },
+  calendarName: { flex: 1 },
+  toggle: { width: 40, height: 24, borderRadius: 12, padding: 2, justifyContent: 'center' },
+  toggleOn: { backgroundColor: hestia.colors.ink },
+  toggleOff: { backgroundColor: hestia.colors.field },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: hestia.colors.surface },
+  knobOn: { alignSelf: 'flex-end' },
+  knobOff: { alignSelf: 'flex-start' },
 });

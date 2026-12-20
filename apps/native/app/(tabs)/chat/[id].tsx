@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -18,7 +17,9 @@ import {
   type ChatMessage,
 } from '@meals_client/core';
 import { useAreaName } from '../../../components/hestia/areas';
-import { BackIcon, FlameMark, SendIcon } from '../../../components/hestia/icons';
+import { FlameLoader } from '../../../components/hestia/FlameLoader';
+import { BackIcon, CheckIcon, FlameMark, SendIcon } from '../../../components/hestia/icons';
+import { HMarkdown } from '../../../components/hestia/Markdown';
 import { HText } from '../../../components/hestia/Text';
 import { hestia } from '../../../theme/hestia';
 
@@ -64,7 +65,7 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <View style={styles.header}>
           <Pressable
             accessibilityRole="link"
@@ -148,37 +149,33 @@ function MessageView({ message }: { message: ChatMessage }) {
     );
   }
   if (message.status === 'PENDING') {
-    return <Thinking />;
+    return <Thinking steps={message.steps ?? []} />;
   }
   return (
     <View style={styles.agent}>
-      <HText selectable style={message.status === 'FAILED' ? styles.failed : styles.agentText}>
-        {message.text}
-      </HText>
+      {message.status === 'FAILED' ? (
+        <HText selectable style={styles.failed}>{message.text}</HText>
+      ) : (
+        <HMarkdown>{message.text ?? ''}</HMarkdown>
+      )}
     </View>
   );
 }
 
-/** The flame mark breathes while Hestia works on a reply. */
-function Thinking() {
-  const opacity = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.35, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
-        Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
-      ]),
-    );
-    pulse.start();
-    return () => pulse.stop();
-  }, [opacity]);
-
+/** The flame burns while Hestia works on a reply, over the steps it took so far. */
+function Thinking({ steps }: { steps: string[] }) {
   return (
     <View style={styles.thinking} accessibilityLabel="Hestia is replying">
-      <Animated.View style={{ opacity }}>
-        <FlameMark size={18} />
-      </Animated.View>
-      <HText style={styles.thinkingText}>Hestia is thinking…</HText>
+      <FlameLoader size={30} />
+      <View style={styles.steps}>
+        {steps.map((step, index) => (
+          <View key={index} style={styles.step}>
+            <CheckIcon size={14} color={hestia.colors.emberDeep} />
+            <HText style={styles.stepText}>{step}</HText>
+          </View>
+        ))}
+        <HText style={styles.thinkingText}>Hestia is thinking…</HText>
+      </View>
     </View>
   );
 }
@@ -213,11 +210,13 @@ const styles = StyleSheet.create({
   },
   memberText: { color: hestia.colors.paper },
   agent: { alignSelf: 'flex-start', maxWidth: '88%' },
-  agentText: { lineHeight: 22 },
   failed: { fontSize: 14, lineHeight: 20, color: hestia.colors.emberInk },
   sendError: { paddingHorizontal: hestia.gutter, paddingBottom: 6 },
-  thinking: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
-  thinkingText: { fontSize: 14, color: hestia.colors.muted },
+  thinking: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, alignSelf: 'flex-start', maxWidth: '100%' },
+  steps: { flexShrink: 1, gap: 8, paddingTop: 5 },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  stepText: { flexShrink: 1, fontSize: 14, lineHeight: 19, color: hestia.colors.inkSoft },
+  thinkingText: { fontSize: 14, lineHeight: 19, color: hestia.colors.muted },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

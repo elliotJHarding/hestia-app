@@ -26,6 +26,13 @@ export default function EditCarScreen() {
   return <CarForm key={id ?? 'new'} vehicle={vehicle} />;
 }
 
+/** The fields that this form does not edit, sent back as stored so that a save keeps them. */
+function keptFrom(vehicle: Vehicle | undefined): Partial<VehicleInput> {
+  if (!vehicle) return {};
+  const { id: _id, statuses: _statuses, pictureMadeAt: _picture, lastChange: _change, ...stored } = vehicle;
+  return stored;
+}
+
 function CarForm({ vehicle }: { vehicle: Vehicle | undefined }) {
   const router = useRouter();
   const save = useSaveVehicle();
@@ -55,6 +62,7 @@ function CarForm({ vehicle }: { vehicle: Vehicle | undefined }) {
     const serviceDueKm = numberOrNull(serviceKm);
     if (mileageKm === undefined || serviceDueKm === undefined) return 'Type distances as whole kilometres.';
     return {
+      ...keptFrom(vehicle),
       name: name.trim(),
       registration: textOrNull(registration)?.toUpperCase() ?? null,
       mainDriver,

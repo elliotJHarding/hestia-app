@@ -23,6 +23,19 @@ export const hestiaColors = {
   emberRule: '#e2b79c',
   /** A connection or state that is good, for example "Connected". */
   ok: '#3f6b3a',
+  /** The Cars status colours (Cars mockups): OK, and a problem such as a failed payment. Soon is ember. */
+  okInk: '#2f5a2b',
+  okWash: '#eef3ec',
+  okBar: '#7fa776',
+  problem: '#b42318',
+  problemWash: '#fdecea',
+  problemBar: '#d97a6c',
+  /** A darker grey for marks and labels, between ink and muted. */
+  stone: '#4f4842',
+  stoneLight: '#a39a91',
+  /** A UK number plate, pale so that it does not shout. */
+  plate: '#f8f1c8',
+  plateRule: '#e4dcae',
 } as const;
 
 /** Figtree weights, by the names that app/_layout.tsx registers. */

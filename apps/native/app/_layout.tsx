@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +13,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { ShareIntentProvider } from 'expo-share-intent';
 
 import { apiClientConfig, authAdapters } from '../platform/nativePlatform';
+import { keepCarsOnPhone } from '../platform/offlineCopy';
 import { onReauthRequired } from '../platform/reauth';
 import { takePendingJoin } from '../platform/pendingJoin';
 
@@ -30,6 +31,8 @@ import { Marcellus_400Regular } from '@expo-google-fonts/marcellus/400Regular';
 // identical server-state behaviour. Created at module scope, not per-render, so
 // the cache survives re-renders.
 const queryClient = createQueryClient();
+// The breakdown screen works with no signal: the phone keeps a copy of the cars and policies.
+keepCarsOnPhone(queryClient);
 
 // Hold the splash screen until the fonts are ready, so no screen flashes in the
 // system font before it changes to Figtree.
@@ -90,19 +93,30 @@ export default function RootLayout() {
  * so a refresh-token failure (raised from the non-React axios interceptor) sends
  * the user back to /login with a clear reason rather than failing silently.
  *
+ * Core keeps its user after a refresh failure. So the gate remembers whose session
+ * ended and treats that user as signed out until a sign-in sets a new user. Without
+ * this, the gate sent the stale user from /login back into the tabs, whose first
+ * request failed again: a loop.
+ *
  * While loading we render the Stack but suppress navigation, so nothing flashes
  * before whoAmI resolves.
  */
 function AuthGate() {
-  const { user, loading } = useAuth();
+  const { user: authUser, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+
+  const [expiredUser, setExpiredUser] = useState<typeof authUser>(null);
+  const user = authUser === expiredUser ? null : authUser;
+  const latestAuthUser = useRef(authUser);
+  latestAuthUser.current = authUser;
 
   // A refresh failure can happen at any time (background request) — when it does,
   // core has already cleared the token via logout-on-clear paths; force the user
   // to the login screen so the re-connect-Google surface is shown.
   useEffect(() => {
     return onReauthRequired(() => {
+      setExpiredUser(latestAuthUser.current);
       router.replace('/login');
     });
   }, [router]);
@@ -131,6 +145,7 @@ function AuthGate() {
       <Stack.Screen name="calendar/index" />
       <Stack.Screen name="cars" />
       <Stack.Screen name="insurance" />
+      <Stack.Screen name="todos" />
       <Stack.Screen name="areas/[key]" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />
       <Stack.Screen name="join/[uuid]" />

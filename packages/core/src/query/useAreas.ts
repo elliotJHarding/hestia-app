@@ -5,6 +5,8 @@ import type {
   CustomAreaSummary,
   InsurancePolicy,
   InsurancePolicyInput,
+  Todo,
+  TodoInput,
   UpcomingDate,
   Vehicle,
   VehicleInput,
@@ -23,6 +25,33 @@ export function useVehicles() {
 export function useInsurancePolicies() {
   const { areasApi } = useMealsApi();
   return useQuery<InsurancePolicy[]>({ queryKey: queryKeys.areas.policies, queryFn: () => areasApi.listPolicies() });
+}
+
+/** The household's one todo list: Home shows all of it, and each area filters it. */
+export function useTodos() {
+  const { areasApi } = useMealsApi();
+  return useQuery<Todo[]>({ queryKey: queryKeys.areas.todos, queryFn: () => areasApi.listTodos() });
+}
+
+/** Adds a todo, or with an id changes one. */
+export function useSaveTodo() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<Todo, unknown, { id?: string; input: TodoInput }>({
+    mutationFn: ({ id, input }) => (id ? areasApi.changeTodo(id, input) : areasApi.addTodo(input)),
+    onSuccess: () => invalidateCarsAndInsurance(queryClient),
+  });
+}
+
+/** Done, open again, or remove a todo. A PAYMENT todo that closes makes its policy paid. */
+export function useTodoAction() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<unknown, unknown, { id: string; action: 'done' | 'reopen' | 'remove' }>({
+    mutationFn: ({ id, action }) =>
+      action === 'done' ? areasApi.todoDone(id) : action === 'reopen' ? areasApi.reopenTodo(id) : areasApi.removeTodo(id),
+    onSuccess: () => invalidateCarsAndInsurance(queryClient),
+  });
 }
 
 export function useCustomAreas() {
@@ -53,10 +82,12 @@ export function useCalendarWeek() {
  * A vehicle shows its car policy's renewal, and every dated field feeds the upcoming
  * dates, so a change to either list refreshes both of them and the upcoming dates.
  */
+/** A car, a policy or a todo changed: the statuses and the todos that Hestia makes from dates can change too. */
 function invalidateCarsAndInsurance(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.areas.vehicles });
   void queryClient.invalidateQueries({ queryKey: queryKeys.areas.policies });
   void queryClient.invalidateQueries({ queryKey: queryKeys.areas.upcoming });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.areas.todos });
 }
 
 /** Saves a vehicle: no id creates one. */
@@ -75,6 +106,34 @@ export function useDeleteVehicle() {
   return useMutation<void, unknown, string>({
     mutationFn: (id) => areasApi.deleteVehicle(id),
     onSuccess: () => invalidateCarsAndInsurance(queryClient),
+  });
+}
+
+/**
+ * Asks Hestia to draw the car again, in a new chat. The new picture comes later, so the
+ * cars refresh when the member comes back to them, not here.
+ */
+/**
+ * The car's picture as a data URI, or nothing while the car has none. A new picture has a new pictureMadeAt,
+ * so it has its own cache entry, and an old picture never changes.
+ */
+export function useVehiclePicture(vehicle: Pick<Vehicle, 'id' | 'pictureMadeAt'>) {
+  const { areasApi } = useMealsApi();
+  return useQuery({
+    queryKey: ['vehiclePicture', vehicle.id, vehicle.pictureMadeAt],
+    queryFn: () => areasApi.vehiclePicture(vehicle),
+    enabled: Boolean(vehicle.pictureMadeAt),
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}
+
+export function useDrawVehiclePicture() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<{ conversationId: string }, unknown, string>({
+    mutationFn: (vehicleId) => areasApi.drawVehiclePicture(vehicleId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations }),
   });
 }
 

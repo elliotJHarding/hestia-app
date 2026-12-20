@@ -25,12 +25,14 @@ export const queryKeys = {
   areas: {
     vehicles: ['areas', 'vehicles'] as const,
     policies: ['areas', 'policies'] as const,
+    todos: ['areas', 'todos'] as const,
     custom: ['areas', 'custom'] as const,
     customArea: (key: string) => ['areas', 'custom', key] as const,
     upcoming: ['areas', 'upcoming'] as const,
     upcomingFor: (days: number) => ['areas', 'upcoming', days] as const,
     calendarWeek: ['areas', 'calendarWeek'] as const,
   },
+  discovery: ['discovery'] as const,
   mail: {
     connection: ['mail', 'connection'] as const,
     access: ['mail', 'access'] as const,

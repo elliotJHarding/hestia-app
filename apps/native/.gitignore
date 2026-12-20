@@ -10,3 +10,6 @@ expo-env.d.ts
 
 # Metro
 .metro-health-check*
+
+# Firebase config for push (see app.config.js)
+google-services*.json

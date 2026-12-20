@@ -71,8 +71,13 @@ export {
   useCalendarWeek,
   useSaveVehicle,
   useDeleteVehicle,
+  useDrawVehiclePicture,
+  useVehiclePicture,
   useSaveInsurancePolicy,
   useDeleteInsurancePolicy,
+  useTodos,
+  useSaveTodo,
+  useTodoAction,
   useEditCustomArea,
   useDeleteCustomArea,
   DEFAULT_UPCOMING_DAYS,
@@ -80,9 +85,20 @@ export {
 export type {
   AreasApi,
   ChangeSource,
+  DateSource,
+  FinanceKind,
+  CarFinance,
+  ServiceRecord,
+  BreakdownCover,
+  CarStatuses,
+  StatusView,
+  Todo,
+  TodoInput,
+  TodoKind,
   VehicleInput,
   Vehicle,
   PolicyKind,
+  PolicyStatus,
   PremiumFrequency,
   InsurancePolicyInput,
   InsurancePolicy,
@@ -102,3 +118,6 @@ export {
   useMailConnection,
 } from './useMail';
 export type { MailAccess, MailAccessKind, MailApi, MailConnection } from './mailApi';
+export type { PushApi } from './pushApi';
+export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
+export type { DiscoveryApi, DiscoveryStatus } from './discoveryApi';

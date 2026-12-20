@@ -10,10 +10,11 @@ import {
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
 import { canConnectMail, requestMailAuthCode, SignInCancelledError } from '../../platform/googleAuth';
-import { AppText, Button, Card } from '../ui';
-import { SectionLabel } from '../hestia/Text';
+import { AppText } from '../ui';
+import { RowAction, SettingsBlock, SettingsRow, SettingsSection } from './SettingsList';
 
 const RECENT_ACCESS = 10;
+const COLLAPSED_ACCESS = 3;
 
 /**
  * The member's inbox: connect it so the agent can search and read it, see each search and read,
@@ -57,78 +58,79 @@ export function MailConnectionSection() {
   };
 
   return (
-    <View style={styles.section}>
-      <View style={styles.head}>
-        <SectionLabel>Email</SectionLabel>
-        {connection ? (
-          <View style={styles.status}>
-            <View style={[styles.dot, { backgroundColor: connected ? hestia.colors.ok : hestia.colors.muted }]} />
-            <AppText style={[styles.statusLabel, { color: connected ? hestia.colors.ok : hestia.colors.muted }]}>
-              {connected ? 'Connected' : 'Not connected'}
+    <>
+      <SettingsSection label="Email" hint={error ?? (connected ? undefined : CONNECT_HINT)}>
+        <SettingsRow
+          title="Gmail"
+          detail={connected ? connection.address ?? undefined : connection ? 'Not connected' : undefined}
+          trailing={
+            connected ? (
+              confirmDisconnect ? null : (
+                <RowAction label="Disconnect" variant="text" onPress={() => setConfirmDisconnect(true)} />
+              )
+            ) : connection && canConnectMail ? (
+              <RowAction label="Connect" onPress={onConnect} loading={asking || connectMail.isPending} />
+            ) : null
+          }
+        />
+        {connected && confirmDisconnect ? (
+          <SettingsBlock>
+            <AppText variant="caption">
+              Google ends the whole connection, so your calendar disconnects too. You can reconnect the
+              calendar afterwards.
             </AppText>
-          </View>
-        ) : null}
-      </View>
-
-      {connection && !connected ? (
-        <View style={styles.block}>
-          <AppText variant="caption">
-            Let Hestia search your inbox when you ask, for example for a policy or a receipt. Hestia can only
-            read mail. It cannot send or delete. You see each search and read here.
-          </AppText>
-          {canConnectMail ? (
-            <Button label="Connect inbox" onPress={onConnect} loading={asking || connectMail.isPending} />
-          ) : (
-            <AppText variant="caption">Connect your inbox in the Hestia phone app.</AppText>
-          )}
-        </View>
-      ) : null}
-
-      {connected ? (
-        <View style={styles.block}>
-          <AppText variant="body">{connection.address}</AppText>
-          <AccessLog entries={accessLog.slice(0, RECENT_ACCESS)} />
-          {confirmDisconnect ? (
-            <View style={styles.block}>
-              <AppText variant="caption">
-                This also disconnects your Google calendar, because Google ends the whole connection. You can
-                reconnect the calendar afterwards.
-              </AppText>
-              <Button label="Disconnect inbox and calendar" onPress={onDisconnect} loading={disconnectMail.isPending} />
-              <Button label="Keep connected" variant="secondary" onPress={() => setConfirmDisconnect(false)} />
+            <View style={styles.confirmButtons}>
+              <RowAction label="Keep connected" variant="text" onPress={() => setConfirmDisconnect(false)} />
+              <RowAction
+                label="Disconnect both"
+                variant="ember"
+                onPress={onDisconnect}
+                loading={disconnectMail.isPending}
+              />
             </View>
-          ) : (
-            <Button label="Disconnect inbox" variant="secondary" onPress={() => setConfirmDisconnect(true)} />
-          )}
-        </View>
-      ) : null}
+          </SettingsBlock>
+        ) : null}
+      </SettingsSection>
 
-      {error ? (
-        <AppText variant="caption" color="emberInk">
-          {error}
-        </AppText>
-      ) : null}
-    </View>
+      {connected ? <AccessLog entries={accessLog.slice(0, RECENT_ACCESS)} /> : null}
+    </>
   );
 }
 
+const CONNECT_HINT = canConnectMail
+  ? 'Hestia searches your inbox when you ask, for example for a policy or a receipt. It can only read: it cannot send or delete. You see each search and read here.'
+  : 'Connect your inbox in the Hestia phone app.';
+
+/** The newest searches and reads; See all opens the rest of the recent ones. */
 function AccessLog({ entries }: { entries: MailAccess[] }) {
-  if (entries.length === 0) {
-    return <AppText variant="caption">Hestia has not searched or read your inbox yet.</AppText>;
-  }
+  const [all, setAll] = useState(false);
+  const shown = all ? entries : entries.slice(0, COLLAPSED_ACCESS);
   return (
-    <Card style={styles.log}>
-      {entries.map((entry, index) => (
-        <View key={`${entry.at}-${index}`} style={[styles.logRow, index > 0 && styles.logDivider]}>
-          <AppText variant="caption" style={styles.logWhen}>
-            {formatWhen(entry.at)}
-          </AppText>
-          <AppText variant="body" style={styles.logWhat} numberOfLines={2}>
-            {describe(entry)}
-          </AppText>
-        </View>
-      ))}
-    </Card>
+    <SettingsSection
+      label="Mail access"
+      action={
+        entries.length > COLLAPSED_ACCESS ? (
+          <RowAction label={all ? 'Show less' : 'See all'} variant="ember" onPress={() => setAll(!all)} />
+        ) : null
+      }
+    >
+      {entries.length === 0 ? (
+        <SettingsBlock>
+          <AppText variant="caption">Hestia has not searched or read your inbox yet.</AppText>
+        </SettingsBlock>
+      ) : (
+        shown.map((entry, index) => (
+          <View key={`${entry.at}-${index}`} style={styles.logRow}>
+            <AppText variant="caption" style={styles.logWhen}>
+              {formatWhen(entry.at)}
+            </AppText>
+            <AppText variant="caption" color="ink" style={styles.logWhat} numberOfLines={2}>
+              {describe(entry)}
+            </AppText>
+          </View>
+        ))
+      )}
+    </SettingsSection>
   );
 }
 
@@ -140,13 +142,13 @@ function describe(entry: MailAccess): string {
   return `Searched "${entry.detail ?? ''}": ${found}`;
 }
 
+/** The time for today, else the day: the log is short, so the column stays narrow. */
 function formatWhen(at: string): string {
-  return new Date(at).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const when = new Date(at);
+  const today = when.toDateString() === new Date().toDateString();
+  return today
+    ? when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    : when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 /** The server gives a refused connection as a problem detail, for example "Connect the inbox of …". */
@@ -158,15 +160,8 @@ function messageOf(e: unknown, fallback: string): string {
 }
 
 const styles = StyleSheet.create({
-  section: { gap: hestia.spacing.sm },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  status: { flexDirection: 'row', alignItems: 'center', gap: hestia.spacing.xs },
-  statusLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 13 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  block: { gap: hestia.spacing.sm },
-  log: { paddingVertical: 0 },
-  logRow: { paddingVertical: hestia.spacing.sm, gap: 2 },
-  logDivider: { borderTopColor: hestia.colors.ruleSoft, borderTopWidth: 1 },
-  logWhen: { color: hestia.colors.muted },
-  logWhat: { fontSize: 14 },
+  confirmButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: hestia.spacing.sm },
+  logRow: { flexDirection: 'row', gap: hestia.spacing.md, paddingHorizontal: 14, paddingVertical: 10 },
+  logWhen: { width: 48 },
+  logWhat: { flex: 1 },
 });

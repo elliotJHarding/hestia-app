@@ -4,6 +4,7 @@ export const POLICY_KINDS: readonly { value: PolicyKind; label: string }[] = [
   { value: 'HOME', label: 'Home' },
   { value: 'CONTENTS', label: 'Contents' },
   { value: 'CAR', label: 'Car' },
+  { value: 'BREAKDOWN', label: 'Breakdown' },
   { value: 'LIFE', label: 'Life' },
   { value: 'TRAVEL', label: 'Travel' },
   { value: 'PET', label: 'Pet' },

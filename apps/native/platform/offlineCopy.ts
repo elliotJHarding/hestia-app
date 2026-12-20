@@ -1,0 +1,49 @@
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { File, Paths } from 'expo-file-system';
+import { queryKeys } from '@meals_client/core';
+
+/**
+ * The phone's copy of the cars and insurance policies, so that the breakdown screen works with no signal.
+ *
+ * Each time either list loads, the phone writes it to a file. When the app starts, it puts the copy
+ * into the query cache as old data: a screen shows it at once, and refetches it when it can.
+ * The app has no query persistence and no AsyncStorage, so the copy is a JSON file per list.
+ */
+const KEPT: { key: QueryKey; fileName: string }[] = [
+  { key: queryKeys.areas.vehicles, fileName: 'hestia-cars.json' },
+  { key: queryKeys.areas.policies, fileName: 'hestia-insurance-policies.json' },
+];
+
+export function keepCarsOnPhone(queryClient: QueryClient): void {
+  for (const kept of KEPT) {
+    void restore(queryClient, kept.key, new File(Paths.document, kept.fileName));
+  }
+  queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    const kept = KEPT.find(({ key }) => sameKey(key, event.query.queryKey));
+    if (kept) save(new File(Paths.document, kept.fileName), event.query.state.data);
+  });
+}
+
+async function restore(queryClient: QueryClient, key: QueryKey, file: File): Promise<void> {
+  try {
+    if (!file.exists) return;
+    const copy: unknown = JSON.parse(await file.text());
+    // A list that loaded while the file was read is newer than the copy. updatedAt 0 marks the
+    // copy as old, so a screen still fetches the list when it opens.
+    if (queryClient.getQueryData(key) === undefined) queryClient.setQueryData(key, copy, { updatedAt: 0 });
+  } catch (error) {
+    console.warn('Could not read the copy of the cars kept on the phone', error);
+  }
+}
+
+function save(file: File, data: unknown): void {
+  try {
+    if (!file.exists) file.create();
+    file.write(JSON.stringify(data));
+  } catch (error) {
+    console.warn('Could not keep a copy of the cars on the phone', error);
+  }
+}
+
+const sameKey = (a: QueryKey, b: QueryKey) => JSON.stringify(a) === JSON.stringify(b);

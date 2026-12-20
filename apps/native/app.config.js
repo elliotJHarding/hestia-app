@@ -34,6 +34,8 @@
 // APP_VARIANT=hestia-dev builds the Hestia dev app: its own package and name, so it
 // installs beside the Grub release build (a different signature) without an uninstall.
 // Google sign-in does not work in it (no OAuth client for the package): use the dev sign-in.
+// Push notifications need google-services.hestia-dev.json, the Firebase config of the Meals project for
+// this package. It is not committed: download it from the Firebase console (Project settings, Your apps).
 const hestiaDev = process.env.APP_VARIANT === 'hestia-dev';
 
 module.exports = ({ config }) => ({
@@ -41,7 +43,7 @@ module.exports = ({ config }) => ({
   ...(hestiaDev && {
     name: 'Hestia dev',
     scheme: 'hestia-dev',
-    android: { ...config.android, package: 'com.harding.hestia.dev' },
+    android: { ...config.android, package: 'com.harding.hestia.dev', googleServicesFile: './google-services.hestia-dev.json' },
   }),
   extra: {
     ...config.extra,

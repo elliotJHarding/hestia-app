@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import {
+  useAuth,
   useCreateFamilyGroup,
   useFamilyGroup,
   useJoinFamilyGroup,
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
-import { AppText, Button, Card, TextField } from '../ui';
-import { SectionLabel } from '../hestia/Text';
+import { AppText, TextField } from '../ui';
 import { Avatar } from './Avatar';
+import { RowAction, SettingsBlock, SettingsRow, SettingsSection } from './SettingsList';
 
 type Mode = 'idle' | 'join';
 
 /**
- * The household's members, plus invite by code and join by code. The server
+ * The household's members, you first, plus invite by code and join by code. The server
  * calls the household a family group, so the hooks keep that name.
  *
  * Server state comes entirely from core: useFamilyGroup maps "no group" to
@@ -29,6 +30,7 @@ type Mode = 'idle' | 'join';
  * server already backs, with no new dependency or unbuilt deep link.
  */
 export function FamilyGroupSection() {
+  const { user } = useAuth();
   const { data: group, isError } = useFamilyGroup();
   const createFamilyGroup = useCreateFamilyGroup();
   const joinFamilyGroup = useJoinFamilyGroup();
@@ -36,8 +38,6 @@ export function FamilyGroupSection() {
   const [mode, setMode] = useState<Mode>('idle');
   const [joinCode, setJoinCode] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
-
-  const members = group?.users ?? [];
 
   const onInvite = async () => {
     // A group only exists once invited; create one on first invite. The create
@@ -68,55 +68,24 @@ export function FamilyGroupSection() {
     setJoinError(null);
   };
 
+  const others = (group?.users ?? []).filter((member) => member.name !== user?.name);
+
   return (
-    <View style={styles.section}>
-      <SectionLabel>Members</SectionLabel>
-
-      <Card style={styles.members}>
-        {members.length === 0 ? (
-          <AppText variant="caption">
-            Only you for now. Invite someone to share the household.
-          </AppText>
-        ) : (
-          members.map((member, index) => (
-            <View
-              key={member.name ?? index}
-              style={[styles.memberRow, index > 0 && styles.memberDivider]}
-            >
-              <Avatar
-                pictureUrl={member.pictureUrl}
-                name={member.name}
-                size={36}
-              />
-              <AppText variant="bodyStrong">{member.name ?? 'Member'}</AppText>
-            </View>
-          ))
-        )}
-      </Card>
-
-      {isError ? (
-        <AppText variant="caption" color="emberInk">
-          Could not load your household.
-        </AppText>
-      ) : null}
-
+    <SettingsSection
+      label="Members"
+      hint={isError ? 'Could not load your household.' : 'Each member connects only their own calendar and inbox.'}
+    >
+      <MemberRow name={user?.name} pictureUrl={user?.pictureUrl} isYou />
+      {others.map((member, index) => (
+        <MemberRow key={member.name ?? index} name={member.name} pictureUrl={member.pictureUrl} />
+      ))}
       {mode === 'idle' ? (
-        <View style={styles.actions}>
-          <Button
-            label="Invite someone"
-            onPress={onInvite}
-            loading={createFamilyGroup.isPending}
-            style={styles.action}
-          />
-          <Button
-            label="Have a code"
-            variant="secondary"
-            onPress={() => setMode('join')}
-            style={styles.action}
-          />
+        <View style={styles.inviteRow}>
+          <RowAction label="Invite someone" variant="ember" onPress={onInvite} loading={createFamilyGroup.isPending} />
+          <RowAction label="Join with a code" variant="text" onPress={() => setMode('join')} />
         </View>
       ) : (
-        <View style={styles.actions}>
+        <SettingsBlock>
           <TextField
             placeholder="Paste an invite code"
             value={joinCode}
@@ -127,51 +96,44 @@ export function FamilyGroupSection() {
             error={joinError ?? undefined}
           />
           <View style={styles.joinButtons}>
-            <Button
+            <RowAction label="Cancel" variant="text" onPress={cancelJoin} />
+            <RowAction
               label="Join"
               onPress={onJoin}
               loading={joinFamilyGroup.isPending}
               disabled={joinCode.trim() === ''}
-              style={styles.action}
-            />
-            <Button
-              label="Cancel"
-              variant="secondary"
-              onPress={cancelJoin}
-              style={styles.action}
             />
           </View>
-        </View>
+        </SettingsBlock>
       )}
-    </View>
+    </SettingsSection>
+  );
+}
+
+function MemberRow({ name, pictureUrl, isYou = false }: { name?: string; pictureUrl?: string; isYou?: boolean }) {
+  return (
+    <SettingsRow
+      leading={<Avatar pictureUrl={pictureUrl} name={name} size={36} />}
+      title={
+        <AppText variant="bodyStrong">
+          {name ?? 'Member'}
+          {isYou ? <AppText variant="body" color="muted"> · you</AppText> : null}
+        </AppText>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: hestia.spacing.sm,
-  },
-  members: {
-    paddingVertical: 0,
-  },
-  memberRow: {
+  inviteRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: hestia.spacing.md,
-    paddingVertical: hestia.spacing.md,
-  },
-  memberDivider: {
-    borderTopColor: hestia.colors.ruleSoft,
-    borderTopWidth: 1,
-  },
-  actions: {
-    gap: hestia.spacing.sm,
+    justifyContent: 'space-between',
+    paddingHorizontal: hestia.spacing.xs,
+    paddingVertical: hestia.spacing.xs,
   },
   joinButtons: {
     flexDirection: 'row',
+    justifyContent: 'flex-end',
     gap: hestia.spacing.sm,
-  },
-  action: {
-    flex: 1,
   },
 });

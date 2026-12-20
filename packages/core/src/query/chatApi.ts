@@ -15,6 +15,8 @@ export interface ChatMessage {
   /** Null while the agent's reply is pending; the failure reason when it failed. */
   text: string | null;
   createdAt: string;
+  /** What the agent did for this reply, oldest first, for example a mail search. Empty for a member's message. */
+  steps: string[];
 }
 
 export interface ChatConversationSummary {

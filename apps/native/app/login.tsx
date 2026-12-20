@@ -34,6 +34,7 @@ export default function LoginScreen() {
       await refreshUser();
     } catch (e) {
       if (!(e instanceof SignInCancelledError)) {
+        console.warn('Sign-in failed', e);
         setError('Could not sign in. Please try again.');
       }
     } finally {

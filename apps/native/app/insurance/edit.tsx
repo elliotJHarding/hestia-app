@@ -43,6 +43,10 @@ function PolicyForm({ policy }: { policy: InsurancePolicy | undefined }) {
   const [renewal, setRenewal] = useState(toFormDate(policy?.renewalDate ?? null));
   const [premium, setPremium] = useState(numberText(policy?.premium ?? null));
   const [frequency, setFrequency] = useState<PremiumFrequency | null>(policy?.premiumFrequency ?? null);
+  const [renewalPrice, setRenewalPrice] = useState(numberText(policy?.renewalPremium ?? null));
+  const [renewalFrequency, setRenewalFrequency] = useState<PremiumFrequency | null>(
+    policy?.renewalPremiumFrequency ?? null,
+  );
   const [notes, setNotes] = useState(policy?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
 
@@ -55,16 +59,29 @@ function PolicyForm({ policy }: { policy: InsurancePolicy | undefined }) {
     if (renewalDate === undefined) return 'Type the renewal date as day/month/year, for example 03/04/2027.';
     const premiumAmount = numberOrNull(premium);
     if (premiumAmount === undefined) return 'Type the premium as an amount in pounds, for example 38.50.';
+    const renewalAmount = numberOrNull(renewalPrice);
+    if (renewalAmount === undefined) return 'Type the renewal price as an amount in pounds, for example 326.02.';
     return {
+      renewalDateSource: policy?.renewalDateSource,
+      renewalDateBasis: policy?.renewalDateBasis,
+      status: policy?.status,
+      namedDrivers: policy?.namedDrivers,
+      helpPhone: policy?.helpPhone,
+      helpPhoneSource: policy?.helpPhoneSource,
+      helpPhoneBasis: policy?.helpPhoneBasis,
+      // The server takes breakdown cover on a BREAKDOWN policy only.
+      breakdownCover: kind === 'BREAKDOWN' ? policy?.breakdownCover : null,
       kind,
       name: name.trim(),
       provider: textOrNull(provider),
       policyNumber: textOrNull(policyNumber),
-      vehicleId: kind === 'CAR' ? vehicleId : null,
+      vehicleId: kind === 'CAR' || kind === 'BREAKDOWN' ? vehicleId : null,
       coverSummary: textOrNull(coverSummary),
       renewalDate,
       premium: premiumAmount,
       premiumFrequency: premiumAmount === null ? null : frequency,
+      renewalPremium: renewalAmount,
+      renewalPremiumFrequency: renewalAmount === null ? null : renewalFrequency,
       notes: textOrNull(notes),
     };
   };
@@ -108,13 +125,28 @@ function PolicyForm({ policy }: { policy: InsurancePolicy | undefined }) {
       <TextField label="Name" value={name} onChangeText={setName} placeholder="Home insurance" />
       <TextField label="Provider" value={provider} onChangeText={setProvider} />
       <TextField label="Policy number" value={policyNumber} onChangeText={setPolicyNumber} autoCapitalize="characters" />
-      {kind === 'CAR' && vehicleOptions.length > 0 ? (
+      {(kind === 'CAR' || kind === 'BREAKDOWN') && vehicleOptions.length > 0 ? (
         <Choices label="Car" options={vehicleOptions} value={vehicleId} onChange={setVehicleId} optional />
       ) : null}
       <TextField label="What it covers" value={coverSummary} onChangeText={setCoverSummary} />
       <TextField label="Renewal date (dd/mm/yyyy)" value={renewal} onChangeText={setRenewal} keyboardType="numbers-and-punctuation" />
       <TextField label="Premium (£)" value={premium} onChangeText={setPremium} keyboardType="decimal-pad" />
       <Choices label="Paid" options={PREMIUM_FREQUENCIES} value={frequency} onChange={setFrequency} optional />
+      <TextField
+        label="Renewal price (£), from the renewal letter"
+        value={renewalPrice}
+        onChangeText={setRenewalPrice}
+        keyboardType="decimal-pad"
+      />
+      {renewalPrice.trim() ? (
+        <Choices
+          label="Renewal price paid (if not as above)"
+          options={PREMIUM_FREQUENCIES}
+          value={renewalFrequency}
+          onChange={setRenewalFrequency}
+          optional
+        />
+      ) : null}
       <TextField label="Notes" value={notes} onChangeText={setNotes} multiline />
     </FormScreen>
   );
