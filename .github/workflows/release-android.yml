@@ -1,0 +1,122 @@
+# Builds the release-signed Android APK of apps/native (com.harding.meals_android_client).
+# A pushed native-vX.Y.Z tag publishes it as a GitHub release; the tag must match the version in app.json.
+# A manual run only builds it and keeps the APK as a run artifact, to test the build.
+
+name: Release Android
+
+on:
+  push:
+    tags: [ 'native-v*' ]
+  workflow_dispatch:
+    inputs:
+      meals_model_ref:
+        description: 'meals_model tag or branch the contract TypeScript package is generated from'
+        required: true
+        default: 'v1.0.4'
+
+permissions:
+  contents: write
+
+env:
+  MEALS_MODEL_REF: ${{ inputs.meals_model_ref || 'v1.0.4' }}
+  EXPO_PUBLIC_API_BASE_URL: https://hestia.elliotharding.dev/api
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+  APK: ${{ github.workspace }}/hestia.apk
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hestia-app
+
+      - uses: actions/checkout@v4
+        with:
+          repository: elliotJHarding/meals_model
+          ref: ${{ env.MEALS_MODEL_REF }}
+          path: meals_model
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read the app version
+        id: version
+        working-directory: hestia-app/apps/native
+        run: |
+          version=$(jq -r .expo.version app.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "native-v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app.json version $version"
+            exit 1
+          fi
+
+      - name: Generate the contract TypeScript package
+        working-directory: meals_model
+        run: |
+          ./gradlew prepareTypeScriptPackage
+          cd build/typescript-package && npm install && npm run build
+          npm pkg delete scripts.prepare
+
+      - name: Install dependencies
+        working-directory: hestia-app
+        run: npm install --workspaces --include-workspace-root
+
+      - name: Add the Firebase config
+        working-directory: hestia-app/apps/native
+        run: echo "$GOOGLE_SERVICES_JSON" > google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      # The API address and the web client id go into the APK at both steps, so both get the env.
+      - name: Build the release APK
+        working-directory: hestia-app/apps/native
+        run: |
+          npx expo prebuild --platform android --clean --no-install
+          (cd android && ./gradlew :app:assembleRelease)
+
+      - name: Sign the APK
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore-password"
+          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$build_tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass "file:$RUNNER_TEMP/keystore-password" \
+            --out "$APK" hestia-app/apps/native/android/app/build/outputs/apk/release/app-release.apk
+          "$build_tools/apksigner" verify --print-certs "$APK" | grep SHA-1
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+
+      - name: Keep the APK as a run artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hestia-${{ steps.version.outputs.version }}.apk
+          path: ${{ env.APK }}
+
+      - name: Publish the GitHub release
+        if: github.ref_type == 'tag'
+        working-directory: hestia-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          sha1=$("$build_tools/apksigner" verify --print-certs "$APK" | sed -n 's/.*SHA-1 digest: //p' | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          version_code=$(jq -r .expo.android.versionCode apps/native/app.json)
+          cp "$APK" "hestia-$VERSION.apk"
+          cat > notes.md <<EOF
+          Release-signed Android APK (com.harding.meals_android_client, versionName $VERSION, versionCode $version_code) for $EXPO_PUBLIC_API_BASE_URL.
+
+          Signing certificate SHA-1: $sha1
+          APK SHA-256: $(sha256sum "hestia-$VERSION.apk" | cut -d' ' -f1)
+
+          This APK installs as an update of the earlier release. A debug build of the same package has a different signature, so uninstall it before you install this APK.
+          EOF
+          gh release create "$GITHUB_REF_NAME" "hestia-$VERSION.apk" --title "Hestia Android $VERSION" --notes-file notes.md --verify-tag
