@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { hestiaColors } from '../../theme/hestia';
+import { HEARTH_BAR_PATH } from './icons';
 
 /*
  * The logo flame, burning while Hestia works. A 12-drawing loop drawn by hand in the way of
@@ -89,7 +90,7 @@ export function FlameLoader({ size = 30 }: { size?: number }) {
     <Svg width={size} height={size} viewBox="0 0 24 24" style={{ overflow: 'visible' }}>
       <Path d={BODIES[frame.drawing]} transform={frame.mirrored ? MIRROR : undefined} fill={hestiaColors.ember} />
       {piece && <Path d={piece} transform={frame.pieceMirrored ? MIRROR : undefined} fill={hestiaColors.ember} />}
-      <Path d="M5 21h14" stroke={hestiaColors.ink} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d={HEARTH_BAR_PATH} stroke={hestiaColors.ink} strokeWidth={1.7} strokeLinecap="round" />
     </Svg>
   );
 }

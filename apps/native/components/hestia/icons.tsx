@@ -7,11 +7,19 @@ type IconProps = { size?: number; color?: ColorValue };
 const FLAME_PATH =
   'M12 2.5c.6 3 4.8 5.2 4.8 10.3a4.8 4.8 0 01-9.6 0c0-2.3 1.2-3.8 2.2-4.8.2 1.8 1 2.8 2 3.2-.5-3 .1-6.2.6-8.7z';
 
+/** The hearth bar under the flame. The logo is always the flame on this bar, as in the app icon and FlameLoader. */
+export const HEARTH_BAR_PATH = 'M5 21h14';
+
 /**
- * The flame mark: the agent. Filled when it is the Home tab icon or when the agent
- * is working; an outline when the agent is idle.
+ * The Hestia logo, the flame on the hearth bar. It also stands for the agent: the flame is
+ * filled when the agent is working, and an outline when the agent is idle.
  */
-export function FlameMark({ size = 24, filled = true, color = hestiaColors.ember }: IconProps & { filled?: boolean }) {
+export function FlameMark({
+  size = 24,
+  filled = true,
+  color = hestiaColors.ember,
+  barColor = hestiaColors.ink,
+}: IconProps & { filled?: boolean; barColor?: ColorValue }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
@@ -20,17 +28,14 @@ export function FlameMark({ size = 24, filled = true, color = hestiaColors.ember
         stroke={filled ? 'none' : color}
         strokeWidth={2}
       />
+      <Path d={HEARTH_BAR_PATH} stroke={barColor} strokeWidth={1.7} strokeLinecap="round" />
     </Svg>
   );
 }
 
+/** The Home tab: the logo, with the bar in the tab's active or inactive colour. */
 export function HomeTabIcon({ size = 24, color = hestiaColors.ink }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d={FLAME_PATH} fill={hestiaColors.ember} />
-      <Path d="M5 21h14" stroke={color} strokeWidth={1.7} strokeLinecap="round" />
-    </Svg>
-  );
+  return <FlameMark size={size} barColor={color} />;
 }
 
 const line = { fill: 'none', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
