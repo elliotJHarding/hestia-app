@@ -141,8 +141,20 @@ export {
   useDisconnectMail,
   useMailAccessLog,
   useMailConnection,
+  useMailTriages,
+  useMailWatch,
+  useSetMailWatch,
 } from './useMail';
-export type { GoogleAuthCode, MailAccess, MailAccessKind, MailApi, MailConnection } from './mailApi';
+export type {
+  GoogleAuthCode,
+  MailAccess,
+  MailAccessKind,
+  MailApi,
+  MailConnection,
+  MailTriage,
+  MailTriageStatus,
+  MailWatch,
+} from './mailApi';
 export type { PushApi } from './pushApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';

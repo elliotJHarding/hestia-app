@@ -34,6 +34,27 @@ export interface GoogleAuthCode {
   codeFlow: 'NATIVE' | 'WEB_POPUP';
 }
 
+/** Whether Hestia looks for new mail in the member's inbox by itself. */
+export interface MailWatch {
+  on: boolean;
+  /** Google ended the connection: the member must connect the inbox again. */
+  accessLost: boolean;
+  /** An ISO instant. Null before the first check. */
+  checkedAt: string | null;
+}
+
+export type MailTriageStatus = 'RUNNING' | 'RETRY' | 'DONE' | 'FAILED';
+
+/** One batch of new mail that Hestia went through by itself. */
+export interface MailTriage {
+  /** An ISO instant. */
+  at: string;
+  mailCount: number;
+  status: MailTriageStatus;
+  /** What Hestia did. Null until it finishes. */
+  summary: string | null;
+}
+
 export interface MailApi {
   connection(): Promise<MailConnection>;
   /** Sends a Google auth code that includes the gmail.readonly scope. */
@@ -41,6 +62,10 @@ export interface MailApi {
   /** Ends the whole Google grant: the calendar link ends too. */
   disconnect(): Promise<void>;
   accessLog(): Promise<MailAccess[]>;
+  watch(): Promise<MailWatch>;
+  /** Hestia watches for the mail that arrives after this is turned on. */
+  setWatch(on: boolean): Promise<MailWatch>;
+  triages(): Promise<MailTriage[]>;
 }
 
 export function createMailApi(axios: AxiosInstance, baseUrl: string): MailApi {
@@ -52,5 +77,8 @@ export function createMailApi(axios: AxiosInstance, baseUrl: string): MailApi {
       await axios.delete(url('/connection'));
     },
     accessLog: async () => (await axios.get<MailAccess[]>(url('/access'))).data,
+    watch: async () => (await axios.get<MailWatch>(url('/watch'))).data,
+    setWatch: async (on) => (await axios.put<MailWatch>(url('/watch'), { on })).data,
+    triages: async () => (await axios.get<MailTriage[]>(url('/triages'))).data,
   };
 }

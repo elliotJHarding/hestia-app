@@ -6,7 +6,11 @@ import {
   useDisconnectMail,
   useMailAccessLog,
   useMailConnection,
+  useMailTriages,
+  useMailWatch,
+  useSetMailWatch,
   type MailAccess,
+  type MailTriage,
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
 import { canConnectMail, requestMailAuthCode, SignInCancelledError } from '../../platform/googleAuth';
@@ -25,6 +29,10 @@ export function MailConnectionSection() {
   const { data: connection } = useMailConnection();
   const connected = connection?.connected === true;
   const { data: accessLog = [] } = useMailAccessLog(connected);
+  const { data: watch } = useMailWatch(connected);
+  const { data: triages = [] } = useMailTriages(connected);
+  const accessLost = watch?.accessLost === true;
+  const setWatch = useSetMailWatch();
   const connectMail = useConnectMail();
   const disconnectMail = useDisconnectMail();
 
@@ -46,6 +54,15 @@ export function MailConnectionSection() {
     }
   };
 
+  const onSetWatch = async (on: boolean) => {
+    setError(null);
+    try {
+      await setWatch.mutateAsync(on);
+    } catch (e) {
+      setError(messageOf(e, 'Could not change this. Please try again.'));
+    }
+  };
+
   const onDisconnect = async () => {
     setError(null);
     try {
@@ -61,9 +78,17 @@ export function MailConnectionSection() {
       <SettingsSection label="Email" hint={error ?? (connected ? undefined : CONNECT_HINT)}>
         <SettingsRow
           title="Gmail"
-          detail={connected ? connection.address ?? undefined : connection ? 'Not connected' : undefined}
+          detail={
+            accessLost
+              ? 'Google ended the connection. Connect your inbox again.'
+              : connected
+                ? connection.address ?? undefined
+                : connection
+                  ? 'Not connected'
+                  : undefined
+          }
           trailing={
-            connected ? (
+            connected && !(accessLost && canConnectMail) ? (
               confirmDisconnect ? null : (
                 <RowAction label="Disconnect" variant="text" onPress={() => setConfirmDisconnect(true)} />
               )
@@ -72,6 +97,24 @@ export function MailConnectionSection() {
             ) : null
           }
         />
+        {connected && watch ? (
+          <SettingsRow
+            title="Watch for new mail"
+            detail={
+              watch.on
+                ? 'Hestia looks at new mail by itself, and updates your areas and todos. It skips promotions and social mail.'
+                : 'Hestia reads your mail only when you ask.'
+            }
+            trailing={
+              <RowAction
+                label={watch.on ? 'Turn off' : 'Turn on'}
+                variant={watch.on ? 'text' : 'outline'}
+                onPress={() => onSetWatch(!watch.on)}
+                loading={setWatch.isPending}
+              />
+            }
+          />
+        ) : null}
         {connected && confirmDisconnect ? (
           <SettingsBlock>
             <AppText variant="caption">
@@ -91,22 +134,59 @@ export function MailConnectionSection() {
         ) : null}
       </SettingsSection>
 
+      {connected && (watch?.on || triages.length > 0) ? <MailChecks triages={triages.slice(0, RECENT_ACCESS)} /> : null}
       {connected ? <AccessLog entries={accessLog.slice(0, RECENT_ACCESS)} /> : null}
     </>
   );
 }
 
 const CONNECT_HINT = canConnectMail
-  ? 'Hestia searches your inbox when you ask, for example for a policy or a receipt. It can only read: it cannot send or delete. You see each search and read here.'
+  ? 'Hestia searches your inbox when you ask, for example for a policy or a receipt. You can also let it watch for new mail. It can only read: it cannot send or delete. You see each search and read here.'
   : 'Connect your inbox in the Hestia phone app.';
 
-/** The newest searches and reads; See all opens the rest of the recent ones. */
+/** What Hestia did with new mail by itself. */
+function MailChecks({ triages }: { triages: MailTriage[] }) {
+  return (
+    <RecentLog
+      label="New mail"
+      empty="No new mail to look at yet."
+      entries={triages.map((triage) => ({ at: triage.at, text: outcomeOf(triage) }))}
+    />
+  );
+}
+
+function outcomeOf({ mailCount, status, summary }: MailTriage): string {
+  const mail = mailCount === 1 ? '1 message' : `${mailCount} messages`;
+  switch (status) {
+    case 'DONE':
+      return `${mail}: ${summary ?? 'Nothing to do.'}`;
+    case 'FAILED':
+      return `${mail}: Hestia could not go through this mail.`;
+    case 'RETRY':
+      return `${mail}: Hestia will try again soon.`;
+    case 'RUNNING':
+      return `${mail}: Hestia is looking now.`;
+  }
+}
+
+/** The searches and reads of the inbox. */
 function AccessLog({ entries }: { entries: MailAccess[] }) {
+  return (
+    <RecentLog
+      label="Mail access"
+      empty="Hestia has not searched or read your inbox yet."
+      entries={entries.map((entry) => ({ at: entry.at, text: describe(entry) }))}
+    />
+  );
+}
+
+/** The newest entries of a log; See all opens the rest of the recent ones. */
+function RecentLog({ label, empty, entries }: { label: string; empty: string; entries: { at: string; text: string }[] }) {
   const [all, setAll] = useState(false);
   const shown = all ? entries : entries.slice(0, COLLAPSED_ACCESS);
   return (
     <SettingsSection
-      label="Mail access"
+      label={label}
       action={
         entries.length > COLLAPSED_ACCESS ? (
           <RowAction label={all ? 'Show less' : 'See all'} variant="ember" onPress={() => setAll(!all)} />
@@ -115,7 +195,7 @@ function AccessLog({ entries }: { entries: MailAccess[] }) {
     >
       {entries.length === 0 ? (
         <SettingsBlock>
-          <AppText variant="caption">Hestia has not searched or read your inbox yet.</AppText>
+          <AppText variant="caption">{empty}</AppText>
         </SettingsBlock>
       ) : (
         shown.map((entry, index) => (
@@ -123,8 +203,8 @@ function AccessLog({ entries }: { entries: MailAccess[] }) {
             <AppText variant="caption" style={styles.logWhen}>
               {formatWhen(entry.at)}
             </AppText>
-            <AppText variant="caption" color="ink" style={styles.logWhat} numberOfLines={2}>
-              {describe(entry)}
+            <AppText variant="caption" color="ink" style={styles.logWhat} numberOfLines={all ? undefined : 2}>
+              {entry.text}
             </AppText>
           </View>
         ))

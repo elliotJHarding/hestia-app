@@ -14,8 +14,11 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** The screens that a notification can open, by the name that the server gives. */
+const SCREENS = { todos: '/todos', household: '/household' } as const;
+
 /**
- * Registers this phone for push notifications and opens the chat of a tapped notification.
+ * Registers this phone for push notifications and opens the chat or the screen of a tapped notification.
  * Android only: the server sends through FCM, and the build needs google-services.json (see app.config.js).
  */
 export function usePushNotifications() {
@@ -32,11 +35,16 @@ export function usePushNotifications() {
 
   const tapped = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    const id = tapped?.notification.request.content.data?.conversationId;
+    const data = tapped?.notification.request.content.data;
+    const id = data?.conversationId;
+    const screen = SCREENS[data?.screen as keyof typeof SCREENS];
+    // Clear the tap once it is handled, or each new mount of the tabs opens the chat or the screen again.
     if (typeof id === 'string') {
-      // Clear the tap once it is handled, or each new mount of the tabs opens the chat again.
       Notifications.clearLastNotificationResponse();
       router.push({ pathname: '/chat/[id]', params: { id } });
+    } else if (screen) {
+      Notifications.clearLastNotificationResponse();
+      router.push(screen);
     }
   }, [tapped]);
 }

@@ -40,6 +40,8 @@ export const queryKeys = {
   mail: {
     connection: ['mail', 'connection'] as const,
     access: ['mail', 'access'] as const,
+    watch: ['mail', 'watch'] as const,
+    triages: ['mail', 'triages'] as const,
   },
   calendar: {
     authorized: ['calendar', 'authorized'] as const,
