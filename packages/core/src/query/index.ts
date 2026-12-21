@@ -145,4 +145,5 @@ export {
 export type { GoogleAuthCode, MailAccess, MailAccessKind, MailApi, MailConnection } from './mailApi';
 export type { PushApi } from './pushApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
-export type { DiscoveryApi, DiscoveryStatus } from './discoveryApi';
+export { isDiscoveryRunning } from './discoveryApi';
+export type { DiscoveryApi, DiscoveryStatus, DiscoveryStep, DiscoveryStepStatus } from './discoveryApi';

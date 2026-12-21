@@ -150,8 +150,11 @@ export {
   type GoogleAuthCode,
   useDiscoveryStatus,
   useStartDiscovery,
+  isDiscoveryRunning,
   type DiscoveryApi,
   type DiscoveryStatus,
+  type DiscoveryStep,
+  type DiscoveryStepStatus,
 } from './query';
 
 // Auth: the platform-agnostic orchestration + React shell, the platform seam
