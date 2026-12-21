@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { isAxiosError } from 'axios';
 import {
+  useCalendarManagement,
   useConnectMail,
   useDisconnectMail,
   useMailAccessLog,
@@ -13,8 +13,9 @@ import {
   type MailTriage,
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
-import { canConnectMail, requestMailAuthCode, SignInCancelledError } from '../../platform/googleAuth';
+import { canConnectGoogle, requestAuthCode, SignInCancelledError } from '../../platform/googleAuth';
 import { AppText } from '../ui';
+import { messageOf } from './messageOf';
 import { RowAction, SettingsBlock, SettingsRow, SettingsSection } from './SettingsList';
 
 const RECENT_ACCESS = 10;
@@ -32,6 +33,7 @@ export function MailConnectionSection() {
   const { data: watch } = useMailWatch(connected);
   const { data: triages = [] } = useMailTriages(connected);
   const accessLost = watch?.accessLost === true;
+  const managesCalendar = useCalendarManagement().data?.managed === true;
   const setWatch = useSetMailWatch();
   const connectMail = useConnectMail();
   const disconnectMail = useDisconnectMail();
@@ -44,7 +46,7 @@ export function MailConnectionSection() {
     setError(null);
     setAsking(true);
     try {
-      await connectMail.mutateAsync(await requestMailAuthCode());
+      await connectMail.mutateAsync(await requestAuthCode(managesCalendar ? ['mail', 'calendar'] : ['mail']));
     } catch (e) {
       if (!(e instanceof SignInCancelledError)) {
         setError(messageOf(e, 'Could not connect your inbox. Please try again.'));
@@ -88,11 +90,11 @@ export function MailConnectionSection() {
                   : undefined
           }
           trailing={
-            connected && !(accessLost && canConnectMail) ? (
+            connected && !(accessLost && canConnectGoogle) ? (
               confirmDisconnect ? null : (
                 <RowAction label="Disconnect" variant="text" onPress={() => setConfirmDisconnect(true)} />
               )
-            ) : connection && canConnectMail ? (
+            ) : connection && canConnectGoogle ? (
               <RowAction label="Connect" onPress={onConnect} loading={asking || connectMail.isPending} />
             ) : null
           }
@@ -140,7 +142,7 @@ export function MailConnectionSection() {
   );
 }
 
-const CONNECT_HINT = canConnectMail
+const CONNECT_HINT = canConnectGoogle
   ? 'Hestia searches your inbox when you ask, for example for a policy or a receipt. You can also let it watch for new mail. It can only read: it cannot send or delete. You see each search and read here.'
   : 'Connect your inbox in the Hestia phone app.';
 
@@ -228,14 +230,6 @@ function formatWhen(at: string): string {
   return today
     ? when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
     : when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
-
-/** The server gives a refused connection as a problem detail, for example "Connect the inbox of …". */
-function messageOf(e: unknown, fallback: string): string {
-  if (isAxiosError(e) && typeof e.response?.data?.detail === 'string') {
-    return e.response.data.detail;
-  }
-  return fallback;
 }
 
 const styles = StyleSheet.create({

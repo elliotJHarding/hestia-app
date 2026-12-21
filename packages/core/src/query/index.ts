@@ -156,6 +156,21 @@ export type {
   MailWatch,
 } from './mailApi';
 export type { PushApi } from './pushApi';
+export {
+  useCalendarManagement,
+  useCalendarProposals,
+  useConnectCalendar,
+  useDecideCalendarProposal,
+} from './useCalendarManagement';
+export type {
+  CalendarDecision,
+  CalendarEventTime,
+  CalendarManagement,
+  CalendarManagementApi,
+  CalendarNote,
+  CalendarProposal,
+  CalendarUse,
+} from './calendarManagementApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';
 export type { DiscoveryApi, DiscoveryStatus, DiscoveryStep, DiscoveryStepStatus } from './discoveryApi';

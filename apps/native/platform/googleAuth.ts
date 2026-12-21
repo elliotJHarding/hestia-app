@@ -29,7 +29,13 @@ const SCOPES = [
   'https://www.googleapis.com/auth/generative-language.retriever',
 ];
 
-const GMAIL_READONLY = 'https://www.googleapis.com/auth/gmail.readonly';
+/** Consents that a member adds after the sign-in. */
+const EXTRA_SCOPES = {
+  mail: 'https://www.googleapis.com/auth/gmail.readonly',
+  calendar: 'https://www.googleapis.com/auth/calendar.events',
+};
+
+export type ExtraAccess = keyof typeof EXTRA_SCOPES;
 
 let configured = false;
 
@@ -116,25 +122,26 @@ export async function signInAndAuthorise(
   return idToken;
 }
 
-/** Mail can be connected on this platform. */
-export const canConnectMail = true;
+/** Mail and the calendar can be connected on this platform. */
+export const canConnectGoogle = true;
 
 /**
- * Asks Google for read access to the member's inbox, and gives the auth code for the server.
+ * Asks Google for more access, and gives the auth code for the server. The new grant replaces the old one, so name
+ * all the access that the member's grant must have: also what they connected before.
  *
- * On Android, GoogleSignin.addScopes() returns no auth code, so this signs in again with the mail
- * scope added. forceCodeForRefreshToken makes Google send a new refresh token for the whole grant:
- * without it, the server keeps the old refresh token, which has no mail scope.
+ * On Android, GoogleSignin.addScopes() returns no auth code, so this signs in again with the
+ * scopes added. forceCodeForRefreshToken makes Google send a new refresh token for the whole grant:
+ * without it, the server keeps the old refresh token, which has fewer scopes.
  * accountName offers the account of the last sign-in first; the server refuses any other account.
- * Afterwards the normal configuration comes back, so a later sign-in asks for no mail access.
+ * Afterwards the normal configuration comes back, so a later sign-in asks for no extra access.
  */
-export async function requestMailAuthCode(): Promise<GoogleAuthCode> {
+export async function requestAuthCode(access: ExtraAccess[]): Promise<GoogleAuthCode> {
   GoogleSignin.configure({
     webClientId: googleWebClientId(),
     offlineAccess: true,
     forceCodeForRefreshToken: true,
     accountName: GoogleSignin.getCurrentUser()?.user.email,
-    scopes: [...SCOPES, GMAIL_READONLY],
+    scopes: [...SCOPES, ...access.map((extra) => EXTRA_SCOPES[extra])],
   });
   configured = false;
   try {
@@ -143,7 +150,7 @@ export async function requestMailAuthCode(): Promise<GoogleAuthCode> {
       throw new SignInCancelledError();
     }
     if (!isSuccessResponse(response) || !response.data.serverAuthCode) {
-      throw new Error('Google gave no auth code for the inbox');
+      throw new Error('Google gave no auth code');
     }
     return { authCode: response.data.serverAuthCode, codeFlow: 'NATIVE' };
   } finally {

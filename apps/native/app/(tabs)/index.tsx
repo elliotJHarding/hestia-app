@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth, useTodos } from '@meals_client/core';
 import { useAreas } from '../../components/hestia/areas';
+import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText, SectionLabel } from '../../components/hestia/Text';
@@ -17,7 +18,7 @@ const HOME_TODOS = 5;
 
 /**
  * Home: what needs the household, and the areas. "To do" is the household's one todo list.
- * The discovery suggestion is the first suggestion. Proposals and Today come later.
+ * The discovery suggestion is the first suggestion. Changes to members' events wait here for approval. Today comes later.
  * On a wide window To do and Areas sit side by side.
  */
 export default function HomeScreen() {
@@ -52,6 +53,7 @@ export default function HomeScreen() {
         <View style={wide ? styles.columns : styles.stack}>
           <View style={[styles.section, wide && styles.todoColumn]}>
             <SectionLabel>To do</SectionLabel>
+            <CalendarProposals />
             {discoverySuggestion}
             <View style={styles.todos}>
               {open.slice(0, HOME_TODOS).map((todo) => (

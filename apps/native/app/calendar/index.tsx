@@ -33,7 +33,7 @@ export default function CalendarScreen() {
       error={week.isError ? { message: 'Could not load this week.', retry: refetch } : undefined}
       onRefresh={refetch}
       refreshing={week.isRefetching || upcoming.isRefetching}
-      sourceNote="From the calendars each member chose in Household, and the dates in the other areas."
+      sourceNote="From the household's Google calendars, and the dates in the other areas."
     >
       {week.data && week.data.membersNotIncluded.length > 0 ? (
         <HText style={styles.note}>

@@ -1,23 +1,30 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Calendar } from '@elliotJHarding/meals-api';
 import {
   queryKeys,
   useCalendarAuthorized,
+  useCalendarManagement,
   useCalendars,
+  useConnectCalendar,
+  useMailConnection,
   useUpdateActiveCalendars,
+  type CalendarNote,
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
 import { credentialProvider } from '../../platform/nativePlatform';
-import { SignInCancelledError } from '../../platform/googleAuth';
+import { canConnectGoogle, requestAuthCode, SignInCancelledError } from '../../platform/googleAuth';
 import { AppText } from '../ui';
+import { messageOf } from './messageOf';
 import { RowAction, RowStatus, SettingsRow, SettingsSection } from './SettingsList';
 
 /**
  * The Google connection block: the offline-grant status and the calendars the
- * week reads. The calendar list folds away behind Choose, because a member
- * rarely changes it. It centres on the offline grant, because the nightly sweep and
+ * week reads. Until Hestia manages the calendar, the member chooses them behind
+ * Choose. Afterwards Hestia works out what each calendar is for, and the member
+ * corrects it in a chat, so the list only shows what Hestia thinks. It centres on the offline grant, because the nightly sweep and
  * the invalid_grant re-auth surface depend on it.
  *
  * Status is core's useCalendarAuthorized — tri-state like web: undefined while
@@ -40,6 +47,13 @@ export function GoogleConnectionSection() {
   const { data: calendars = [] } = useCalendars(authorized === true);
   const updateActiveCalendars = useUpdateActiveCalendars();
 
+  const router = useRouter();
+  const { data: management } = useCalendarManagement();
+  const mailConnected = useMailConnection().data?.connected === true;
+  const connectCalendar = useConnectCalendar();
+  const notes = management?.calendars ?? [];
+
+  const [asking, setAsking] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -58,6 +72,19 @@ export function GoogleConnectionSection() {
       setConnectError('Could not reconnect Google. Please try again.');
     } finally {
       setConnecting(false);
+    }
+  };
+
+  const onManage = async () => {
+    setConnectError(null);
+    setAsking(true);
+    try {
+      await connectCalendar.mutateAsync(await requestAuthCode(mailConnected ? ['calendar', 'mail'] : ['calendar']));
+    } catch (e) {
+      if (e instanceof SignInCancelledError) return;
+      setConnectError(messageOf(e, 'Could not connect your calendar. Please try again.'));
+    } finally {
+      setAsking(false);
     }
   };
 
@@ -83,9 +110,11 @@ export function GoogleConnectionSection() {
       ) : (
         <SettingsRow
           title="Google Calendar"
-          detail={describeCalendars(authorized, calendars.length, shown)}
+          detail={notes.length > 0 ? undefined : describeCalendars(authorized, calendars.length, shown)}
           trailing={
-            calendars.length > 0 ? (
+            notes.length > 0 ? (
+              <RowStatus label="Connected" ok />
+            ) : calendars.length > 0 ? (
               <RowAction
                 label={choosing ? 'Done' : 'Choose'}
                 variant="text"
@@ -97,7 +126,40 @@ export function GoogleConnectionSection() {
           }
         />
       )}
-      {choosing
+      {authorized && management ? (
+        <SettingsRow
+          title="Let Hestia manage it"
+          detail={
+            management.managed
+              ? 'Hestia adds events, and asks you before it changes yours.'
+              : 'Hestia can add events, and asks you before it changes yours. It first looks at your calendars to learn what each is for.'
+          }
+          trailing={
+            management.managed ? (
+              <RowStatus label="On" ok />
+            ) : canConnectGoogle ? (
+              <RowAction label="Turn on" onPress={onManage} loading={asking || connectCalendar.isPending} />
+            ) : null
+          }
+        />
+      ) : null}
+      {notes.map((note) => (
+        <SettingsRow key={note.id} title={note.name} detail={describeNote(note)} />
+      ))}
+      {notes.length > 0 ? (
+        <SettingsRow
+          title="Something wrong?"
+          detail="Tell Hestia in a chat, for example: swimming goes in Family."
+          trailing={
+            <RowAction
+              label="Open chat"
+              variant="text"
+              onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+            />
+          }
+        />
+      ) : null}
+      {choosing && notes.length === 0
         ? calendars.map((calendar, index) => (
             <Pressable
               key={calendar.id ?? index}
@@ -118,6 +180,17 @@ export function GoogleConnectionSection() {
         : null}
     </SettingsSection>
   );
+}
+
+function describeNote({ purpose, use }: CalendarNote): string {
+  switch (use) {
+    case 'EVENTS':
+      return purpose;
+    case 'READ_ONLY':
+      return `${purpose} Hestia only reads it.`;
+    case 'IGNORED':
+      return 'Hestia does not read it.';
+  }
 }
 
 function describeCalendars(authorized: boolean | undefined, total: number, shown: number): string | undefined {

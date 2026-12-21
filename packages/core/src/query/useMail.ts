@@ -43,6 +43,7 @@ export function useConnectMail() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.mail.watch });
       // The new grant replaces the stored Google token, so the calendar status can change too.
       void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.authorized });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.management });
     },
   });
 }
@@ -59,6 +60,7 @@ export function useDisconnectMail() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.mail.triages });
       void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.authorized });
       void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.list });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.management });
     },
   });
 }

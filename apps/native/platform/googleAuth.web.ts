@@ -22,7 +22,13 @@ const SCOPES = [
   'https://www.googleapis.com/auth/generative-language.retriever',
 ];
 
-const GMAIL_READONLY = 'https://www.googleapis.com/auth/gmail.readonly';
+/** Consents that a member adds after the sign-in. */
+const EXTRA_SCOPES = {
+  mail: 'https://www.googleapis.com/auth/gmail.readonly',
+  calendar: 'https://www.googleapis.com/auth/calendar.events',
+};
+
+export type ExtraAccess = keyof typeof EXTRA_SCOPES;
 
 const GIS_SCRIPT = 'https://accounts.google.com/gsi/client';
 
@@ -111,7 +117,7 @@ async function requestCode(
 /** Nothing to set up: the Google script loads on first use. */
 export function configureGoogleSignin(): void {}
 
-/** Offered first when the member connects their inbox, because the server refuses any other account. */
+/** Offered first when the member gives more access, because the server refuses any other account. */
 let signedInEmail: string | undefined;
 
 /** Signs in with Google and stores the server's JWT pair. */
@@ -128,14 +134,16 @@ export async function signInAndAuthorise(apiClient: ApiClientConfig): Promise<st
   return authCode;
 }
 
-/** Mail can be connected on the web too. */
-export const canConnectMail = true;
+/** Mail and the calendar can be connected on the web too. */
+export const canConnectGoogle = true;
 
 /**
- * Asks Google for read access to the member's inbox. prompt "consent" makes Google send a new
- * refresh token for the whole grant: without it, the server keeps the old one, which has no mail scope.
+ * Asks Google for more access. The new grant replaces the old one, so name all the access that the member's grant
+ * must have: also what they connected before. prompt "consent" makes Google send a new refresh token for the whole
+ * grant: without it, the server keeps the old one, which has fewer scopes.
  */
-export async function requestMailAuthCode(): Promise<GoogleAuthCode> {
-  const authCode = await requestCode([...SCOPES, GMAIL_READONLY], { prompt: 'consent', login_hint: signedInEmail });
+export async function requestAuthCode(access: ExtraAccess[]): Promise<GoogleAuthCode> {
+  const scopes = [...SCOPES, ...access.map((extra) => EXTRA_SCOPES[extra])];
+  const authCode = await requestCode(scopes, { prompt: 'consent', login_hint: signedInEmail });
   return { authCode, codeFlow: 'WEB_POPUP' };
 }

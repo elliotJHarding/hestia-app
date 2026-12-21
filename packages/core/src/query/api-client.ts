@@ -9,6 +9,7 @@ import {
 } from '@elliotJHarding/meals-api';
 import type { AxiosInstance } from 'axios';
 import { createAreasApi, type AreasApi } from './areasApi';
+import { createCalendarManagementApi, type CalendarManagementApi } from './calendarManagementApi';
 import { createChatApi, type ChatApi } from './chatApi';
 import { createDiscoveryApi, type DiscoveryApi } from './discoveryApi';
 import { createMailApi, type MailApi } from './mailApi';
@@ -46,6 +47,7 @@ export interface MealsApiBundle {
   familyGroupApi: FamilyGroupApi;
   authApi: AuthenticationApi;
   calendarApi: CalendarApi;
+  calendarManagementApi: CalendarManagementApi;
   chatApi: ChatApi;
   areasApi: AreasApi;
   mailApi: MailApi;
@@ -68,6 +70,7 @@ export function createMealsApi({
     familyGroupApi: new FamilyGroupApi(configuration, baseUrl, axiosInstance),
     authApi: new AuthenticationApi(configuration, baseUrl, axiosInstance),
     calendarApi: new CalendarApi(configuration, baseUrl, axiosInstance),
+    calendarManagementApi: createCalendarManagementApi(axiosInstance, baseUrl),
     chatApi: createChatApi(axiosInstance, baseUrl),
     areasApi: createAreasApi(axiosInstance, baseUrl),
     mailApi: createMailApi(axiosInstance, baseUrl),
