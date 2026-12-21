@@ -3,7 +3,6 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useHouse, useInsurancePolicies, type House, type InsurancePolicy } from '@meals_client/core';
 import { PhoneIcon } from '../../components/cars/icons';
-import { GridRow, Section } from '../../components/cars/parts';
 import { changeDate, shortDate } from '../../components/hestia/dates';
 import {
   CallCard,
@@ -14,6 +13,7 @@ import {
   PhoneValue,
   phoneSource,
 } from '../../components/hestia/Help';
+import { Card, FactRow, LinkRow } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
 import { places } from '../../components/house/house';
 import { BoltIcon, DropIcon, FlameIcon } from '../../components/house/icons';
@@ -85,9 +85,9 @@ function WhereThingsAre({ house }: { house: House | null | undefined }) {
   const known = places(house);
   const changed = house?.lastChange ? `Changed by ${house.lastChange.name}, ${changeDate(house.lastChange.at)}` : null;
   return (
-    <Section title="Where things are">
+    <Card label="Where things are">
       {known.map((place) => (
-        <GridRow key={place.label} strong label={place.label}>{place.value}</GridRow>
+        <FactRow key={place.label} strong label={place.label}>{place.value}</FactRow>
       ))}
       {known.length === 0 ? (
         <HText style={styles.rowNote}>Nothing yet. Add where the stopcock, fuse box and meters are.</HText>
@@ -102,7 +102,7 @@ function WhereThingsAre({ house }: { house: House | null | undefined }) {
           <HText style={styles.editLabel}>Edit</HText>
         </Pressable>
       </View>
-    </Section>
+    </Card>
   );
 }
 
@@ -111,21 +111,18 @@ function EmergencyCover({ policy }: { policy: InsurancePolicy | null }) {
   const router = useRouter();
   if (!policy) {
     return (
-      <Section title="Home emergency cover">
-        <Pressable
-          accessibilityRole="link"
+      <Card label="Home emergency cover">
+        <LinkRow
+          label="No home emergency cover found. Ask Hestia to look for it"
           onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', area: 'house' } })}
-          style={styles.row}
-        >
-          <HText style={styles.link}>No home emergency cover found. Ask Hestia to look for it</HText>
-        </Pressable>
-      </Section>
+        />
+      </Card>
     );
   }
   const provider = policy.provider ?? policy.name;
   const phone = policy.helpPhone ?? null;
   return (
-    <Section title="Home emergency cover">
+    <Card label="Home emergency cover">
       {phone ? (
         <Pressable
           accessibilityRole="button"
@@ -135,7 +132,7 @@ function EmergencyCover({ policy }: { policy: InsurancePolicy | null }) {
         >
           <PhoneIcon size={18} color={hestia.colors.ink} />
           <View style={styles.callText}>
-            <HText style={styles.callTitle}>{`Call ${provider}`}</HText>
+            <HText style={styles.callTitle}>{`Home emergency? Call ${provider}`}</HText>
             <HText selectable style={styles.callNumber}>{phone}</HText>
           </View>
           <HText style={styles.callSource}>{phoneSource(policy.provider, policy.helpPhoneSource, policy.helpPhoneBasis)}</HText>
@@ -143,33 +140,32 @@ function EmergencyCover({ policy }: { policy: InsurancePolicy | null }) {
       ) : (
         <HText style={styles.rowNote}>{`No number for ${provider} yet. Ask Hestia to find it.`}</HText>
       )}
-      {policy.policyNumber ? <GridRow strong label="Account">{policy.policyNumber}</GridRow> : null}
-      {policy.coverSummary ? <GridRow label="Covers">{policy.coverSummary}</GridRow> : null}
-      {policy.renewalDate ? <GridRow label="Valid until">{shortDate(policy.renewalDate)}</GridRow> : null}
-    </Section>
+      {policy.policyNumber ? <FactRow strong label="Account number">{policy.policyNumber}</FactRow> : null}
+      {policy.coverSummary ? <FactRow label="What it covers">{policy.coverSummary}</FactRow> : null}
+      {policy.renewalDate ? <FactRow label="Cover valid to">{shortDate(policy.renewalDate)}</FactRow> : null}
+    </Card>
   );
 }
 
 /** A buildings or contents policy: who to call to claim, and what to do first. */
 function Claim({ policy }: { policy: InsurancePolicy }) {
   return (
-    <Section title={policy.kind === 'CONTENTS' ? 'To claim for contents' : 'If you must claim'}>
-      <GridRow strong label="Insurer">
+    <Card label={policy.name}>
+      <FactRow strong label={policy.kind === 'CONTENTS' ? 'Contents claims' : 'Home claims'}>
         <PhoneValue
           name={policy.provider ?? policy.name}
           phone={policy.helpPhone ?? null}
           source={phoneSource(policy.provider, policy.helpPhoneSource, policy.helpPhoneBasis)}
         />
-      </GridRow>
-      {policy.policyNumber ? <GridRow strong label="Policy">{policy.policyNumber}</GridRow> : null}
-      {policy.coverSummary ? <GridRow label="Cover">{policy.coverSummary}</GridRow> : null}
-      <HText style={styles.advice}>Take photos before a repair. Keep the damaged items and the receipts.</HText>
-    </Section>
+      </FactRow>
+      {policy.policyNumber ? <FactRow strong label="Policy number">{policy.policyNumber}</FactRow> : null}
+      {policy.coverSummary ? <FactRow label="What it covers">{policy.coverSummary}</FactRow> : null}
+      <HText style={styles.advice}>To claim, take photos before a repair. Keep the damaged items and the receipts.</HText>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
   rowNote: {
     paddingVertical: 10,
     paddingHorizontal: 14,
@@ -223,6 +219,5 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: hestia.colors.stone,
   },
-  link: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   pressed: { opacity: 0.7 },
 });

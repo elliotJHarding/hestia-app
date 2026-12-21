@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInsurancePolicies, useVehicles, type InsurancePolicy } from '@meals_client/core';
 import { carDescription, policiesOf } from '../../../components/cars/carStatus';
 import { PhoneIcon, WarningIcon } from '../../../components/cars/icons';
-import { GridRow, Section } from '../../../components/cars/parts';
+import { Card, FactRow } from '../../../components/hestia/Row';
 import { shortDate } from '../../../components/hestia/dates';
 import {
   CallCard,
@@ -54,16 +54,16 @@ export default function BreakdownScreen() {
         <BreakdownCall breakdown={breakdown} />
 
         {vehicle ? (
-          <Section title="They will ask for">
-            {breakdown?.policyNumber ? <GridRow strong label="Membership">{breakdown.policyNumber}</GridRow> : null}
-            {vehicle.registration ? <GridRow strong label="Number plate">{vehicle.registration}</GridRow> : null}
-            <GridRow strong label="Car">{carDescription(vehicle)}</GridRow>
-          </Section>
+          <Card label="They will ask for">
+            {breakdown?.policyNumber ? <FactRow strong label="Membership no.">{breakdown.policyNumber}</FactRow> : null}
+            {vehicle.registration ? <FactRow strong label="Number plate">{vehicle.registration}</FactRow> : null}
+            <FactRow strong label="Car">{carDescription(vehicle)}</FactRow>
+          </Card>
         ) : null}
 
         {breakdown ? <YourCover breakdown={breakdown} /> : null}
 
-        <Section title="Stay safe">
+        <Card label="Stay safe">
           {SAFETY_STEPS.map((step, index) => (
             <View key={step} style={styles.step}>
               <View style={styles.stepNumber}>
@@ -72,25 +72,25 @@ export default function BreakdownScreen() {
               <HText style={styles.stepText}>{step}</HText>
             </View>
           ))}
-        </Section>
+        </Card>
 
-        <Section title="If it was an accident">
+        <Card label="If it was an accident">
           {insurance ? (
             <>
-              <GridRow strong label="Insurer">
+              <FactRow strong label="After an accident">
                 <PhoneValue
                   name={insurance.provider ?? insurance.name}
                   phone={insurance.helpPhone ?? null}
                   source={phoneSource(insurance.provider, insurance.helpPhoneSource, insurance.helpPhoneBasis)}
                 />
-              </GridRow>
-              {insurance.policyNumber ? <GridRow strong label="Policy">{insurance.policyNumber}</GridRow> : null}
+              </FactRow>
+              {insurance.policyNumber ? <FactRow strong label="Insurance policy">{insurance.policyNumber}</FactRow> : null}
             </>
           ) : null}
           <HText style={styles.accident}>
-            Get the other driver's name, phone, address, plate and insurer. Take photos. Do not admit fault.
+            In an accident, get the other driver's name, phone, address, plate and insurer. Take photos. Do not admit fault.
           </HText>
-        </Section>
+        </Card>
 
         <HelpNote />
       </ScrollView>
@@ -144,13 +144,13 @@ function YourCover({ breakdown }: { breakdown: InsurancePolicy }) {
     );
   };
   return (
-    <Section title="Your cover">
-      <GridRow label="Roadside">{answer('roadside')}</GridRow>
-      <GridRow label="Tow anywhere">{answer('recovery')}</GridRow>
-      <GridRow label="At home">{answer('atHome')}</GridRow>
-      <GridRow label="In Europe">{answer('europe')}</GridRow>
-      {breakdown.renewalDate ? <GridRow strong label="Valid until">{shortDate(breakdown.renewalDate)}</GridRow> : null}
-    </Section>
+    <Card label="Your cover">
+      <FactRow label="Roadside help">{answer('roadside')}</FactRow>
+      <FactRow label="Tow anywhere">{answer('recovery')}</FactRow>
+      <FactRow label="Help at home">{answer('atHome')}</FactRow>
+      <FactRow label="Help in Europe">{answer('europe')}</FactRow>
+      {breakdown.renewalDate ? <FactRow strong label="Cover valid to">{shortDate(breakdown.renewalDate)}</FactRow> : null}
+    </Card>
   );
 }
 

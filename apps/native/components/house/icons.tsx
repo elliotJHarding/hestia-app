@@ -77,3 +77,22 @@ export function CheckItemIcon({ name, ...props }: IconProps & { name: string }) 
   const Icon = CHECK_ICONS.find(([pattern]) => pattern.test(name))?.[1] ?? ClipboardIcon;
   return <Icon {...props} />;
 }
+
+/** The shapes of the common appliances. Any other one is a plug. */
+const APPLIANCE_SHAPES: [RegExp, string][] = [
+  [/wash|dryer|tumble/i, 'M5 3.5h14v17H5zM5 7.5h14M12 17.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z'],
+  [/fridge|freezer/i, 'M7 3h10v18H7zM7 10h10M9.5 6v1.5M9.5 12.5V15'],
+  [/oven|cooker|hob|microwave/i, 'M4 4h16v16H4zM4 8.5h16M7.5 12h9v5h-9zM8 6.2v.01M12 6.2v.01M16 6.2v.01'],
+  [/\btv\b|television/i, 'M3.5 6h17v11h-17zM8 20.5h8'],
+];
+const PLUG = 'M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 01-11 0zM12 16.5V21';
+
+/** The icon of an appliance, from its name, for a make with no logo. */
+export function ApplianceIcon({ name, size = 18, color = hestiaColors.stone }: IconProps & { name: string }) {
+  if (/boiler|heating/i.test(name)) return <FlameIcon size={size} color={color} />;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={APPLIANCE_SHAPES.find(([pattern]) => pattern.test(name))?.[1] ?? PLUG} stroke={color} {...line} />
+    </Svg>
+  );
+}

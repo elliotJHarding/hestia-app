@@ -1,5 +1,5 @@
-import { useRouter, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 import {
   useBills,
   useInsurancePolicies,
@@ -14,32 +14,31 @@ import {
   amountText,
   billState,
   carsMonthly,
-  groupedBills,
   insuranceMonthly,
-  methodText,
   money,
   monthlyCosts,
+  paymentText,
   paymentsThisMonth,
-  perText,
-  yearlyCost,
   type Payment,
 } from '../../components/bills/bills';
 import { pounds } from '../../components/cars/carStatus';
-import { Section } from '../../components/cars/parts';
+import { BillIcon } from '../../components/bills/BillIcon';
+import { CoverIcon } from '../../components/cars/icons';
 import { EmptyArea } from '../../components/hestia/AreaCard';
 import { AreaScreen, newestChange } from '../../components/hestia/AreaScreen';
 import { shortDate } from '../../components/hestia/dates';
-import { ChevronIcon } from '../../components/hestia/icons';
-import { STATUS_INK, StatusMark } from '../../components/hestia/Status';
+import { CostSummary } from '../../components/hestia/CostSummary';
+import { CarsIcon } from '../../components/hestia/icons';
+import { Card, Mark, Row } from '../../components/hestia/Row';
+import type { StatusTone } from '../../components/hestia/Status';
 import { HText } from '../../components/hestia/Text';
-import { policyKindLabel } from '../../components/hestia/insurance';
 import { NeedsYou } from '../../components/todos/TodoRow';
 import { todosOfBills } from '../../components/todos/todos';
 import { hestia } from '../../theme/hestia';
 
 /**
- * The Bills area, as the Bills mockup: what goes out each month, what needs a member, this month's payments
- * by day, what changes, and every bill. Car costs and premiums stay in Cars and Insurance: Bills shows them
+ * The Bills area: what goes out each month, what needs a member, this month's payments by day, and the bills
+ * with no payment this month. Each bill shows once. Car costs and premiums stay in Cars and Insurance: Bills shows them
  * and opens them there.
  */
 export default function BillsScreen() {
@@ -54,6 +53,7 @@ export default function BillsScreen() {
   };
   const cars = (vehicles ?? []).filter((vehicle) => !vehicle.soldOn);
   const live = (policies ?? []).filter((policy) => policy.state.state !== 'ENDED');
+  const payments = paymentsThisMonth(bills ?? [], cars, live);
 
   return (
     <AreaScreen
@@ -74,16 +74,13 @@ export default function BillsScreen() {
         <>
           <Cost bills={bills} vehicles={cars} policies={live} />
           <BillTodos bills={bills} todos={todosOfBills(todos)} />
-          <ThisMonth payments={paymentsThisMonth(bills, cars, live)} />
-          <ChangedLately bills={bills} />
-          <AllBills bills={bills} vehicles={cars} policies={live} />
+          <ThisMonth payments={payments} />
+          <OtherBills bills={bills.filter((bill) => !payments.some((payment) => payment.bill?.id === bill.id))} />
         </>
       ) : null}
     </AreaScreen>
   );
 }
-
-const COST_TONES = [hestia.colors.stone, hestia.colors.stoneLight, hestia.colors.field, hestia.colors.chip, hestia.colors.rule];
 
 /** The monthly total with the cars and premiums, and a quiet bar of what each part costs. */
 function Cost({ bills, vehicles, policies }: { bills: Bill[]; vehicles: Vehicle[]; policies: InsurancePolicy[] }) {
@@ -91,27 +88,11 @@ function Cost({ bills, vehicles, policies }: { bills: Bill[]; vehicles: Vehicle[
   const total = costs.reduce((sum, cost) => sum + cost.pounds, 0);
   if (total === 0) return null;
   return (
-    <View style={styles.cost}>
-      <View style={styles.costHead}>
-        <HText style={styles.costTotal}>{`${pounds(total)} a month`}</HText>
-        <HText style={styles.costSub}>
-          {`about ${pounds(total * 12)} a year · ${bills.length} bill${bills.length === 1 ? '' : 's'}`}
-        </HText>
-      </View>
-      <View style={styles.costBar}>
-        {costs.map((cost, index) => (
-          <View key={cost.title} style={{ flex: cost.pounds, backgroundColor: COST_TONES[index] }} />
-        ))}
-      </View>
-      <View style={styles.costKeys}>
-        {costs.map((cost, index) => (
-          <View key={cost.title} style={styles.costKey}>
-            <View style={[styles.costSwatch, { backgroundColor: COST_TONES[index] }]} />
-            <HText style={styles.costLabel}>{`${cost.title} ${pounds(cost.pounds)}`}</HText>
-          </View>
-        ))}
-      </View>
-    </View>
+    <CostSummary
+      total={`${pounds(total)} a month`}
+      detail={`about ${pounds(total * 12)} a year · ${bills.length} bill${bills.length === 1 ? '' : 's'}`}
+      costs={costs}
+    />
   );
 }
 
@@ -127,246 +108,98 @@ function BillTodos({ bills, todos }: { bills: Bill[]; todos: Todo[] }) {
 }
 
 /**
- * This month's payments by day, with a line for today: what has gone out, and what is still to come.
- * A payment from Cars or Insurance carries the area's name. A failed payment is red.
+ * This month's payments by day, with a line for today: what is above it has gone out. Each payment shows once,
+ * with everything that is true of it now: a failed payment, a price change, or a contract that ends soon.
  */
 function ThisMonth({ payments }: { payments: Payment[] }) {
-  const router = useRouter();
   if (payments.length === 0) return null;
   const today = new Date();
-  const month = today.toLocaleDateString('en-GB', { month: 'long' });
-  const shortMonth = today.toLocaleDateString('en-GB', { month: 'short' });
+  const month = today.toLocaleDateString('en-GB', { month: 'short' });
   const isPast = (payment: Payment) => payment.day !== null && payment.day <= today.getDate();
-  const goneOut = payments.filter((payment) => isPast(payment) && !payment.failed).reduce((sum, payment) => sum + payment.amount, 0);
-  const todayAt = payments.findIndex((payment) => !isPast(payment));
-  const rows = payments.map((payment) => (
-    <Pressable
-      key={payment.key}
-      accessibilityRole="link"
-      onPress={() => router.push(payment.href)}
-      style={({ pressed }) => [styles.day, pressed && styles.pressed]}
-    >
-      <HText style={styles.dayDate}>{payment.day ? `${payment.day} ${shortMonth}` : 'No day'}</HText>
-      <View style={styles.dayName}>
-        <HText style={[styles.dayTitle, !isPast(payment) && styles.toCome]} numberOfLines={1}>
-          {payment.title}
-          {payment.failed ? <HText style={styles.failed}> · failed</HText> : null}
-        </HText>
-        {payment.area ? <HText style={styles.tag}>{payment.area}</HText> : null}
+  const past = payments.filter(isPast);
+  const toCome = payments.filter((payment) => !isPast(payment));
+  const goneOut = past.filter((payment) => !payment.failed).reduce((sum, payment) => sum + payment.amount, 0);
+  const row = (payment: Payment) => <PaymentRow key={payment.key} payment={payment} month={month} />;
+  return (
+    <Card label="This month's payments">
+      {past.map(row)}
+      <View style={styles.today}>
+        <HText style={styles.todayLabel}>{`Today, ${today.getDate()} ${month}`}</HText>
+        <HText style={styles.todayText}>{`${money(pence(goneOut))} gone out this month`}</HText>
       </View>
-      <HText style={[styles.dayAmount, !isPast(payment) && styles.toComeAmount, payment.failed && styles.failed]}>
-        {money(Math.round(payment.amount * 100) / 100)}
-      </HText>
-    </Pressable>
-  ));
-  const todayLine = (
-    <View key="today" style={styles.today}>
-      <HText style={styles.todayLabel}>Today</HText>
-      <HText style={styles.todayText}>{`${money(goneOut)} gone out so far`}</HText>
-    </View>
+      {toCome.map(row)}
+    </Card>
   );
-  if (todayAt === -1) rows.push(todayLine);
-  else rows.splice(todayAt, 0, todayLine);
-  return <Section title={month}>{rows}</Section>;
 }
 
-/** The price changes that providers announced, which have not started yet. */
-function ChangedLately({ bills }: { bills: Bill[] }) {
-  const changes = bills.filter((bill) => bill.amount !== null && bill.newAmount !== null);
-  if (changes.length === 0) return null;
+const pence = (amount: number) => Math.round(amount * 100) / 100;
+
+function PaymentRow({ payment, month }: { payment: Payment; month: string }) {
+  const router = useRouter();
+  const { bill, provider, area } = payment;
+  const icon = bill ? <BillIcon kind={bill.kind} /> : area === 'Cars' ? <CarsIcon size={20} color={hestia.colors.stone} /> : <CoverIcon size={20} color={hestia.colors.stone} />;
+  const news = payment.failed ? { text: 'Payment failed', tone: 'problem' as const } : bill ? billNews(bill) : null;
   return (
-    <Section title="Changed lately">
-      {changes.map((bill) => {
-        const when = [bill.newAmountFrom ? `From ${shortDate(bill.newAmountFrom)}.` : null, bill.newAmountBasis ? `${bill.newAmountBasis}.` : null];
+    <Row
+      mark={<Mark logo={provider} icon={icon} />}
+      title={payment.title}
+      detail={[
+        payment.day ? `${payment.day} ${month}` : 'Day not known',
+        provider === payment.title ? null : provider,
+        bill?.paymentMethod === 'MANUAL' ? 'you pay it' : null,
+      ].filter(Boolean).join(' · ')}
+      value={money(pence(payment.amount))}
+      state={news?.text}
+      tone={news?.tone}
+      onPress={() => router.push(payment.href)}
+    />
+  );
+}
+
+/** What is new about a bill: its contract ends soon, or its price changes. */
+function billNews(bill: Bill): { text: string; tone: StatusTone } | null {
+  const state = billState(bill);
+  if (state.text && (state.tone === 'soon' || state.tone === 'problem')) return { text: state.text, tone: state.tone };
+  if (bill.newAmount === null) return null;
+  return { text: `${money(bill.newAmount)}${bill.newAmountFrom ? ` from ${shortDate(bill.newAmountFrom)}` : ' soon'}`, tone: 'ok' };
+}
+
+/** The bills with no payment this month, or with an amount or a month that is not known. */
+function OtherBills({ bills }: { bills: Bill[] }) {
+  const router = useRouter();
+  if (bills.length === 0) return null;
+  return (
+    <Card label="Bills with no payment this month">
+      {bills.map((bill) => {
+        const news = billNews(bill);
         return (
-          <View key={bill.id} style={styles.change}>
-            <View style={styles.changeLine}>
-              <HText style={styles.changeName} numberOfLines={1}>{bill.name}</HText>
-              <HText style={styles.changeAmount}>{`${money(bill.amount!)} → ${money(bill.newAmount!)}${perText(bill.frequency)}`}</HText>
-            </View>
-            <HText style={styles.changeWhen}>{when.filter(Boolean).join(' ')}</HText>
-          </View>
+          <Row
+            key={bill.id}
+            mark={<Mark logo={bill.provider} icon={<BillIcon kind={bill.kind} />} />}
+            title={bill.name}
+            detail={[bill.provider, paymentText(bill)].filter(Boolean).join(' · ')}
+            value={bill.amount !== null ? amountText(bill.amount, bill.frequency) : 'Amount not known'}
+            state={news?.text}
+            tone={news?.tone}
+            onPress={() => router.push({ pathname: '/bills/[id]', params: { id: bill.id } })}
+          />
         );
       })}
-    </Section>
-  );
-}
-
-/** Every bill in groups, then a row each for the costs that live in Cars and Insurance. */
-function AllBills({ bills, vehicles, policies }: { bills: Bill[]; vehicles: Vehicle[]; policies: InsurancePolicy[] }) {
-  const cars = carsMonthly(vehicles);
-  const insurance = insuranceMonthly(policies);
-  const kinds = [...new Set(policies.map((policy) => policyKindLabel(policy.kind)))].join(', ');
-  return (
-    <Section title="All bills">
-      {groupedBills(bills).map((group) => (
-        <View key={group.title}>
-          <HText style={styles.group}>{group.title}</HText>
-          {group.bills.map((bill) => (
-            <BillRow key={bill.id} bill={bill} />
-          ))}
-        </View>
-      ))}
-      {cars > 0 || insurance > 0 ? (
-        <View>
-          <HText style={styles.group}>From other areas</HText>
-          {cars > 0 ? (
-            <AreaRow
-              title="Cars"
-              detail={`Finance and road tax · ${vehicles.length} car${vehicles.length === 1 ? '' : 's'}`}
-              monthly={cars}
-              href="/cars"
-            />
-          ) : null}
-          {insurance > 0 ? <AreaRow title="Insurance" detail={kinds} monthly={insurance} href="/insurance" /> : null}
-        </View>
-      ) : null}
-    </Section>
-  );
-}
-
-/** One bill: its name and provider, what it costs a month, and its state. Only a problem or a near date has colour. */
-function BillRow({ bill }: { bill: Bill }) {
-  const router = useRouter();
-  const state = billState(bill);
-  const yearly = yearlyCost(bill);
-  const monthly = yearly !== null ? yearly / 12 : null;
-  const notMonthly = bill.frequency !== 'MONTHLY' && bill.amount !== null ? amountText(bill.amount, bill.frequency) : null;
-  const detail = [bill.provider, notMonthly, methodText(bill.paymentMethod)].filter(Boolean).join(' · ');
-  const change = bill.newAmount !== null && bill.newAmountFrom ? `${money(bill.newAmount)} from ${shortDate(bill.newAmountFrom)}` : null;
-  const stateText = state.tone === 'soon' || state.tone === 'problem' ? state.text : (change ?? state.text);
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={[bill.name, stateText].filter(Boolean).join(', ')}
-      onPress={() => router.push({ pathname: '/bills/[id]', params: { id: bill.id } })}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={styles.rowText}>
-        <HText style={styles.rowTitle} numberOfLines={2}>{bill.name}</HText>
-        {detail ? <HText style={styles.rowDetail} numberOfLines={1}>{detail}</HText> : null}
-      </View>
-      <View style={styles.rowEnd}>
-        {monthly !== null ? <HText style={styles.rowAmount}>{money(Math.round(monthly * 100) / 100)}</HText> : null}
-        {stateText ? (
-          <View style={styles.rowState}>
-            {state.tone === 'soon' || state.tone === 'problem' ? <StatusMark tone={state.tone} size={12} /> : null}
-            <HText
-              style={[styles.rowStateText, (state.tone === 'soon' || state.tone === 'problem') && { color: STATUS_INK[state.tone] }]}
-              numberOfLines={1}
-            >
-              {stateText}
-            </HText>
-          </View>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
-
-function AreaRow({ title, detail, monthly, href }: { title: string; detail: string; monthly: number; href: Href }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`${title}, ${pounds(monthly)} a month, open ${title}`}
-      onPress={() => router.push(href)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={styles.rowText}>
-        <HText style={styles.rowTitle}>{title}</HText>
-        <HText style={styles.rowDetail} numberOfLines={1}>{detail}</HText>
-      </View>
-      <View style={styles.rowEnd}>
-        <HText style={styles.rowAmount}>{pounds(monthly)}</HText>
-        <View style={styles.rowState}>
-          <HText style={styles.rowStateText}>{`Open ${title}`}</HText>
-          <ChevronIcon size={12} color={hestia.colors.stoneLight} />
-        </View>
-      </View>
-    </Pressable>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  cost: { gap: 8, paddingHorizontal: 2 },
-  costHead: { gap: 2 },
-  costTotal: { fontFamily: hestia.fonts.semiBold, fontSize: 22 },
-  costSub: { fontSize: 13, color: hestia.colors.muted },
-  costBar: { flexDirection: 'row', height: 8, gap: 2, borderRadius: 4, overflow: 'hidden' },
-  costKeys: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
-  costKey: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  costSwatch: { width: 8, height: 8, borderRadius: 2 },
-  costLabel: { fontSize: 12, color: hestia.colors.muted },
-  day: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 40,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  dayDate: { width: 52, fontSize: 13, color: hestia.colors.muted },
-  dayName: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dayTitle: { flexShrink: 1, fontSize: 14 },
-  toCome: { color: hestia.colors.stone },
-  dayAmount: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
-  toComeAmount: { fontFamily: hestia.fonts.medium, color: hestia.colors.stone },
-  failed: { color: hestia.colors.problem },
-  tag: {
-    paddingHorizontal: 6,
-    borderRadius: 4,
-    overflow: 'hidden',
-    backgroundColor: hestia.colors.chip,
-    fontFamily: hestia.fonts.semiBold,
-    fontSize: 11,
-    color: hestia.colors.inkSoft,
-  },
   today: {
     flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 10,
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 14,
     borderTopWidth: 1,
     borderTopColor: hestia.colors.ruleSoft,
     backgroundColor: hestia.colors.paper,
   },
-  todayLabel: { width: 52, fontFamily: hestia.fonts.bold, fontSize: 13 },
-  todayText: { flex: 1, fontSize: 12, color: hestia.colors.muted },
-  change: { gap: 2, paddingVertical: 9, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
-  changeLine: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  changeName: { flexShrink: 1, fontSize: 14 },
-  changeAmount: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
-  changeWhen: { fontSize: 12, color: hestia.colors.muted },
-  group: {
-    paddingTop: 10,
-    paddingHorizontal: 14,
-    paddingBottom: 4,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-    fontFamily: hestia.fonts.semiBold,
-    fontSize: 12,
-    color: hestia.colors.stone,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 52,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 14 },
-  rowDetail: { fontSize: 12, color: hestia.colors.muted },
-  rowEnd: { alignItems: 'flex-end', maxWidth: '50%' },
-  rowAmount: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
-  rowState: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  rowStateText: { flexShrink: 1, fontSize: 12, color: hestia.colors.muted },
-  pressed: { opacity: 0.7 },
+  todayLabel: { fontFamily: hestia.fonts.bold, fontSize: 13 },
+  todayText: { fontSize: 13, color: hestia.colors.muted },
 });

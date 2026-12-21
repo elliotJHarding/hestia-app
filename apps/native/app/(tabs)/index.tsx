@@ -6,7 +6,7 @@ import { useAreas } from '../../components/hestia/areas';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
-import { HText, SectionLabel } from '../../components/hestia/Text';
+import { HText } from '../../components/hestia/Text';
 import { TodoRow } from '../../components/todos/TodoRow';
 import { byUrgency, isOpen } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
@@ -52,7 +52,6 @@ export default function HomeScreen() {
 
         <View style={wide ? styles.columns : styles.stack}>
           <View style={[styles.section, wide && styles.todoColumn]}>
-            <SectionLabel>To do</SectionLabel>
             <CalendarProposals />
             {discoverySuggestion}
             <View style={styles.todos}>
@@ -73,7 +72,6 @@ export default function HomeScreen() {
           </View>
 
           <View style={[styles.section, wide && styles.areasColumn]}>
-            <SectionLabel>Areas</SectionLabel>
             <View style={styles.grid}>
               {areas.map((area) => (
                 <Pressable

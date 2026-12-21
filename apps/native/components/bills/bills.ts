@@ -39,20 +39,6 @@ export const PAYMENT_METHODS: readonly { value: PaymentMethod; label: string }[]
 const METHOD_WORDS: Record<PaymentMethod, string> = { DIRECT_DEBIT: 'Direct Debit', CARD: 'Card', MANUAL: 'Paid by hand' };
 export const methodText = (method: PaymentMethod | null) => (method ? METHOD_WORDS[method] : null);
 
-/** The groups of "All bills", in this order. */
-export const BILL_GROUPS: readonly { title: string; kinds: readonly BillKind[] }[] = [
-  { title: 'Home', kinds: ['MORTGAGE', 'RENT', 'COUNCIL_TAX', 'ENERGY', 'WATER'] },
-  { title: 'Phone and internet', kinds: ['BROADBAND', 'MOBILE'] },
-  { title: 'TV and subscriptions', kinds: ['TV_LICENCE', 'SUBSCRIPTION'] },
-  { title: 'Other', kinds: ['OTHER'] },
-];
-
-export function groupedBills(bills: Bill[]) {
-  return BILL_GROUPS.map((group) => ({ ...group, bills: bills.filter((bill) => group.kinds.includes(bill.kind)) })).filter(
-    (group) => group.bills.length > 0,
-  );
-}
-
 /** Only ENERGY and WATER bills have meter readings. */
 export const hasMeters = (bill: Bill) => bill.kind === 'ENERGY' || bill.kind === 'WATER';
 
@@ -163,6 +149,10 @@ export interface Payment {
   amount: number;
   /** The area it comes from, when it is not a bill. */
   area: 'Cars' | 'Insurance' | null;
+  /** Who takes the payment: the row shows its logo. */
+  provider: string | null;
+  /** The bill, when the payment is one. */
+  bill: Bill | null;
   failed: boolean;
   href: Href;
 }
@@ -220,6 +210,8 @@ export function paymentsThisMonth(
         title: bill.name,
         amount: changed ? bill.newAmount! : bill.amount!,
         area: null,
+        provider: bill.provider,
+        bill,
         failed: bill.state.state === 'PAYMENT_FAILED',
         href: { pathname: '/bills/[id]', params: { id: bill.id } },
       };
@@ -239,15 +231,20 @@ export function paymentsThisMonth(
           title: `${vehicle.name} finance`,
           amount: finance.monthlyPayment,
           area: 'Cars',
+          provider: finance.lender,
+          bill: null,
           failed: false,
           href,
         });
       }
       if (vehicle.roadTaxYearly) {
+        const roadTax = {
+          key: `tax-${vehicle.id}`, title: `${vehicle.name} road tax`, area: 'Cars' as const, provider: null, bill: null, failed: false, href,
+        };
         if (vehicle.roadTaxDirectDebit) {
-          payments.push({ key: `tax-${vehicle.id}`, day: null, title: `${vehicle.name} road tax`, amount: vehicle.roadTaxYearly / 12, area: 'Cars', failed: false, href });
+          payments.push({ ...roadTax, day: null, amount: vehicle.roadTaxYearly / 12 });
         } else if (inMonth(vehicle.roadTaxDue ?? null, year, month)) {
-          payments.push({ key: `tax-${vehicle.id}`, day: dayOf(vehicle.roadTaxDue!), title: `${vehicle.name} road tax`, amount: vehicle.roadTaxYearly, area: 'Cars', failed: false, href });
+          payments.push({ ...roadTax, day: dayOf(vehicle.roadTaxDue!), amount: vehicle.roadTaxYearly });
         }
       }
       return payments;
@@ -261,6 +258,8 @@ export function paymentsThisMonth(
         key: `policy-${policy.id}`,
         title: policy.name,
         area: 'Insurance' as const,
+        provider: policy.provider,
+        bill: null,
         failed: policy.state.state === 'PAYMENT_FAILED',
         href: { pathname: '/insurance/[id]', params: { id: policy.id } } as Href,
       };

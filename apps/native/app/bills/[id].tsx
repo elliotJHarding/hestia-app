@@ -24,20 +24,22 @@ import {
   yearlyCost,
 } from '../../components/bills/bills';
 import { sourceText } from '../../components/cars/carStatus';
-import { EstimateRing } from '../../components/cars/icons';
-import { GridRow, Section } from '../../components/cars/parts';
+import { BillIcon } from '../../components/bills/BillIcon';
+import { GaugeIcon } from '../../components/cars/icons';
 import { changeDate, fromFormDate, shortDate, toFormDate } from '../../components/hestia/dates';
 import { numberOrNull } from '../../components/hestia/Form';
 import { BackIcon } from '../../components/hestia/icons';
+import { Card, FactRow, LinkRow, Mark, Row } from '../../components/hestia/Row';
 import { STATUS_INK, StatusMark } from '../../components/hestia/Status';
 import { HText } from '../../components/hestia/Text';
+import { DropIcon } from '../../components/house/icons';
 import { NeedsYou } from '../../components/todos/TodoRow';
 import { todosOfBills } from '../../components/todos/todos';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
 import { contentColumn, hestia } from '../../theme/hestia';
 
-/** One bill, as the "One bill" mockup: what it costs and when, what changes, its meters, and its contract. */
+/** One bill: what it costs and when, what changes, its contract, and its meter. */
 export default function BillScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -82,22 +84,10 @@ function BillDetails({ bill }: { bill: Bill }) {
     <>
       <BillHead bill={bill} />
       <NeedsYou todos={todosOfBills(todos, bill.id)} />
-      {hasMeters(bill) ? <AddReading bill={bill} /> : null}
-      <UseAndPrices bill={bill} readings={readings ?? []} />
-      {hasMeters(bill) && readings && readings.length > 0 ? <Readings bill={bill} readings={readings} /> : null}
-      <Contract bill={bill} />
-      {bill.notes ? (
-        <Section title="Notes">
-          <HText selectable style={styles.notes}>{bill.notes}</HText>
-        </Section>
-      ) : null}
+      <Facts bill={bill} readings={readings ?? []} />
+      {hasMeters(bill) ? <Meter bill={bill} readings={readings ?? []} /> : null}
       <HText style={styles.note}>
-        {[
-          readings?.some((reading) => reading.supplierEstimate) ? 'A dashed ring marks an estimate.' : null,
-          `Last changed by ${bill.lastChange.name}, ${changeDate(bill.lastChange.at)}.`,
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        {`Last changed by ${bill.lastChange.name}, ${changeDate(bill.lastChange.at)}.`}
       </HText>
     </>
   );
@@ -110,12 +100,13 @@ function BillHead({ bill }: { bill: Bill }) {
   const marked = state.tone === 'soon' || state.tone === 'problem';
   return (
     <View style={styles.head}>
-      <HText accessibilityRole="header" style={styles.title}>{bill.name}</HText>
-      <HText style={styles.provider}>
-        {[bill.provider ?? billKindLabel(bill.kind), bill.accountNumber ? `account ${bill.accountNumber}` : null]
-          .filter(Boolean)
-          .join(' · ')}
-      </HText>
+      <View style={styles.headLine}>
+        <Mark large logo={bill.provider} icon={<BillIcon kind={bill.kind} size={28} />} />
+        <View style={styles.headText}>
+          <HText accessibilityRole="header" style={styles.title}>{bill.name}</HText>
+          <HText style={styles.provider}>{bill.provider ?? billKindLabel(bill.kind)}</HText>
+        </View>
+      </View>
       {bill.amount !== null ? (
         <View style={styles.amountLine}>
           <HText selectable style={styles.amount}>{amountText(bill.amount, bill.frequency)}</HText>
@@ -189,128 +180,88 @@ function AddReading({ bill }: { bill: Bill }) {
   };
 
   return (
-    <Section title="Add a meter reading">
-      <View style={styles.form}>
-        <HText style={styles.formHint}>
-          {`Add it here, then send it to ${bill.provider ?? 'the supplier'}. Hestia keeps it to check the next bill.`}
-        </HText>
-        <View style={styles.fields}>
-          {energy ? (
-            <>
-              <View style={styles.field}>
-                <TextField label="Electricity, kWh" value={electricity} onChangeText={setElectricity} keyboardType="number-pad" />
-              </View>
-              <View style={styles.field}>
-                <TextField label="Gas, m³" value={gas} onChangeText={setGas} keyboardType="decimal-pad" />
-              </View>
-            </>
-          ) : (
+    <View style={styles.form}>
+      <HText style={styles.formHint}>
+        {`Read the meter? Add it here, then send it to ${bill.provider ?? 'the supplier'}. Hestia keeps it to check the next bill.`}
+      </HText>
+      <View style={styles.fields}>
+        {energy ? (
+          <>
             <View style={styles.field}>
-              <TextField label="Water, m³" value={water} onChangeText={setWater} keyboardType="decimal-pad" />
+              <TextField label="Electricity, kWh" value={electricity} onChangeText={setElectricity} keyboardType="number-pad" />
             </View>
-          )}
-        </View>
-        <TextField label="Read on (dd/mm/yyyy)" value={readOn} onChangeText={setReadOn} keyboardType="numbers-and-punctuation" />
-        {message ? <HText accessibilityLiveRegion="polite" style={styles.formMessage}>{message}</HText> : null}
-        <Button label="Save reading" onPress={onSave} loading={add.isPending} />
+            <View style={styles.field}>
+              <TextField label="Gas, m³" value={gas} onChangeText={setGas} keyboardType="decimal-pad" />
+            </View>
+          </>
+        ) : (
+          <View style={styles.field}>
+            <TextField label="Water, m³" value={water} onChangeText={setWater} keyboardType="decimal-pad" />
+          </View>
+        )}
       </View>
-    </Section>
+      <TextField label="Read on (dd/mm/yyyy)" value={readOn} onChangeText={setReadOn} keyboardType="numbers-and-punctuation" />
+      {message ? <HText accessibilityLiveRegion="polite" style={styles.formMessage}>{message}</HText> : null}
+      <Button label="Save reading" onPress={onSave} loading={add.isPending} />
+    </View>
   );
 }
 
-/** Use a year from the readings, and the tariff. Only an energy bill offers a comparison. */
-function UseAndPrices({ bill, readings }: { bill: Bill; readings: MeterReading[] }) {
+/** What the household uses, the contract and the payment details. Only an energy bill offers a comparison. */
+function Facts({ bill, readings }: { bill: Bill; readings: MeterReading[] }) {
   const router = useRouter();
   const use = yearlyUse(readings);
-  const rows = [
-    use.electricityKwh !== null ? { label: 'Electricity', value: `${quantity(use.electricityKwh, 'kWh')} a year` } : null,
-    use.gasM3 !== null ? { label: 'Gas', value: `${quantity(use.gasM3, 'm³')} a year` } : null,
-    use.waterM3 !== null ? { label: 'Water', value: `${quantity(use.waterM3, 'm³')} a year` } : null,
-    bill.tariff ? { label: 'Tariff', value: bill.tariff } : null,
-  ].filter((row): row is { label: string; value: string } => row !== null);
-  if (rows.length === 0) return null;
-  return (
-    <Section title="Use and prices">
-      {rows.map((row) => (
-        <GridRow key={row.label} label={row.label}>{row.value}</GridRow>
-      ))}
-      {bill.kind === 'ENERGY' ? (
-        <View style={styles.compare}>
-          <HText style={styles.compareText}>A fixed deal can cost less. </HText>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', area: 'bills' } })}
-          >
-            <HText style={styles.link}>Ask Hestia to compare</HText>
-          </Pressable>
-        </View>
-      ) : null}
-    </Section>
-  );
-}
-
-/** The readings, newest first. A reading the supplier estimated has a dashed ring. */
-function Readings({ bill, readings }: { bill: Bill; readings: MeterReading[] }) {
-  const columns =
-    bill.kind === 'ENERGY'
-      ? [
-          { title: 'Electricity', value: (reading: MeterReading) => reading.electricityKwh, unit: 'kWh' as const },
-          { title: 'Gas', value: (reading: MeterReading) => reading.gasM3, unit: 'm³' as const },
-        ]
-      : [{ title: 'Water', value: (reading: MeterReading) => reading.waterM3, unit: 'm³' as const }];
-  return (
-    <Section title="Meter readings">
-      <View style={styles.tableRow}>
-        <HText style={[styles.th, styles.dateCell]}>Date</HText>
-        {columns.map((column) => (
-          <HText key={column.title} style={[styles.th, styles.numberCell]}>{column.title}</HText>
-        ))}
-        <HText style={[styles.th, styles.byCell]}>By</HText>
-      </View>
-      {readings.map((reading) => (
-        <View key={reading.id} style={styles.tableRow}>
-          <HText style={[styles.td, styles.dateCell]}>{shortDate(reading.readOn)}</HText>
-          {columns.map((column) => {
-            const value = column.value(reading);
-            return (
-              <HText key={column.title} style={[styles.td, styles.numberCell]}>
-                {value !== null ? quantity(value, column.unit) : '–'}
-              </HText>
-            );
-          })}
-          <View style={[styles.byCell, styles.by]}>
-            {reading.supplierEstimate ? <EstimateRing size={9} color={hestia.colors.stoneLight} /> : null}
-            <HText style={[styles.td, reading.supplierEstimate && styles.muted]} numberOfLines={1}>{reading.by}</HText>
-          </View>
-        </View>
-      ))}
-    </Section>
-  );
-}
-
-/** The contract and the payment details. */
-function Contract({ bill }: { bill: Bill }) {
   const yearly = yearlyCost(bill);
   const endsSource = sourceText(bill.contractEndsOnSource ?? null, bill.contractEndsOnBasis ?? null);
   return (
-    <Section title="Contract">
-      <GridRow label="Kind">{billKindLabel(bill.kind)}</GridRow>
-      {bill.contractEndsOn ? (
-        <GridRow label={bill.kind === 'MORTGAGE' ? 'Fixed rate to' : 'Ends'}>
-          <View>
-            <HText style={styles.value}>{shortDate(bill.contractEndsOn)}</HText>
-            {endsSource ? <HText style={styles.source}>{endsSource}</HText> : null}
-          </View>
-        </GridRow>
-      ) : (
-        <GridRow label="Ends">No end date</GridRow>
-      )}
-      {paymentText(bill) ? <GridRow label="Paid">{paymentText(bill)!}</GridRow> : null}
-      {yearly !== null ? <GridRow label="A year">{money(Math.round(yearly * 100) / 100)}</GridRow> : null}
-      {bill.accountNumber ? <GridRow strong label="Account">{bill.accountNumber}</GridRow> : null}
-    </Section>
+    <Card label="About this bill">
+      {yearly !== null ? <FactRow label="Cost a year">{money(Math.round(yearly * 100) / 100)}</FactRow> : null}
+      <FactRow label={bill.kind === 'MORTGAGE' ? 'Fixed rate ends' : 'Contract ends'}>
+        <HText style={styles.value}>{bill.contractEndsOn ? shortDate(bill.contractEndsOn) : 'No end date'}</HText>
+        {endsSource ? <HText style={styles.source}>{endsSource}</HText> : null}
+      </FactRow>
+      {bill.accountNumber ? <FactRow strong label="Account number">{bill.accountNumber}</FactRow> : null}
+      {use.electricityKwh !== null ? <FactRow label="Electricity used">{`${quantity(use.electricityKwh, 'kWh')} a year`}</FactRow> : null}
+      {use.gasM3 !== null ? <FactRow label="Gas used">{`${quantity(use.gasM3, 'm³')} a year`}</FactRow> : null}
+      {use.waterM3 !== null ? <FactRow label="Water used">{`${quantity(use.waterM3, 'm³')} a year`}</FactRow> : null}
+      {bill.tariff ? <FactRow label="Tariff">{bill.tariff}</FactRow> : null}
+      {bill.notes ? <FactRow label="Notes">{bill.notes}</FactRow> : null}
+      {bill.kind === 'ENERGY' ? (
+        <LinkRow
+          label="Ask Hestia to compare energy deals"
+          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', area: 'bills' } })}
+        />
+      ) : null}
+    </Card>
   );
 }
+
+/** The meter readings, newest first, then the form to add one. */
+function Meter({ bill, readings }: { bill: Bill; readings: MeterReading[] }) {
+  return (
+    <Card label="Meter readings">
+      {readings.map((reading) => (
+        <Row
+          key={reading.id}
+          mark={<Mark icon={bill.kind === 'WATER' ? <DropIcon size={20} /> : <GaugeIcon />} />}
+          title={readingText(reading)}
+          detail={`Read ${shortDate(reading.readOn)} · ${reading.supplierEstimate ? 'an estimate by' : 'by'} ${reading.by}`}
+        />
+      ))}
+      <AddReading bill={bill} />
+    </Card>
+  );
+}
+
+/** "18,240 kWh electricity, 2,310 m³ gas". */
+const readingText = ({ electricityKwh, gasM3, waterM3 }: MeterReading) =>
+  [
+    electricityKwh !== null ? `${quantity(electricityKwh, 'kWh')} electricity` : null,
+    gasM3 !== null ? `${quantity(gasM3, 'm³')} gas` : null,
+    waterM3 !== null ? `${quantity(waterM3, 'm³')} water` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
@@ -335,6 +286,8 @@ const styles = StyleSheet.create({
   },
   editLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
   head: { gap: 4 },
+  headLine: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  headText: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontFamily: hestia.fonts.bold, fontSize: 26, lineHeight: 32 },
   provider: { fontSize: 13, color: hestia.colors.stone },
   amountLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8, marginTop: 8 },
@@ -343,42 +296,13 @@ const styles = StyleSheet.create({
   stateLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   stateText: { flexShrink: 1, fontSize: 13 },
   advice: { fontSize: 13, lineHeight: 19, color: hestia.colors.inkSoft },
-  form: { gap: hestia.spacing.md, paddingTop: 4, paddingHorizontal: 14, paddingBottom: 14 },
+  form: { gap: hestia.spacing.md, padding: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
   formHint: { fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
   fields: { flexDirection: 'row', gap: hestia.spacing.sm },
   field: { flex: 1, minWidth: 0 },
   formMessage: { fontSize: 13, color: hestia.colors.stone },
-  compare: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    paddingTop: 9,
-    paddingHorizontal: 14,
-    paddingBottom: 12,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  compareText: { fontSize: 13, color: hestia.colors.stone },
-  link: { fontFamily: hestia.fonts.semiBold, fontSize: 13, color: hestia.colors.emberDeep },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  th: { fontFamily: hestia.fonts.semiBold, fontSize: 12, color: hestia.colors.muted },
-  td: { fontSize: 13 },
-  dateCell: { width: 56 },
-  numberCell: { flex: 1, textAlign: 'right' },
-  byCell: { width: 76 },
-  by: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  muted: { color: hestia.colors.muted },
   value: { fontSize: 14 },
   source: { marginTop: 2, fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
-  notes: { paddingHorizontal: 14, paddingBottom: 12, fontSize: 13, lineHeight: 19, color: hestia.colors.inkSoft },
   note: { fontSize: 12, lineHeight: 18, color: hestia.colors.muted },
   pressed: { opacity: 0.7 },
 });

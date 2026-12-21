@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View, type PressableStateCallbackTyp
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAreas } from './areas';
 import { ChatIcon, FlameMark, HomeTabIcon, HouseholdIcon } from './icons';
-import { HText, SectionLabel } from './Text';
+import { HText } from './Text';
 import { hestia } from '../../theme/hestia';
 
 const SHELL_ITEMS = [
@@ -32,9 +32,7 @@ export function SideNav() {
         {SHELL_ITEMS.map(({ label, href, Icon }) => (
           <NavItem key={href} label={label} href={href} active={isAt(href)} icon={<Icon size={20} />} />
         ))}
-        <View style={styles.areasLabel}>
-          <SectionLabel>Areas</SectionLabel>
-        </View>
+        <View style={styles.divider} />
         {areas.map((area) => {
           const path = typeof area.href === 'string' ? area.href : `/areas/${area.key}`;
           return <NavItem key={area.key} label={area.name} href={area.href} active={isAt(path)} icon={<area.Icon size={20} />} />;
@@ -76,7 +74,7 @@ const styles = StyleSheet.create({
   content: { padding: hestia.spacing.md, gap: 2 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingTop: 8, paddingBottom: 20 },
   wordmark: { fontFamily: hestia.fonts.wordmark, fontSize: 24 },
-  areasLabel: { paddingHorizontal: 10, paddingTop: 20, paddingBottom: 6 },
+  divider: { height: 1, marginVertical: 12, marginHorizontal: 10, backgroundColor: hestia.colors.rule },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -4,19 +4,10 @@ import { toneOf, type StatusTone } from '../hestia/Status';
 
 /**
  * What the Cars screens work out from a car and its policies: how soon each date is,
- * the words for it, the next 12 months, and the yearly costs.
+ * the words for it, and the yearly costs.
  */
 
 const YEAR_DAYS = 365;
-
-/** "in 23 days", "today", "3 days late", or "14 months late" when it is more than two months late. */
-export function inDays(date: string): string {
-  const days = daysUntil(date);
-  if (days === 0) return 'today';
-  if (days < -60) return `${Math.floor(-days / 30.44)} months late`;
-  if (days < 0) return `${-days} day${days === -1 ? '' : 's'} late`;
-  return `in ${days} day${days === 1 ? '' : 's'}`;
-}
 
 /** "Jul 2027": a date that is far off reads as its month. */
 export function monthOf(date: string): string {
@@ -33,11 +24,8 @@ export function policiesOf(vehicle: Vehicle, policies: InsurancePolicy[] | undef
   };
 }
 
-/** No state is known: a policy or a date that nobody has found yet. */
-export const UNKNOWN_STATUS: StatusView = { state: 'UNKNOWN', tone: 'UNKNOWN', date: null, days: null };
-
 /**
- * One of the dates that a car needs, as the tiles, the legal rows and "Coming up" show it. The state comes
+ * One of the dates that a car needs, as the tiles and a car's rows show it. The state comes
  * from the server's one status rule. Only the words are the app's.
  */
 export interface CarDate {
@@ -68,10 +56,6 @@ export function insuranceDate(vehicle: Vehicle, policy: InsurancePolicy | null):
   return { label: 'Insurance', status: vehicle.statuses.insurance, source: policy?.renewalDateSource ?? null, basis: policy?.renewalDateBasis ?? null };
 }
 
-export function breakdownDate(policy: InsurancePolicy | null): CarDate {
-  return { label: 'Breakdown', status: policy?.state ?? UNKNOWN_STATUS, source: policy?.renewalDateSource ?? null, basis: policy?.renewalDateBasis ?? null };
-}
-
 /** The short value in an overview tile: "Jul 2027", "31 Jan", "Overdue" or "Unpaid". */
 export function tileText({ status }: CarDate): string {
   switch (status.state) {
@@ -92,7 +76,7 @@ export function tileText({ status }: CarDate): string {
   }
 }
 
-/** The value at the end of a legal row: "Until 31 Jul 2027", "Overdue since 2 Dec" or "Payment failed". */
+/** The state at the end of a car's row: "Until 31 Jul 2027", "Overdue since 2 Dec" or "Payment failed". */
 export function untilText({ status }: CarDate): string {
   switch (status.state) {
     case 'PAYMENT_FAILED':
@@ -128,60 +112,24 @@ export function sourceText(source: DateSource | null, basis: string | null): str
   return basis ?? (source ? SOURCE_NAMES[source] : null);
 }
 
-/** The soonest date the car needs, for the line under its tiles. Overdue dates come first. */
-export function nextDate(dates: CarDate[]): CarDate | null {
-  return dates
-    .filter((carDate) => carDate.status.date !== null)
-    .reduce<CarDate | null>(
-      (soonest, carDate) => (!soonest || carDate.status.date! < soonest.status.date! ? carDate : soonest),
-      null,
-    );
-}
-
-/** A date in "Coming up" on a car's screen: the next 12 months, soonest first. Overdue dates come first. */
-export interface ComingUp {
-  label: string;
-  date: string;
-  tone: StatusTone;
-  estimated: boolean;
-}
-
-/**
- * The tone of the date alone: a near date is ember and a past date is red. A failed payment shows on its
- * legal row and as a todo, not here.
- */
-const DATE_TONES: Partial<Record<StatusView['state'], StatusTone>> = { DUE_SOON: 'soon', OVERDUE: 'problem' };
-
-export function comingUpOf(dates: CarDate[]): ComingUp[] {
-  return dates
-    .filter((carDate) => carDate.status.date !== null && (carDate.status.days ?? 0) <= YEAR_DAYS)
-    .map((carDate) => ({
-      label: carDate.label,
-      date: carDate.status.date!,
-      tone: DATE_TONES[carDate.status.state] ?? 'ok',
-      estimated: isEstimated(carDate),
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
-
 export function yearlyPremium(premium: number | null, frequency: PremiumFrequency | null): number | null {
   if (premium === null || frequency === null) return null;
   return frequency === 'MONTHLY' ? premium * 12 : premium;
 }
 
-/** The yearly costs of running the car, largest first, as in the Money section. Finance shows on its own. */
+/** The yearly costs of running the car, largest first, with no finance: that is its own row. */
 export function runningCosts(
   vehicle: Vehicle,
   insurance: InsurancePolicy | null,
   breakdown: InsurancePolicy | null,
-): { label: string; pounds: number }[] {
+): { title: string; pounds: number }[] {
   const costs = [
-    { label: 'Insurance', pounds: insurance ? yearlyPremium(insurance.premium, insurance.premiumFrequency) : null },
-    { label: 'Tax', pounds: vehicle.roadTaxYearly ?? null },
-    { label: 'Breakdown', pounds: breakdown ? yearlyPremium(breakdown.premium, breakdown.premiumFrequency) : null },
+    { title: 'Insurance', pounds: insurance ? yearlyPremium(insurance.premium, insurance.premiumFrequency) : null },
+    { title: 'Tax', pounds: vehicle.roadTaxYearly ?? null },
+    { title: 'Breakdown', pounds: breakdown ? yearlyPremium(breakdown.premium, breakdown.premiumFrequency) : null },
   ];
   return costs
-    .filter((cost): cost is { label: string; pounds: number } => cost.pounds !== null && cost.pounds > 0)
+    .filter((cost): cost is { title: string; pounds: number } => cost.pounds !== null && cost.pounds > 0)
     .sort((a, b) => b.pounds - a.pounds);
 }
 

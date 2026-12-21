@@ -11,6 +11,7 @@ import type {
   HouseItemInput,
   InsurancePolicy,
   InsurancePolicyInput,
+  Logo,
   MeterReading,
   MeterReadingInput,
   Todo,
@@ -289,6 +290,33 @@ export function useDeleteMeterReading(billId: string) {
   return useMutation<void, unknown, string>({
     mutationFn: (readingId) => areasApi.deleteMeterReading(billId, readingId),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.areas.meterReadings(billId) }),
+  });
+}
+
+const normalised = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * A logo matches its own name, and a longer text that starts with it: "Bosch" matches "Bosch WAN28281GB".
+ * The longest name wins. The server has the same rule, in LogoService.
+ */
+function logoFor(logos: Logo[] | undefined, text: string | null | undefined): Logo | null {
+  if (!text) return null;
+  return (logos ?? [])
+    .filter((logo) => `${normalised(text)} `.startsWith(`${normalised(logo.name)} `))
+    .reduce<Logo | null>((best, logo) => (!best || logo.name.length > best.name.length ? logo : best), null);
+}
+
+/** The logo of a provider, a lender or an appliance's make, as a data URI, or nothing when Hestia has none. */
+export function useLogo(name: string | null | undefined) {
+  const { areasApi } = useMealsApi();
+  const { data: logos } = useQuery<Logo[]>({ queryKey: queryKeys.areas.logos, queryFn: () => areasApi.listLogos() });
+  const logo = logoFor(logos, name);
+  return useQuery({
+    queryKey: ['logoImage', logo?.id, logo?.savedAt],
+    queryFn: () => areasApi.logoImage(logo!),
+    enabled: Boolean(logo),
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
   });
 }
 

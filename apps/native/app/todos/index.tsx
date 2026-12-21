@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSaveTodo, useTodos } from '@meals_client/core';
-import { Section } from '../../components/cars/parts';
 import { AreaScreen, newestChange } from '../../components/hestia/AreaScreen';
+import { Card } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
 import { TodoRow } from '../../components/todos/TodoRow';
 import { isOpen } from '../../components/todos/todos';
@@ -30,18 +30,18 @@ export default function TodosScreen() {
       lastChange={newestChange((todos ?? []).map((todo) => todo.lastChange))}
     >
       <AddTodo />
-      <Section title="To do">
+      <Card label="To do">
         {open.length === 0 ? <HText style={styles.empty}>Nothing to do.</HText> : null}
         {open.map((todo) => (
           <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} removable />
         ))}
-      </Section>
+      </Card>
       {closed.length > 0 ? (
-        <Section title="Done in the last 30 days">
+        <Card label="Done in the last 30 days">
           {closed.map((todo) => (
             <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} />
           ))}
-        </Section>
+        </Card>
       ) : null}
     </AreaScreen>
   );
@@ -85,7 +85,7 @@ function AddTodo() {
 }
 
 const styles = StyleSheet.create({
-  empty: { paddingVertical: 12, paddingHorizontal: 14, fontSize: 14, color: hestia.colors.muted },
+  empty: { paddingVertical: 12, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft, fontSize: 14, color: hestia.colors.muted },
   add: { gap: 6 },
   addLine: { flexDirection: 'row', gap: 8 },
   input: {

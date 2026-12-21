@@ -44,6 +44,15 @@ export function WarningIcon({ size = 18, color = hestiaColors.problem }: IconPro
   );
 }
 
+/** A dial with a needle: the distance on the clock. */
+export function GaugeIcon({ size = 20, color = hestiaColors.stone }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4.5 16a7.5 7.5 0 1115 0M12 16l3.5-4.5M3.5 19.5h17" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
 export function PhoneIcon({ size = 26, color = hestiaColors.surface }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -66,7 +75,7 @@ export function MailIcon({ size = 13, color = hestiaColors.muted }: IconProps) {
   );
 }
 
-function PersonIcon({ size = 13, color = hestiaColors.muted }: IconProps) {
+export function PersonIcon({ size = 13, color = hestiaColors.muted }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx={12} cy={8} r={3.5} stroke={color} {...line} />

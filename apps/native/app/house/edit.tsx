@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import { useHouse, useSaveHouse, type House, type HouseInput } from '@meals_client/core';
 import { fromFormDate, toFormDate } from '../../components/hestia/dates';
 import { Choices, FormScreen, numberOrNull, numberText, textOrNull } from '../../components/hestia/Form';
-import { HText, SectionLabel } from '../../components/hestia/Text';
+import { HText } from '../../components/hestia/Text';
 import { TextField } from '../../components/ui/TextField';
 import { hestia } from '../../theme/hestia';
 
@@ -130,12 +130,11 @@ function HouseForm({ house }: { house: House | null }) {
       />
       <TextField label="Heating" value={heating} onChangeText={setHeating} placeholder="Gas boiler, Worcester Greenstar 30i" />
 
-      <SectionLabel>Where things are</SectionLabel>
-      <TextField label="Stopcock" value={stopcock} onChangeText={setStopcock} placeholder="Under the kitchen sink" />
-      <TextField label="Fuse box" value={fuseBox} onChangeText={setFuseBox} />
-      <TextField label="Gas meter" value={gasMeter} onChangeText={setGasMeter} />
-      <TextField label="Electricity meter" value={electricityMeter} onChangeText={setElectricityMeter} />
-      <TextField label="Spare key" value={spareKey} onChangeText={setSpareKey} />
+      <TextField label="Where the stopcock is" value={stopcock} onChangeText={setStopcock} placeholder="Under the kitchen sink" />
+      <TextField label="Where the fuse box is" value={fuseBox} onChangeText={setFuseBox} />
+      <TextField label="Where the gas meter is" value={gasMeter} onChangeText={setGasMeter} />
+      <TextField label="Where the electricity meter is" value={electricityMeter} onChangeText={setElectricityMeter} />
+      <TextField label="Where the spare key is" value={spareKey} onChangeText={setSpareKey} />
       <TextField label="Notes" value={notes} onChangeText={setNotes} multiline />
     </FormScreen>
   );

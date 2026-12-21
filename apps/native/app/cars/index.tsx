@@ -6,11 +6,9 @@ import { CarPicture } from '../../components/cars/CarPicture';
 import {
   carDateTone,
   carFacts,
-  inDays,
   insuranceDate,
   isEstimated,
   motDate,
-  nextDate,
   policiesOf,
   roadTaxDate,
   serviceDate,
@@ -22,6 +20,7 @@ import { Plate } from '../../components/cars/parts';
 import { EmptyArea } from '../../components/hestia/AreaCard';
 import { AreaScreen, newestChange } from '../../components/hestia/AreaScreen';
 import { shortDate } from '../../components/hestia/dates';
+import { Card, Row } from '../../components/hestia/Row';
 import { STATUS_INK, StatusMark } from '../../components/hestia/Status';
 import { HText } from '../../components/hestia/Text';
 import { TodoIcon } from '../../components/todos/TodoIcon';
@@ -30,7 +29,7 @@ import { hestia } from '../../theme/hestia';
 
 /**
  * The Cars area: one quiet card for each car. A card shows its picture, whether the car is legal to drive,
- * the next date, and what needs a member. Colour marks only an exception. A car opens its own screen.
+ * and what needs a member. Colour marks only an exception. A car opens its own screen.
  */
 export default function CarsScreen() {
   const router = useRouter();
@@ -87,9 +86,6 @@ function CarCard({ vehicle, policies, todos }: { vehicle: Vehicle; policies: Ins
   const mot = motDate(vehicle);
   const cover = insuranceDate(vehicle, insurance);
   const service = serviceDate(vehicle);
-  const next = nextDate([service, tax, mot, cover]);
-  // The tone of the next date alone: a failed payment shows as a todo line, not here.
-  const nextTone = next?.status.date ? (next.status.days! < 0 ? 'problem' : next.status.state === 'DUE_SOON' ? 'soon' : 'ok') : 'unknown';
 
   return (
     <Pressable
@@ -121,17 +117,6 @@ function CarCard({ vehicle, policies, todos }: { vehicle: Vehicle; policies: Ins
           <HText style={styles.lineText} numberOfLines={1}>{todo.title}</HText>
         </Line>
       ))}
-      {next?.status.date ? (
-        <Line icon={<StatusMark tone={nextTone === 'ok' ? 'unknown' : nextTone} size={12} />}>
-          <HText style={styles.lineMuted} numberOfLines={1}>
-            {`Next: ${next.label} ${shortDate(next.status.date)}`}
-            {next === tax && vehicle.roadTaxDirectDebit === false ? ' · not Direct Debit' : ''}
-          </HText>
-          <HText style={[styles.lineDays, nextTone !== 'ok' && { color: STATUS_INK[nextTone] }]}>
-            {inDays(next.status.date)}
-          </HText>
-        </Line>
-      ) : null}
     </Pressable>
   );
 }
@@ -168,20 +153,18 @@ function Line({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 function SoldCars({ vehicles }: { vehicles: Vehicle[] }) {
   const router = useRouter();
   return (
-    <View style={styles.sold}>
-      <HText style={styles.soldTitle}>Sold cars</HText>
+    <Card label="Sold cars">
       {vehicles.map((vehicle) => (
-        <Pressable
+        <Row
           key={vehicle.id}
-          accessibilityRole="link"
+          mark={<CarPicture vehicle={vehicle} width={56} />}
+          title={vehicle.name}
+          detail={vehicle.registration}
+          state={`Sold ${shortDate(vehicle.soldOn!)}`}
           onPress={() => router.push({ pathname: '/cars/[id]', params: { id: vehicle.id } })}
-          style={({ pressed }) => [styles.soldRow, pressed && styles.pressed]}
-        >
-          <HText style={styles.soldName}>{vehicle.name}</HText>
-          {vehicle.soldOn ? <HText style={styles.soldOn}>{`Sold ${shortDate(vehicle.soldOn)}`}</HText> : null}
-        </Pressable>
+        />
       ))}
-    </View>
+    </Card>
   );
 }
 
@@ -215,14 +198,7 @@ const styles = StyleSheet.create({
   },
   lineIcon: { width: 17, alignItems: 'center' },
   lineText: { flex: 1, fontSize: 13, color: hestia.colors.ink },
-  lineMuted: { flex: 1, fontSize: 13, color: hestia.colors.muted },
-  lineDays: { fontSize: 13, color: hestia.colors.muted },
   estimateNote: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   note: { fontSize: 12, color: hestia.colors.muted },
-  sold: { gap: 4 },
-  soldTitle: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.muted },
-  soldRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
-  soldName: { fontSize: 14 },
-  soldOn: { fontSize: 13, color: hestia.colors.muted },
   pressed: { opacity: 0.7 },
 });

@@ -1,12 +1,11 @@
 import { Children, Fragment, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { hestia } from '../../theme/hestia';
-import { SectionLabel } from '../hestia/Text';
 import { AppText } from '../ui';
 
 /**
- * The parts of a settings screen, as on the Household mockup: each section is a label over one card
- * of rows, with an optional hint under the card. A row has a title, a detail line and, at the right,
+ * The parts of a settings screen, as on the Household mockup: each section is one card
+ * of rows with no heading, with an optional hint under the card. A row has a title, a detail line and, at the right,
  * a status or a small action.
  */
 export function SettingsSection({
@@ -15,19 +14,16 @@ export function SettingsSection({
   hint,
   children,
 }: {
+  /** For screen readers only: the rows make themselves clear. */
   label: string;
-  /** A small action beside the label, for example "See all". */
+  /** A small action under the rows, for example "See all". */
   action?: ReactNode;
   hint?: string;
   children: ReactNode;
 }) {
   const rows = Children.toArray(children);
   return (
-    <View style={styles.section}>
-      <View style={styles.head}>
-        <SectionLabel>{label}</SectionLabel>
-        {action ? <View style={styles.headAction}>{action}</View> : null}
-      </View>
+    <View role="group" accessibilityLabel={label} style={styles.section}>
       <View style={styles.card}>
         {rows.map((row, index) => (
           <Fragment key={index}>
@@ -35,6 +31,7 @@ export function SettingsSection({
             {row}
           </Fragment>
         ))}
+        {action ? <View style={styles.footer}>{action}</View> : null}
       </View>
       {hint ? <AppText variant="caption">{hint}</AppText> : null}
     </View>
@@ -115,7 +112,6 @@ export function RowStatus({ label, ok }: { label: string; ok: boolean }) {
 
 const styles = StyleSheet.create({
   section: { gap: hestia.spacing.sm },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 20 },
   card: {
     backgroundColor: hestia.colors.surface,
     borderColor: hestia.colors.rule,
@@ -123,8 +119,7 @@ const styles = StyleSheet.create({
     borderRadius: hestia.radius.card,
     overflow: 'hidden',
   },
-  /** The action keeps its touch height but does not push the label row taller. */
-  headAction: { marginVertical: -hestia.spacing.sm, marginRight: -hestia.spacing.md },
+  footer: { alignItems: 'flex-start', paddingVertical: 4, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
   divider: { height: 1, backgroundColor: hestia.colors.ruleSoft },
   row: {
     flexDirection: 'row',

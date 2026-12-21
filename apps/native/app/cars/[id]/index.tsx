@@ -13,12 +13,9 @@ import {
 } from '@meals_client/core';
 import { CarPicture } from '../../../components/cars/CarPicture';
 import {
-  breakdownDate,
   carDateTone,
   carFacts,
-  comingUpOf,
   financeDistance,
-  inDays,
   insuranceDate,
   km,
   motDate,
@@ -32,18 +29,20 @@ import {
   untilText,
   type CarDate,
 } from '../../../components/cars/carStatus';
-import { CoverIcon, EstimateRing, MotIcon, RoadTaxIcon, SourceIcon, WarningIcon } from '../../../components/cars/icons';
-import { GridRow, Plate, Section } from '../../../components/cars/parts';
+import { CoverIcon, GaugeIcon, MotIcon, RoadTaxIcon, WarningIcon } from '../../../components/cars/icons';
+import { Plate } from '../../../components/cars/parts';
 import { shortDate } from '../../../components/hestia/dates';
-import { STATUS_INK, StatusMark } from '../../../components/hestia/Status';
+import { CostBar } from '../../../components/hestia/CostSummary';
+import { Card, Mark, Row } from '../../../components/hestia/Row';
 import { policyState } from '../../../components/insurance/policyStatus';
+import { TodoIcon } from '../../../components/todos/TodoIcon';
 import { NeedsYou } from '../../../components/todos/TodoRow';
 import { todosOfCar } from '../../../components/todos/todos';
-import { BackIcon } from '../../../components/hestia/icons';
+import { AreaIcon, BackIcon, BillsIcon } from '../../../components/hestia/icons';
 import { HText } from '../../../components/hestia/Text';
 import { contentColumn, hestia } from '../../../theme/hestia';
 
-/** One car: everything about it, as the "One car" mockup. */
+/** One car: its picture, what needs a member, what the car needs and when, and what it costs. */
 export default function CarScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -86,7 +85,6 @@ function CarDetails({ vehicle, policies }: { vehicle: Vehicle; policies: Insuran
   const { insurance, breakdown } = policiesOf(vehicle, policies);
   const router = useRouter();
   const { data: todos } = useTodos();
-  const dates = [serviceDate(vehicle), breakdownDate(breakdown), motDate(vehicle), roadTaxDate(vehicle), insuranceDate(vehicle, insurance)];
   const policyName = (policyId: string | null) => policies?.find((policy) => policy.id === policyId)?.name ?? null;
 
   return (
@@ -97,10 +95,7 @@ function CarDetails({ vehicle, policies }: { vehicle: Vehicle; policies: Insuran
         aboutOf={(todo) => policyName(todo.policyId)}
         openOf={(todo) => (todo.policyId ? () => router.push({ pathname: '/insurance/[id]', params: { id: todo.policyId! } }) : undefined)}
       />
-      <LegalToDrive vehicle={vehicle} insurance={insurance} />
-      {vehicle.soldOn ? null : <ComingUp dates={dates} />}
-      <Cover insurance={insurance} breakdown={breakdown} />
-      <Running vehicle={vehicle} />
+      <CarNeeds vehicle={vehicle} insurance={insurance} breakdown={breakdown} />
       <Money vehicle={vehicle} insurance={insurance} breakdown={breakdown} />
       <DrawAgain vehicle={vehicle} />
     </>
@@ -136,162 +131,161 @@ function CarHero({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
-function LegalToDrive({ vehicle, insurance }: { vehicle: Vehicle; insurance: InsurancePolicy | null }) {
-  const editCar = { pathname: '/cars/edit', params: { id: vehicle.id } } as const;
-  const taxPaid = [
-    vehicle.roadTaxDirectDebit === true ? 'Direct Debit' : vehicle.roadTaxDirectDebit === false ? 'not Direct Debit' : null,
-    vehicle.roadTaxYearly ? `${pounds(vehicle.roadTaxYearly)} a year` : null,
-  ];
-  const insuranceDue = insuranceDate(vehicle, insurance);
-  return (
-    <Section title="Legal to drive">
-      <LegalRow icon={RoadTaxIcon} carDate={roadTaxDate(vehicle)} extra={taxPaid} correct={editCar} />
-      <LegalRow icon={MotIcon} carDate={motDate(vehicle)} correct={editCar} />
-      <LegalRow
-        icon={CoverIcon}
-        carDate={insuranceDue}
-        // A payment problem or a cover not confirmed hides the date, so the date goes in the source line.
-        extra={[insuranceDue.status.tone === 'PROBLEM' && (insuranceDue.status.days ?? -1) >= 0 ? `renews ${shortDate(insuranceDue.status.date!)}` : null]}
-        correct={insurance ? { pathname: '/insurance/edit', params: { id: insurance.id } } : '/insurance/edit'}
-      />
-    </Section>
-  );
-}
-
-/**
- * A legal row: its icon, its date, and where the date came from. Only a near date or a problem has colour.
- * A tap opens the form to correct the date.
- */
-function LegalRow({
-  icon: Icon, carDate, extra = [], correct,
-}: {
-  icon: (props: { size?: number; color?: string }) => ReactNode;
-  carDate: CarDate;
-  extra?: (string | null)[];
-  correct: Href;
+/** What the car needs, each on one row: how long it is good for, and what it costs or who covers it. */
+function CarNeeds({ vehicle, insurance, breakdown }: {
+  vehicle: Vehicle;
+  insurance: InsurancePolicy | null;
+  breakdown: InsurancePolicy | null;
 }) {
   const router = useRouter();
-  const tone = carDateTone(carDate);
-  const source = [sourceText(carDate.source, carDate.basis), ...extra].filter(Boolean).join(' · ');
+  const editCar = () => router.push({ pathname: '/cars/edit', params: { id: vehicle.id } });
+  const open = (policy: InsurancePolicy) => () => router.push({ pathname: '/insurance/[id]', params: { id: policy.id } });
+  const breakdownState = breakdown ? policyState(breakdown) : null;
+  const tax = [
+    vehicle.roadTaxYearly ? `${pounds(vehicle.roadTaxYearly)} a year` : null,
+    vehicle.roadTaxDirectDebit === true ? 'Direct Debit' : vehicle.roadTaxDirectDebit === false ? 'not Direct Debit' : null,
+  ];
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Card label="What the car needs">
+      <DateRow icon={<RoadTaxIcon size={20} color={hestia.colors.stone} />} carDate={roadTaxDate(vehicle)} detail={joined(tax)} onPress={editCar} />
+      <DateRow icon={<MotIcon size={20} color={hestia.colors.stone} />} carDate={motDate(vehicle)} onPress={editCar}>
+        <Advisories text={vehicle.motAdvisories ?? null} />
+      </DateRow>
+      <InsuranceRow vehicle={vehicle} insurance={insurance} />
+      <ServiceRow vehicle={vehicle} onPress={editCar} />
+      {breakdown && breakdownState ? (
+        <Row
+          mark={<Mark logo={breakdown.provider} icon={<WarningIcon size={20} color={hestia.colors.stone} />} />}
+          title="Breakdown cover"
+          detail={breakdown.provider ?? breakdown.name}
+          state={breakdownState.text}
+          tone={breakdownState.tone}
+          onPress={open(breakdown)}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+const joined = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ') || null;
+
+/** A date the car needs, and where the date came from. A tap opens the form to correct it. */
+function DateRow({ icon, carDate, detail, onPress, children }: {
+  icon: ReactNode;
+  carDate: CarDate;
+  detail?: string | null;
+  onPress: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Row
+      mark={<Mark icon={icon} />}
+      title={carDate.label}
+      detail={detail}
+      note={sourceText(carDate.source, carDate.basis)}
+      state={untilText(carDate)}
+      tone={carDateTone(carDate)}
+      onPress={onPress}
       accessibilityHint="Correct this date"
-      onPress={() => router.push(correct)}
-      style={({ pressed }) => [styles.legalRow, pressed && styles.pressed]}
     >
-      <View style={styles.legalLine}>
-        <Icon size={17} color={hestia.colors.stone} />
-        <HText style={styles.legalLabel}>{carDate.label}</HText>
-        <View style={styles.legalStatus}>
-          <StatusMark tone={tone} size={13} />
-          <HText style={[styles.legalValue, { color: STATUS_INK[tone] }]}>{untilText(carDate)}</HText>
-        </View>
-      </View>
-      {source ? (
-        <View style={styles.source}>
-          <SourceIcon source={carDate.source} />
-          <HText style={styles.sourceText}>{source}</HText>
-        </View>
-      ) : null}
-    </Pressable>
+      {children}
+    </Row>
   );
 }
 
-/** The next 12 months, soonest first: a list, not a chart, so that close dates never overlap. */
-function ComingUp({ dates }: { dates: CarDate[] }) {
-  const items = comingUpOf(dates);
-  if (items.length === 0) return null;
-  return (
-    <Section title="Coming up">
-      {items.map((item) => (
-        <View key={`${item.label}-${item.date}`} style={styles.comingRow}>
-          <HText style={styles.comingDate}>{shortDate(item.date)}</HText>
-          <View style={styles.comingLabel}>
-            <HText style={styles.rowValue}>{item.label}</HText>
-            {item.estimated ? <EstimateRing size={7} color={hestia.colors.muted} /> : null}
-          </View>
-          <HText style={[styles.comingDays, item.tone !== 'ok' && { color: STATUS_INK[item.tone] }]}>
-            {inDays(item.date)}
-          </HText>
-        </View>
-      ))}
-    </Section>
-  );
-}
-
-function Cover({ insurance, breakdown }: { insurance: InsurancePolicy | null; breakdown: InsurancePolicy | null }) {
+/** The insurer and who can drive. The policy screen has the policy number and the claims number. */
+function InsuranceRow({ vehicle, insurance }: { vehicle: Vehicle; insurance: InsurancePolicy | null }) {
   const router = useRouter();
-  if (!insurance && !breakdown) {
-    return (
-      <Section title="Cover">
-        <Pressable accessibilityRole="link" onPress={() => router.push('/insurance/edit')} style={styles.row}>
-          <HText style={styles.link}>No policies name this car yet. Add one</HText>
-        </Pressable>
-      </Section>
-    );
-  }
-  const insurer = insurance?.provider ?? insurance?.name ?? null;
-  const breakdownText = [breakdown?.provider ?? breakdown?.name, breakdown?.renewalDate ? `renews ${shortDate(breakdown.renewalDate)}` : null]
-    .filter(Boolean)
-    .join(', ');
+  const carDate = insuranceDate(vehicle, insurance);
+  const { status } = carDate;
+  // A payment problem or a cover that is not confirmed hides the date, so the date goes under the insurer.
+  const renews = status.tone === 'PROBLEM' && status.date && (status.days ?? -1) >= 0 ? `renews ${shortDate(status.date)}` : null;
+  const drivers = insurance?.namedDrivers ? `for ${insurance.namedDrivers}` : null;
   return (
-    <Section title="Cover">
-      {insurer ? <GridRow label="Insurer">{insurer}</GridRow> : null}
-      {insurance?.policyNumber ? <GridRow label="Policy">{insurance.policyNumber}</GridRow> : null}
-      {insurance?.namedDrivers ? <GridRow label="Drivers">{insurance.namedDrivers}</GridRow> : null}
-      {breakdown ? <GridRow label="Breakdown">{breakdownText}</GridRow> : null}
-      {insurance ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push({ pathname: '/insurance/[id]', params: { id: insurance.id } })}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <HText style={styles.link}>Policy details and claims number</HText>
-        </Pressable>
-      ) : null}
-    </Section>
+    <Row
+      mark={<Mark logo={insurance?.provider} icon={<CoverIcon size={20} color={hestia.colors.stone} />} />}
+      title="Insurance"
+      detail={insurance ? joined([insurance.provider ?? insurance.name, drivers, renews]) : 'No policy names this car yet. Add one.'}
+      note={sourceText(carDate.source, carDate.basis)}
+      state={untilText(carDate)}
+      tone={carDateTone(carDate)}
+      onPress={() => router.push(insurance ? { pathname: '/insurance/[id]', params: { id: insurance.id } } : '/insurance/edit')}
+    />
   );
 }
 
-function Running({ vehicle }: { vehicle: Vehicle }) {
-  const distance = financeDistance(vehicle);
+function ServiceRow({ vehicle, onPress }: { vehicle: Vehicle; onPress: () => void }) {
+  const service = serviceDate(vehicle);
+  const tone = carDateTone(service);
   const last = vehicle.lastService;
-  const lastService = last ? [last.on ? shortDate(last.on) : null, last.mileageKm !== null ? km(last.mileageKm) : null, last.garage] : [];
-  const serviceTone = carDateTone(serviceDate(vehicle));
-  const serviceSource = sourceText(vehicle.serviceDueSource ?? null, vehicle.serviceDueBasis ?? null);
-  const nextService = [vehicle.serviceDue ? shortDate(vehicle.serviceDue) : null, vehicle.serviceDueKm !== null ? km(vehicle.serviceDueKm) : null];
-  const advisories = (vehicle.motAdvisories ?? '').split('\n').map((line) => line.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
-  const mileage = vehicle.mileageKm !== null ? `${km(vehicle.mileageKm)}${vehicle.mileageOn ? ` on ${shortDate(vehicle.mileageOn)}` : ''}` : null;
-
+  const lastText = joined([last?.on ? shortDate(last.on) : null, last?.mileageKm != null ? km(last.mileageKm) : null, last?.garage]);
+  const due = [vehicle.serviceDue ? shortDate(vehicle.serviceDue) : null, vehicle.serviceDueKm !== null ? km(vehicle.serviceDueKm) : null]
+    .filter(Boolean)
+    .join(' or ');
   return (
-    <Section title="Running it">
-      {distance ? <FinanceDistance {...distance} /> : null}
-      {mileage ? <GridRow label="Mileage">{mileage}</GridRow> : null}
-      {lastService.some(Boolean) ? <GridRow label="Last service">{lastService.filter(Boolean).join(' · ')}</GridRow> : null}
-      {nextService.some(Boolean) ? (
-        <GridRow label="Next service">
-          <View style={styles.serviceDue}>
-            <StatusMark tone={serviceTone} size={12} />
-            <HText style={[styles.serviceDueText, serviceTone !== 'ok' && { color: STATUS_INK[serviceTone] }]}>
-              {`${nextService.filter(Boolean).join(' or ')}${serviceTone === 'problem' ? ', overdue' : ''}`}
-            </HText>
-          </View>
-          {serviceSource ? <HText style={styles.serviceSource}>{serviceSource}</HText> : null}
-        </GridRow>
+    <Row
+      mark={<Mark icon={<TodoIcon kind="SERVICE" bare size={20} color={hestia.colors.stone} />} />}
+      title="Service"
+      detail={lastText ? `Last one ${lastText}` : null}
+      note={sourceText(service.source, service.basis)}
+      state={due ? `${tone === 'problem' ? 'Was due' : 'Due'} ${due}` : 'Not known'}
+      tone={tone}
+      onPress={onPress}
+    />
+  );
+}
+
+/** What the last MOT test told the member to watch, under the MOT. */
+function Advisories({ text }: { text: string | null }) {
+  const advisories = (text ?? '').split('\n').map((line) => line.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
+  if (advisories.length === 0) return null;
+  return (
+    <View style={styles.advisories}>
+      {advisories.map((advisory) => (
+        <HText key={advisory} style={styles.advisory}>{`Watch: ${advisory}`}</HText>
+      ))}
+    </View>
+  );
+}
+
+/** The distance on the clock, the finance, and what the car costs to run. */
+function Money({ vehicle, insurance, breakdown }: {
+  vehicle: Vehicle;
+  insurance: InsurancePolicy | null;
+  breakdown: InsurancePolicy | null;
+}) {
+  const costs = runningCosts(vehicle, insurance, breakdown);
+  const total = costs.reduce((sum, cost) => sum + cost.pounds, 0);
+  const { finance, mileageKm, mileageOn } = vehicle;
+  const distance = financeDistance(vehicle);
+  if (mileageKm === null && !finance && costs.length === 0) return null;
+  return (
+    <Card label="Distance and money">
+      {mileageKm !== null ? (
+        <Row
+          mark={<Mark icon={<GaugeIcon />} />}
+          title={`${km(mileageKm)} on the clock`}
+          detail={mileageOn ? `Read ${shortDate(mileageOn)}` : null}
+        />
       ) : null}
-      {advisories.length > 0 ? (
-        <View style={styles.row}>
-          <HText style={styles.rowLabel}>Last MOT advisories</HText>
-          {advisories.map((advisory) => (
-            <HText key={advisory} style={styles.bullet}>{`•  ${advisory}`}</HText>
-          ))}
-        </View>
+      {finance ? (
+        <Row
+          mark={<Mark logo={finance.lender} icon={<AreaIcon name="money" size={20} color={hestia.colors.stone} />} />}
+          title={finance.kind ? `${finance.kind} finance` : 'Finance'}
+          detail={finance.lender}
+          note={finance.finalPayment ? `Final payment ${pounds(finance.finalPayment)}` : null}
+          value={finance.monthlyPayment !== null ? `${pounds(finance.monthlyPayment)} a month` : null}
+          state={finance.endsOn ? `Ends ${shortDate(finance.endsOn)}` : null}
+        >
+          {distance ? <FinanceDistance {...distance} /> : null}
+        </Row>
       ) : null}
-      {!mileage && !distance && advisories.length === 0 && !lastService.some(Boolean) && !nextService.some(Boolean) ? (
-        <HText style={[styles.row, styles.note]}>No mileage or service history yet.</HText>
+      {costs.length > 0 ? (
+        <Row mark={<Mark icon={<BillsIcon size={20} color={hestia.colors.stone} />} />} title={`${pounds(total)} a year to run`}>
+          <CostBar costs={costs} />
+        </Row>
       ) : null}
-    </Section>
+    </Card>
   );
 }
 
@@ -307,11 +301,8 @@ function FinanceDistance({
       ? `${km(overKm)} ahead of where you should be today.${excessPerKm ? ` At this point that is ${pounds(overKm * excessPerKm)}.` : ''}`
       : `On track. The line shows where you should be today.${cost}`;
   return (
-    <View style={styles.row}>
-      <View style={styles.spread}>
-        <HText style={styles.rowTitle}>Distance on the finance</HText>
-        <HText style={styles.rowValue}>{`${km(drivenKm)} of ${km(limitKm)}`}</HText>
-      </View>
+    <View>
+      <HText style={styles.distance}>{`${km(drivenKm)} driven of the ${km(limitKm)} it allows`}</HText>
       <View style={styles.distanceBar}>
         <View
           style={[
@@ -323,57 +314,6 @@ function FinanceDistance({
       </View>
       <HText style={styles.caption}>{`${verdict} Counts all the km on the clock.`}</HText>
     </View>
-  );
-}
-
-const COST_COLOURS = [hestia.colors.stone, hestia.colors.stoneLight, hestia.colors.field, hestia.colors.chip];
-
-function Money({
-  vehicle, insurance, breakdown,
-}: {
-  vehicle: Vehicle;
-  insurance: InsurancePolicy | null;
-  breakdown: InsurancePolicy | null;
-}) {
-  const costs = runningCosts(vehicle, insurance, breakdown);
-  const total = costs.reduce((sum, cost) => sum + cost.pounds, 0);
-  const finance = vehicle.finance;
-  const financeLine = finance
-    ? [finance.kind, finance.lender, finance.monthlyPayment !== null ? `${pounds(finance.monthlyPayment)} a month` : null]
-        .filter(Boolean)
-        .join(' · ')
-    : null;
-  const finalPayment = finance?.finalPayment
-    ? `${pounds(finance.finalPayment)}${finance.endsOn ? `, due ${shortDate(finance.endsOn)}` : ''}`
-    : null;
-  if (costs.length === 0 && !financeLine) return null;
-
-  return (
-    <Section title="Money">
-      {costs.length > 0 ? (
-        <View style={styles.moneyRow}>
-          <View style={styles.spread}>
-            <HText style={styles.rowTitle}>Running costs</HText>
-            <HText style={styles.total}>{`${pounds(total)} a year`}</HText>
-          </View>
-          <View style={styles.costBar}>
-            {costs.map((cost, index) => (
-              <View key={cost.label} style={{ flex: cost.pounds, backgroundColor: COST_COLOURS[index] }} />
-            ))}
-          </View>
-          <View style={styles.costLegend}>
-            {costs.map((cost, index) => (
-              <View key={cost.label} style={styles.costKey}>
-                <View style={[styles.costSwatch, { backgroundColor: COST_COLOURS[index] }]} />
-                <HText style={styles.costLabel}>{`${cost.label} ${pounds(cost.pounds)}`}</HText>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {financeLine ? <GridRow label="Finance">{financeLine}</GridRow> : null}
-      {finalPayment ? <GridRow label="Final payment">{finalPayment}</GridRow> : null}
-    </Section>
   );
 }
 
@@ -423,9 +363,6 @@ function problemOf(e: unknown, fallback: string): string {
 }
 
 const styles = StyleSheet.create({
-  serviceDue: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  serviceDueText: { fontSize: 14 },
-  serviceSource: { marginTop: 2, fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   content: {
     ...contentColumn,
@@ -465,43 +402,13 @@ const styles = StyleSheet.create({
     backgroundColor: hestia.colors.surface,
   },
   brokenDownLabel: { fontFamily: hestia.fonts.bold, fontSize: 15 },
-  legalRow: { gap: 4, paddingVertical: 11, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
-  legalLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  legalLabel: { fontSize: 14 },
-  legalStatus: { marginLeft: 'auto', flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legalValue: { flexShrink: 1, textAlign: 'right', fontFamily: hestia.fonts.medium, fontSize: 14 },
-  source: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 27 },
-  comingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  comingDate: { width: 96, fontSize: 14, color: hestia.colors.muted },
-  comingLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  comingDays: { fontSize: 13, color: hestia.colors.muted },
-  sourceText: { flexShrink: 1, fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
-  row: { paddingVertical: 10, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
-  rowLabel: { fontSize: 14, color: hestia.colors.stone },
-  rowTitle: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
-  rowValue: { fontSize: 14 },
-  bullet: { marginTop: 4, fontSize: 14, lineHeight: 21 },
-  spread: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
+  advisories: { gap: 2, marginLeft: 52 },
+  advisory: { fontSize: 13, lineHeight: 18, color: hestia.colors.inkSoft },
+  distance: { fontSize: 13 },
   distanceBar: { height: 8, marginTop: 8, marginBottom: 5, borderRadius: 4, backgroundColor: hestia.colors.ruleSoft },
   distanceFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4 },
   todayMark: { position: 'absolute', top: -3, width: 2, height: 14, backgroundColor: hestia.colors.stone },
   caption: { fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
-  moneyRow: { paddingTop: 4, paddingBottom: 10, paddingHorizontal: 14 },
-  total: { fontFamily: hestia.fonts.bold, fontSize: 18 },
-  costBar: { flexDirection: 'row', height: 10, gap: 2, marginVertical: 8, borderRadius: 5, overflow: 'hidden' },
-  costLegend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
-  costKey: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  costSwatch: { width: 9, height: 9, borderRadius: 2 },
-  costLabel: { fontSize: 12, color: hestia.colors.stone },
-  link: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   note: { fontSize: 13, color: hestia.colors.muted },
   drawWrap: { gap: 6 },
   draw: { flexDirection: 'row', alignItems: 'center', gap: 10 },

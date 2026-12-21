@@ -4,7 +4,7 @@ import type { AreaBlock } from '@meals_client/core';
 import { FieldRow, ItemCard } from './AreaCard';
 import { dueDate } from './dates';
 import { CheckIcon } from './icons';
-import { HText, SectionLabel } from './Text';
+import { HText } from './Text';
 import { hestia } from '../../theme/hestia';
 
 /** What a member can change in an agent-made area. The agent changes the rest. */
@@ -15,25 +15,19 @@ export interface BlockEdits {
 
 type Of<T extends AreaBlock['type']> = Extract<AreaBlock, { type: T }>;
 
-/** One block of an agent-made area's dashboard, under its title. A block type the app does not know is left out. */
+/**
+ * One block of an agent-made area's dashboard. Its title is not a heading: it joins the notes, or stands under a
+ * row that has no detail of its own. A block type the app does not know is left out.
+ */
 export function Block({ block, edits }: { block: AreaBlock; edits: BlockEdits }) {
-  const body = (() => {
-    switch (block.type) {
-      case 'figures': return <Figures block={block} />;
-      case 'notes': return <Notes block={block} edits={edits} />;
-      case 'list': return <List block={block} />;
-      case 'checklist': return <Checklist block={block} edits={edits} />;
-      case 'cards': return <Cards block={block} />;
-      default: return null;
-    }
-  })();
-  if (!body) return null;
-  return (
-    <View style={styles.block}>
-      {block.title ? <SectionLabel>{block.title}</SectionLabel> : null}
-      {body}
-    </View>
-  );
+  switch (block.type) {
+    case 'figures': return <Figures block={block} />;
+    case 'notes': return <Notes block={block} edits={edits} />;
+    case 'list': return <List block={block} />;
+    case 'checklist': return <Checklist block={block} edits={edits} />;
+    case 'cards': return <Cards block={block} />;
+    default: return null;
+  }
 }
 
 function Figures({ block }: { block: Of<'figures'> }) {
@@ -73,6 +67,7 @@ function Notes({ block, edits }: { block: Of<'notes'>; edits: BlockEdits }) {
         onPress={() => setDraft(block.text)}
         style={({ pressed }) => [styles.card, styles.padded, pressed && styles.pressed]}
       >
+        {block.title ? <HText style={styles.notesTitle}>{block.title}</HText> : null}
         <HText style={styles.notes}>{block.text || 'No notes yet. Tap to write some.'}</HText>
       </Pressable>
     );
@@ -108,7 +103,7 @@ function List({ block }: { block: Of<'list'> }) {
         <View key={`${item.text}-${index}`} style={[styles.row, index > 0 && styles.rule]}>
           <View style={styles.rowText}>
             <HText>{item.text}</HText>
-            {item.detail ? <HText style={styles.muted}>{item.detail}</HText> : null}
+            {item.detail || block.title ? <HText style={styles.muted}>{item.detail || block.title}</HText> : null}
           </View>
           {item.date ? <DateText iso={item.date} /> : null}
         </View>
@@ -118,6 +113,7 @@ function List({ block }: { block: Of<'list'> }) {
 }
 
 function Checklist({ block, edits }: { block: Of<'checklist'>; edits: BlockEdits }) {
+  const done = block.items.filter((item) => item.done).length;
   return (
     <View style={styles.card}>
       {block.items.map((item, index) => (
@@ -133,6 +129,9 @@ function Checklist({ block, edits }: { block: Of<'checklist'>; edits: BlockEdits
           {item.due && !item.done ? <DateText iso={item.due} /> : null}
         </Pressable>
       ))}
+      <HText style={[styles.progress, styles.rule]}>
+        {[block.title, `${done} of ${block.items.length} done`].filter(Boolean).join(' · ')}
+      </HText>
     </View>
   );
 }
@@ -141,7 +140,7 @@ function Cards({ block }: { block: Of<'cards'> }) {
   return (
     <>
       {block.cards.map((card, index) => (
-        <ItemCard key={`${card.title}-${index}`} title={card.title} subtitle={card.subtitle}>
+        <ItemCard key={`${card.title}-${index}`} title={card.title} subtitle={card.subtitle || block.title}>
           {card.fields.map((field, fieldIndex) => {
             const due = field.date ? dueDate(field.date) : null;
             const value = [field.value, due?.text].filter(Boolean).join(' · ');
@@ -159,7 +158,6 @@ function DateText({ iso }: { iso: string }) {
 }
 
 const styles = StyleSheet.create({
-  block: { gap: hestia.spacing.sm },
   card: {
     backgroundColor: hestia.colors.surface,
     borderWidth: 1,
@@ -170,7 +168,9 @@ const styles = StyleSheet.create({
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: hestia.spacing.sm },
   figure: { flexGrow: 1, flexBasis: '30%', paddingVertical: 10, paddingHorizontal: 12 },
   figureValue: { fontFamily: hestia.fonts.bold, fontSize: 20 },
+  notesTitle: { fontFamily: hestia.fonts.semiBold, fontSize: 15, marginBottom: 2 },
   notes: { fontSize: 14, lineHeight: 21 },
+  progress: { paddingVertical: 9, paddingHorizontal: 14, fontSize: 13, color: hestia.colors.muted },
   notesEdit: { gap: hestia.spacing.sm },
   notesInput: {
     minHeight: 96,

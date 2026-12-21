@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { isAxiosError } from 'axios';
 import {
@@ -12,25 +12,23 @@ import {
   type Bill,
   type House,
   type HouseItem,
-  type HouseItemKind,
   type InsurancePolicy,
   type Todo,
 } from '@meals_client/core';
-import { billState, money, paymentText } from '../../components/bills/bills';
+import { BillIcon } from '../../components/bills/BillIcon';
+import { amountText, billState } from '../../components/bills/bills';
 import { monthOf } from '../../components/cars/carStatus';
-import { CoverIcon, PhoneIcon, WarningIcon } from '../../components/cars/icons';
-import { GridRow, Section } from '../../components/cars/parts';
+import { PersonIcon, PhoneIcon, WarningIcon } from '../../components/cars/icons';
 import { AreaScreen, newestChange } from '../../components/hestia/AreaScreen';
 import { callPhone } from '../../components/hestia/Help';
-import { ChevronIcon, FlameMark } from '../../components/hestia/icons';
-import { STATUS_INK, StatusMark, type StatusTone } from '../../components/hestia/Status';
+import { FlameMark } from '../../components/hestia/icons';
+import { Card, FactRow, LinkRow, Mark, Row, type RowProps } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
 import {
   applianceDetail,
   checkDetail,
   checkState,
   contactDetail,
-  councilTaxText,
   energyText,
   homeLoanOf,
   houseLine,
@@ -40,17 +38,19 @@ import {
   type ItemState,
 } from '../../components/house/house';
 import { HousePicture } from '../../components/house/HousePicture';
-import { CheckItemIcon } from '../../components/house/icons';
+import { ApplianceIcon, CheckItemIcon } from '../../components/house/icons';
+import { PolicyIcon } from '../../components/insurance/PolicyIcon';
 import { policyState } from '../../components/insurance/policyStatus';
 import { NeedsYou } from '../../components/todos/TodoRow';
 import { todosOfHouse } from '../../components/todos/todos';
 import { hestia } from '../../theme/hestia';
 
 /**
- * The House area, as the House mockup: the drawing and what to do when something goes wrong, then what
+ * The House area: the drawing and what to do when something goes wrong, then what
  * needs a member, what keeps the house safe, the facts about it, what it holds, and who the household calls.
  */
 export default function HouseScreen() {
+  const router = useRouter();
   const { data: house, isLoading, isError, isRefetching, refetch } = useHouse();
   const { data: items, refetch: refetchItems } = useHouseItems();
   const { data: policies } = useInsurancePolicies();
@@ -66,6 +66,7 @@ export default function HouseScreen() {
     <AreaScreen
       areaKey="house"
       title="House"
+      action={house ? { label: 'Add to the house', onPress: () => router.push('/house/item') } : undefined}
       loading={isLoading}
       // The copy kept on the phone still shows when the house does not load.
       error={isError && house === undefined ? { message: 'Could not load the house.', retry: refresh } : undefined}
@@ -196,33 +197,34 @@ function HouseTodos({ todos, items, bills }: { todos: Todo[]; items: HouseItem[]
 
 /** The safety checks, then the policies that cover the house, which open in Insurance. */
 function KeepItSafe({ checks, policies }: { checks: HouseItem[]; policies: InsurancePolicy[] }) {
+  const router = useRouter();
+  if (checks.length + policies.length === 0) return null;
   return (
-    <Section title="Keep it safe">
+    <Card label="Safety checks and cover">
       {checks.map((check) => (
         <ItemRow
           key={check.id}
-          icon={<CheckItemIcon name={check.name} />}
-          title={check.name}
+          item={check}
+          mark={<Mark icon={<CheckItemIcon size={20} name={check.name} />} />}
           detail={checkDetail(check)}
           state={checkState(check)}
-          href={{ pathname: '/house/item', params: { id: check.id } }}
         />
       ))}
       {policies.map((policy) => {
         const state = policyState(policy);
         return (
-          <ItemRow
+          <Row
             key={policy.id}
-            icon={<CoverIcon size={18} color={hestia.colors.stone} />}
+            mark={<Mark logo={policy.provider} icon={<PolicyIcon kind={policy.kind} />} />}
             title={policy.name}
-            detail={[policy.provider, 'in Insurance'].filter(Boolean).join(' · ')}
-            state={{ tone: state.tone, text: state.text }}
-            href={{ pathname: '/insurance/[id]', params: { id: policy.id } }}
+            detail={policy.provider}
+            state={state.text}
+            tone={state.tone}
+            onPress={() => router.push({ pathname: '/insurance/[id]', params: { id: policy.id } })}
           />
         );
       })}
-      <AddRow label="Add a safety check" kind="CHECK" />
-    </Section>
+    </Card>
   );
 }
 
@@ -230,149 +232,108 @@ function KeepItSafe({ checks, policies }: { checks: HouseItem[]; policies: Insur
 function HouseFacts({ house, bills }: { house: House; bills: Bill[] | undefined }) {
   const router = useRouter();
   const loan = homeLoanOf(bills);
-  const loanState = loan ? billState(loan) : null;
-  const loanLine = loan
-    ? [
-        loan.provider,
-        loan.amount !== null ? `${money(loan.amount)} a month` : null,
-        loan.kind === 'MORTGAGE' && loan.contractEndsOn ? `fixed to ${monthOf(loan.contractEndsOn)}` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ') || paymentText(loan)
-    : null;
-  const tenure = house.tenure === 'OWNED' ? 'Owned' : house.tenure === 'RENTED' ? 'Rented' : 'Moved in';
-
+  const tenure = house.tenure === 'OWNED' ? 'Owned' : house.tenure === 'RENTED' ? 'Rented' : null;
   return (
-    <Section title="The house">
-      {house.propertyType ? <GridRow label="Type">{house.propertyType}</GridRow> : null}
-      {house.since || house.tenure ? (
-        <GridRow label={tenure}>{house.since ? `Since ${monthOf(house.since)}` : '–'}</GridRow>
+    <Card label="About the house">
+      {loan ? <LoanRow loan={loan} /> : null}
+      {house.councilTaxBand || house.council ? (
+        <Row
+          mark={<Mark logo={house.council} icon={<BillIcon kind="COUNCIL_TAX" />} />}
+          title={house.councilTaxBand ? `Council tax band ${house.councilTaxBand}` : 'Council'}
+          detail={house.council}
+        />
       ) : null}
-      {loan ? (
-        <GridRow label={loan.kind === 'MORTGAGE' ? 'Mortgage' : 'Rent'}>
-          <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/bills/[id]', params: { id: loan.id } })}>
-            <HText style={[styles.value, (loanState?.tone === 'soon' || loanState?.tone === 'problem') && { color: STATUS_INK[loanState.tone] }]}>
-              {loanLine ?? loan.name}
-            </HText>
-          </Pressable>
-        </GridRow>
-      ) : null}
-      {councilTaxText(house) ? <GridRow label="Council tax">{councilTaxText(house)!}</GridRow> : null}
-      {energyText(house) ? <GridRow label="Energy rating">{energyText(house)!}</GridRow> : null}
-      {house.heating ? <GridRow label="Heating">{house.heating}</GridRow> : null}
-      {house.postcode ? <GridRow label="Postcode">{house.postcode}</GridRow> : null}
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => router.push('/house/edit')}
-        style={({ pressed }) => [styles.addRow, pressed && styles.pressed]}
-      >
-        <HText style={styles.link}>Edit the house</HText>
-      </Pressable>
-    </Section>
+      {house.propertyType ? <FactRow label="Property type">{house.propertyType}</FactRow> : null}
+      {house.since ? <FactRow label={tenure ? `${tenure} since` : 'Moved in'}>{monthOf(house.since)}</FactRow> : null}
+      {tenure && !house.since ? <FactRow label="Owned or rented">{tenure}</FactRow> : null}
+      {energyText(house) ? <FactRow label="Energy rating">{energyText(house)!}</FactRow> : null}
+      {house.heating ? <FactRow label="Heating">{house.heating}</FactRow> : null}
+      {house.postcode ? <FactRow label="Postcode">{house.postcode}</FactRow> : null}
+      <LinkRow label="Edit the house" onPress={() => router.push('/house/edit')} />
+    </Card>
+  );
+}
+
+function LoanRow({ loan }: { loan: Bill }) {
+  const router = useRouter();
+  const state = billState(loan);
+  return (
+    <Row
+      mark={<Mark logo={loan.provider} icon={<BillIcon kind={loan.kind} />} />}
+      title={loan.kind === 'MORTGAGE' ? 'Mortgage' : 'Rent'}
+      detail={loan.provider ?? loan.name}
+      value={loan.amount !== null ? amountText(loan.amount, loan.frequency) : null}
+      state={state.text}
+      tone={state.tone}
+      onPress={() => router.push({ pathname: '/bills/[id]', params: { id: loan.id } })}
+    />
   );
 }
 
 function Appliances({ appliances }: { appliances: HouseItem[] }) {
+  if (appliances.length === 0) return null;
   return (
-    <Section title="Appliances and warranties">
+    <Card label="Appliances">
       {appliances.map((appliance) => (
         <ItemRow
           key={appliance.id}
-          title={appliance.name}
+          item={appliance}
+          mark={<Mark logo={appliance.detail} icon={<ApplianceIcon size={20} name={appliance.name} />} />}
           detail={applianceDetail(appliance)}
           state={warrantyState(appliance)}
-          // An ended warranty is not a problem: plain words, no mark.
-          plain={(appliance.state.days ?? 0) < 0}
-          href={{ pathname: '/house/item', params: { id: appliance.id } }}
         />
       ))}
-      <AddRow label="Add an appliance" kind="APPLIANCE" />
-    </Section>
+    </Card>
   );
 }
 
 /** The tradespeople the household used. A tap on the phone calls them; a tap on the row edits them. */
 function People({ contacts }: { contacts: HouseItem[] }) {
-  const router = useRouter();
+  if (contacts.length === 0) return null;
   return (
-    <Section title="People we use">
-      {contacts.map((contact) => {
-        const title = [contact.name, contact.detail].filter(Boolean).join(' · ');
-        const detail = contactDetail(contact);
-        return (
-          <View key={contact.id} style={styles.row}>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push({ pathname: '/house/item', params: { id: contact.id } })}
-              style={({ pressed }) => [styles.rowText, pressed && styles.pressed]}
-            >
-              <HText style={styles.rowTitle} numberOfLines={2}>{title}</HText>
-              {detail ? <HText style={styles.rowDetail} numberOfLines={1}>{detail}</HText> : null}
-            </Pressable>
-            {contact.phone ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Call ${title}, ${contact.phone}`}
-                onPress={() => callPhone(contact.phone!)}
-                style={({ pressed }) => [styles.call, pressed && styles.pressed]}
-              >
-                <PhoneIcon size={18} color={hestia.colors.ink} />
-              </Pressable>
-            ) : null}
-          </View>
-        );
-      })}
-      <AddRow label="Add someone" kind="CONTACT" />
-    </Section>
+    <Card label="Tradespeople">
+      {contacts.map((contact) => (
+        <ItemRow
+          key={contact.id}
+          item={contact}
+          title={[contact.name, contact.detail].filter(Boolean).join(', ')}
+          mark={<Mark icon={<PersonIcon size={20} color={hestia.colors.stone} />} />}
+          detail={contactDetail(contact)}
+          action={contact.phone ? <CallButton name={contact.name} phone={contact.phone} /> : null}
+        />
+      ))}
+    </Card>
   );
 }
 
-/** One row of a section: an icon, a name and a line under it, and its state. Only a problem or a near date has colour. */
-function ItemRow({
-  icon, title, detail, state, plain, href,
-}: {
-  icon?: ReactNode;
-  title: string;
-  detail: string | null;
-  state: ItemState | null;
-  plain?: boolean;
-  href: Href;
-}) {
-  const router = useRouter();
-  const tone: StatusTone = state?.tone ?? 'unknown';
+function CallButton({ name, phone }: { name: string; phone: string }) {
   return (
     <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={[title, state?.text].filter(Boolean).join(', ')}
-      onPress={() => router.push(href)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`Call ${name}, ${phone}`}
+      onPress={() => callPhone(phone)}
+      style={({ pressed }) => [styles.call, pressed && styles.pressed]}
     >
-      {icon ? <View style={styles.rowIcon}>{icon}</View> : null}
-      <View style={styles.rowText}>
-        <HText style={styles.rowTitle} numberOfLines={2}>{title}</HText>
-        {detail ? <HText style={styles.rowDetail} numberOfLines={1}>{detail}</HText> : null}
-      </View>
-      {state ? (
-        <View style={styles.rowState}>
-          {plain ? null : <StatusMark tone={tone} size={12} />}
-          <HText style={[styles.rowStateText, tone !== 'ok' && !plain && { color: STATUS_INK[tone] }]}>{state.text}</HText>
-        </View>
-      ) : null}
-      <ChevronIcon size={14} color={hestia.colors.stoneLight} />
+      <PhoneIcon size={18} color={hestia.colors.ink} />
     </Pressable>
   );
 }
 
-function AddRow({ label, kind }: { label: string; kind: HouseItemKind }) {
+/** A row for something of the house, which opens its form. */
+function ItemRow({ item, state = null, title = item.name, ...row }: {
+  item: HouseItem;
+  title?: string;
+  state?: ItemState | null;
+} & Pick<RowProps, 'mark' | 'detail' | 'action'>) {
   const router = useRouter();
   return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={() => router.push({ pathname: '/house/item', params: { kind } })}
-      style={({ pressed }) => [styles.addRow, pressed && styles.pressed]}
-    >
-      <HText style={styles.link}>{label}</HText>
-    </Pressable>
+    <Row
+      {...row}
+      title={title}
+      state={state?.text}
+      tone={state?.tone}
+      onPress={() => router.push({ pathname: '/house/item', params: { id: item.id } })}
+    />
   );
 }
 
@@ -427,31 +388,7 @@ const styles = StyleSheet.create({
     backgroundColor: hestia.colors.surface,
   },
   somethingWrongLabel: { fontFamily: hestia.fonts.bold, fontSize: 15 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 52,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  rowIcon: { width: 20, alignItems: 'center' },
-  rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 14 },
-  rowDetail: { fontSize: 12, color: hestia.colors.muted },
-  rowState: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '45%' },
-  rowStateText: { flexShrink: 1, fontSize: 12, color: hestia.colors.muted },
   call: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  addRow: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  value: { fontSize: 14 },
   link: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   pressed: { opacity: 0.7 },
 });

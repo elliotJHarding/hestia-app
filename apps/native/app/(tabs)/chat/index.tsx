@@ -3,24 +3,26 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChatConversations, type ChatConversationSummary } from '@meals_client/core';
-import { useAreaName } from '../../../components/hestia/areas';
-import { FlameMark } from '../../../components/hestia/icons';
-import { HText, SectionLabel } from '../../../components/hestia/Text';
+import { useAreaName, useAreas } from '../../../components/hestia/areas';
+import { ChatIcon, FlameMark } from '../../../components/hestia/icons';
+import { Card, Mark, Row } from '../../../components/hestia/Row';
+import { HText } from '../../../components/hestia/Text';
 import { contentColumn, hestia } from '../../../theme/hestia';
 
 /**
- * The Chat tab: the member's chats, grouped by area, newest area first.
+ * The Chat tab: the member's chats, newest first. Each one shows the icon of its area.
  * An area screen opens it with ?area=<key> to show only that area's chats.
  */
 export default function ChatsScreen() {
   const router = useRouter();
   const { area } = useLocalSearchParams<{ area?: string }>();
+  const areas = useAreas();
   const areaName = useAreaName();
   const { data: chats, isLoading, isError, refetch } = useChatConversations();
   const [search, setSearch] = useState('');
 
   const shown = useMemo(() => (area ? (chats ?? []).filter((chat) => chat.area === area) : chats ?? []), [chats, area]);
-  const groups = useMemo(() => groupByArea(shown, search), [shown, search]);
+  const found = useMemo(() => matching(shown, search), [shown, search]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
@@ -66,29 +68,24 @@ export default function ChatsScreen() {
           </HText>
         )}
 
-        {groups.map(({ area: groupArea, items }) => (
-          <View key={groupArea ?? 'none'} style={styles.group}>
-            <SectionLabel>{areaName(groupArea)}</SectionLabel>
-            <View style={styles.card}>
-              {items.map((chat, index) => (
-                <Pressable
+        {found.length > 0 ? (
+          <Card label="Chats">
+            {found.map((chat) => {
+              const chatArea = areas.find((candidate) => candidate.key === chat.area);
+              return (
+                <Row
                   key={chat.id}
-                  accessibilityRole="link"
+                  mark={<Mark icon={chatArea ? <chatArea.Icon size={20} /> : <ChatIcon size={20} />} />}
+                  title={chat.title ?? 'New chat'}
+                  detail={chat.area ? areaName(chat.area) : null}
+                  state={shortTime(chat.updatedAt)}
+                  action={chat.awaitingReply ? <FlameMark size={14} /> : null}
                   onPress={() => router.push({ pathname: '/chat/[id]', params: { id: chat.id } })}
-                  style={({ pressed }) => [
-                    styles.row,
-                    index < items.length - 1 && styles.rowRule,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <HText style={styles.rowTitle} numberOfLines={1}>{chat.title ?? 'New chat'}</HText>
-                  {chat.awaitingReply ? <FlameMark size={14} /> : null}
-                  <HText style={styles.rowTime}>{shortTime(chat.updatedAt)}</HText>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ))}
+                />
+              );
+            })}
+          </Card>
+        ) : null}
 
         <HText style={styles.note}>
           Chats are yours only. A chat from an area tells Hestia which area it is about.
@@ -98,15 +95,9 @@ export default function ChatsScreen() {
   );
 }
 
-function groupByArea(chats: ChatConversationSummary[], search: string) {
+function matching(chats: ChatConversationSummary[], search: string) {
   const query = search.trim().toLowerCase();
-  const groups = new Map<string | null, ChatConversationSummary[]>();
-  // The server sends the newest chat first, so the groups come out newest first too.
-  for (const chat of chats) {
-    if (query && !(chat.title ?? '').toLowerCase().includes(query)) continue;
-    groups.set(chat.area, [...(groups.get(chat.area) ?? []), chat]);
-  }
-  return [...groups].map(([area, items]) => ({ area, items }));
+  return query ? chats.filter((chat) => (chat.title ?? '').toLowerCase().includes(query)) : chats;
 }
 
 function shortTime(iso: string): string {
@@ -145,17 +136,6 @@ const styles = StyleSheet.create({
   filterText: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
   filterClear: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   filterClearLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
-  group: { gap: 6 },
-  card: {
-    backgroundColor: hestia.colors.surface,
-    borderWidth: 1,
-    borderColor: hestia.colors.rule,
-    borderRadius: hestia.radius.card,
-  },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 14, minHeight: 44 },
-  rowRule: { borderBottomWidth: 1, borderBottomColor: hestia.colors.ruleSoft },
-  rowTitle: { flex: 1 },
-  rowTime: { fontSize: 12, color: hestia.colors.muted },
   note: { fontSize: 12, lineHeight: 18, color: hestia.colors.muted },
   pressed: { opacity: 0.7 },
 });

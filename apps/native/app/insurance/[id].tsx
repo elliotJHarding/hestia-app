@@ -4,14 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInsurancePolicies, useTodos, useVehicles, type BreakdownCover, type InsurancePolicy } from '@meals_client/core';
 import { pounds, sourceText, yearlyPremium } from '../../components/cars/carStatus';
 import { PhoneIcon } from '../../components/cars/icons';
-import { GridRow, Section } from '../../components/cars/parts';
 import { shortDate } from '../../components/hestia/dates';
 import { BackIcon, CheckIcon } from '../../components/hestia/icons';
 import { policyKindLabel } from '../../components/hestia/insurance';
+import { Card, FactRow, Mark } from '../../components/hestia/Row';
 import { STATUS_INK, StatusMark } from '../../components/hestia/Status';
 import { HText } from '../../components/hestia/Text';
 import { NeedsYou } from '../../components/todos/TodoRow';
 import { todosOfPolicies } from '../../components/todos/todos';
+import { PolicyIcon } from '../../components/insurance/PolicyIcon';
 import { carOf, policyState, renewalChange, renewalChangeText } from '../../components/insurance/policyStatus';
 import { contentColumn, hestia } from '../../theme/hestia';
 
@@ -72,8 +73,13 @@ function PolicyDetails({ policy }: { policy: InsurancePolicy }) {
   return (
     <>
       <View style={styles.head}>
-        <HText style={styles.kind}>{[policyKindLabel(policy.kind), policy.provider].filter(Boolean).join(' · ')}</HText>
-        <HText accessibilityRole="header" style={styles.title}>{policy.name}</HText>
+        <View style={styles.headLine}>
+          <Mark large logo={policy.provider} icon={<PolicyIcon kind={policy.kind} size={28} />} />
+          <View style={styles.headText}>
+            <HText accessibilityRole="header" style={styles.title}>{policy.name}</HText>
+            <HText style={styles.kind}>{[policy.provider, policyKindLabel(policy.kind)].filter(Boolean).join(' · ')}</HText>
+          </View>
+        </View>
         <View style={styles.state}>
           <StatusMark tone={state.tone} />
           <HText style={[styles.stateText, { color: STATUS_INK[state.tone] }]}>{state.text}</HText>
@@ -85,18 +91,18 @@ function PolicyDetails({ policy }: { policy: InsurancePolicy }) {
 
       <CallInsurer policy={policy} />
 
-      <Section title="The policy">
-        {policy.policyNumber ? <GridRow strong label="Policy number">{policy.policyNumber}</GridRow> : null}
+      <Card label="The policy">
+        {policy.policyNumber ? <FactRow strong label="Policy number">{policy.policyNumber}</FactRow> : null}
         {policy.renewalDate ? (
-          <GridRow label="Renews">
+          <FactRow label="Renews">
             <View>
               <HText style={styles.value}>{shortDate(policy.renewalDate)}</HText>
               {renewalSource ? <HText style={styles.source}>{renewalSource}</HText> : null}
             </View>
-          </GridRow>
+          </FactRow>
         ) : null}
         {premium || renewalText ? (
-          <GridRow label="Costs">
+          <FactRow label="Price">
             <View>
               {premium ? <HText selectable style={styles.value}>{premium}</HText> : null}
               {renewalText ? (
@@ -105,25 +111,25 @@ function PolicyDetails({ policy }: { policy: InsurancePolicy }) {
                 </HText>
               ) : null}
             </View>
-          </GridRow>
+          </FactRow>
         ) : null}
         {car ? (
-          <GridRow label="Car">
+          <FactRow label="Car">
             <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/cars/[id]', params: { id: car.id } })}>
               <HText style={styles.link}>{car.name}</HText>
             </Pressable>
-          </GridRow>
+          </FactRow>
         ) : null}
-        {policy.namedDrivers ? <GridRow label="Drivers">{policy.namedDrivers}</GridRow> : null}
-        {policy.coverSummary ? <GridRow label="Covers">{policy.coverSummary}</GridRow> : null}
-      </Section>
+        {policy.namedDrivers ? <FactRow label="Drivers">{policy.namedDrivers}</FactRow> : null}
+        {policy.coverSummary ? <FactRow label="Covers">{policy.coverSummary}</FactRow> : null}
+      </Card>
 
       {policy.kind === 'BREAKDOWN' && policy.breakdownCover ? <CoverChecks cover={policy.breakdownCover} /> : null}
 
       {policy.notes ? (
-        <Section title="Hestia's notes">
-          <HText selectable style={styles.notes}>{policy.notes}</HText>
-        </Section>
+        <Card label="Hestia's notes">
+          <FactRow label="Hestia noted">{policy.notes}</FactRow>
+        </Card>
       ) : null}
     </>
   );
@@ -178,7 +184,7 @@ const COVER_PARTS: { key: keyof BreakdownCover; label: string }[] = [
 /** What the breakdown cover includes: a check for yes, a dash for no, a ring when not known. */
 function CoverChecks({ cover }: { cover: BreakdownCover }) {
   return (
-    <Section title="Breakdown cover">
+    <Card label="Breakdown cover">
       {COVER_PARTS.map(({ key, label }) => (
         <View key={key} style={styles.coverRow}>
           {cover[key] === true ? (
@@ -192,7 +198,7 @@ function CoverChecks({ cover }: { cover: BreakdownCover }) {
           <HText style={styles.coverAnswer}>{cover[key] === true ? 'Yes' : cover[key] === false ? 'No' : 'Not known'}</HText>
         </View>
       ))}
-    </Section>
+    </Card>
   );
 }
 
@@ -219,9 +225,11 @@ const styles = StyleSheet.create({
   },
   editLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
   head: { gap: 4 },
+  headLine: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  headText: { flex: 1, minWidth: 0, gap: 2 },
   kind: { fontSize: 13, color: hestia.colors.muted },
   title: { fontFamily: hestia.fonts.bold, fontSize: 24, lineHeight: 30 },
-  state: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  state: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   stateText: { fontFamily: hestia.fonts.medium, fontSize: 15 },
   advice: { fontSize: 13, lineHeight: 19, color: hestia.colors.inkSoft },
   call: {
@@ -244,7 +252,6 @@ const styles = StyleSheet.create({
   renewalUp: { color: hestia.colors.emberDeep },
   source: { marginTop: 2, fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
   link: { fontSize: 14, color: hestia.colors.emberDeep },
-  notes: { paddingHorizontal: 14, paddingBottom: 12, fontSize: 13, lineHeight: 19, color: hestia.colors.inkSoft },
   coverRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -405,6 +405,17 @@ export interface CustomArea {
 
 export type CustomAreaSummary = Pick<CustomArea, 'key' | 'name' | 'icon'>;
 
+/** The logo of an organisation. A row shows the logo that its provider's name matches: see useLogo. */
+export interface Logo {
+  id: string;
+  /** "Octopus Energy", or a make like "Bosch". */
+  name: string;
+  /** Where Hestia got it, "octopus.energy". */
+  domain: string;
+  /** An ISO instant. Each new logo changes it. */
+  savedAt: string;
+}
+
 export interface AreasApi {
   listVehicles(): Promise<Vehicle[]>;
   createVehicle(input: VehicleInput): Promise<Vehicle>;
@@ -447,6 +458,10 @@ export interface AreasApi {
   listMeterReadings(billId: string): Promise<MeterReading[]>;
   addMeterReading(billId: string, input: MeterReadingInput): Promise<MeterReading>;
   deleteMeterReading(billId: string, readingId: string): Promise<void>;
+
+  listLogos(): Promise<Logo[]>;
+  /** The logo as a data URI, fetched with the member's sign-in, as vehiclePicture. */
+  logoImage(logo: Pick<Logo, 'id' | 'savedAt'>): Promise<string>;
 
   /** The open todos by due date, then those closed in the last 30 days. */
   listTodos(): Promise<Todo[]>;
@@ -525,6 +540,14 @@ export function createAreasApi(axios: AxiosInstance, baseUrl: string): AreasApi 
       (await axios.post<MeterReading>(url(`/bills/${billId}/readings`), input)).data,
     deleteMeterReading: async (billId, readingId) => {
       await axios.delete(url(`/bills/${billId}/readings/${readingId}`));
+    },
+
+    listLogos: async () => (await axios.get<Logo[]>(url('/logos'))).data,
+    logoImage: async ({ id, savedAt }) => {
+      const response = await axios.get<Blob>(url(`/logos/${id}/image?v=${encodeURIComponent(savedAt)}`), {
+        responseType: 'blob',
+      });
+      return dataUriOf(response.data);
     },
 
     listTodos: async () => (await axios.get<Todo[]>(url('/todos'))).data,

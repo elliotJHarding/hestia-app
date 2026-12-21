@@ -9,7 +9,7 @@ import {
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
 import { AppText, cardRowStyle, LoadingState, MEALS_AREA_EDGES, Screen } from '../../components/ui';
-import { SectionLabel } from '../../components/hestia/Text';
+import { shortDate } from '../../components/hestia/dates';
 import { UploadCard } from '../../components/shop/UploadCard';
 import { IngestionResult } from '../../components/shop/IngestionResult';
 
@@ -67,11 +67,6 @@ export default function ShopScreen() {
         </View>
       ) : null}
 
-      {receipts.length > 0 ? (
-        <View style={styles.pastShops}>
-          <SectionLabel>Past shops</SectionLabel>
-        </View>
-      ) : null}
     </View>
   );
 
@@ -101,7 +96,7 @@ function ReceiptRow({ receipt, isFirst, isLast }: ReceiptRowProps) {
   return (
     <View style={[cardRowStyle({ isFirst, isLast }), styles.row]}>
       <AppText style={styles.rowDate}>
-        {receipt.orderDate ? String(receipt.orderDate) : '—'}
+        {receipt.orderDate ? `Shop on ${shortDate(String(receipt.orderDate).slice(0, 10))}` : 'Shop, date not known'}
       </AppText>
       <AppText variant="caption" style={styles.rowItems}>
         {receipt.groceryItems?.length ?? 0} items
@@ -120,7 +115,7 @@ const styles = StyleSheet.create({
     paddingBottom: hestia.spacing.xxl,
   },
   header: {
-    marginBottom: hestia.spacing.sm,
+    marginBottom: hestia.spacing.xl,
   },
   uploadBlock: {
     marginTop: hestia.spacing.md,
@@ -129,9 +124,6 @@ const styles = StyleSheet.create({
     marginTop: hestia.spacing.md,
   },
   resultBlock: {
-    marginTop: hestia.spacing.xl,
-  },
-  pastShops: {
     marginTop: hestia.spacing.xl,
   },
   row: {

@@ -30,14 +30,14 @@ const SHAPES: Record<TodoKind, { card?: boolean; paths: string[] }> = {
 };
 
 /** The icon of a todo's kind: in a small square in a list, or bare on a line of a card. */
-export function TodoIcon({ kind, bare, size = 17 }: { kind: TodoKind; bare?: boolean; size?: number }) {
+export function TodoIcon({ kind, bare, size = 17, color = hestiaColors.ember }: { kind: TodoKind; bare?: boolean; size?: number; color?: string }) {
   const shape = SHAPES[kind] ?? SHAPES.OTHER;
   return (
     <View style={bare ? undefined : styles.frame}>
       <Svg width={size} height={size} viewBox="0 0 24 24">
-        {shape.card ? <Rect x={3} y={6} width={18} height={12} rx={2} stroke={hestiaColors.ember} {...line} /> : null}
+        {shape.card ? <Rect x={3} y={6} width={18} height={12} rx={2} stroke={color} {...line} /> : null}
         {shape.paths.map((d) => (
-          <Path key={d} d={d} stroke={hestiaColors.ember} {...line} />
+          <Path key={d} d={d} stroke={color} {...line} />
         ))}
       </Svg>
     </View>

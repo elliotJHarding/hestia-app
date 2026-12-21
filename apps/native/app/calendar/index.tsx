@@ -6,20 +6,22 @@ import {
   type CalendarWeekEvent,
   type UpcomingDate,
 } from '@meals_client/core';
+import { useAreas } from '../../components/hestia/areas';
 import { AreaScreen } from '../../components/hestia/AreaScreen';
-import { dueDate, shortDate } from '../../components/hestia/dates';
-import { HText, SectionLabel } from '../../components/hestia/Text';
+import { daysUntil, DUE_SOON_DAYS } from '../../components/hestia/dates';
+import { CalendarIcon } from '../../components/hestia/icons';
+import { Card, Mark, Row } from '../../components/hestia/Row';
+import { HText } from '../../components/hestia/Text';
 import { hestia } from '../../theme/hestia';
 
 /**
- * The Calendar area: today and the rest of this week from every member's chosen calendars,
- * then the dates that the other areas hold (MOTs, renewals and the agent-made areas' dates).
+ * The Calendar area: one agenda. Today comes first, then each day that has something: events from every member's
+ * chosen calendars this week, and the dates that the other areas hold (MOTs, renewals and the agent-made areas' dates).
  */
 export default function CalendarScreen() {
   const week = useCalendarWeek();
   const upcoming = useUpcomingDates();
-  const days = useMemo(() => byDay(week.data?.events ?? [], week.data?.from), [week.data]);
-  const [today, ...laterDays] = days;
+  const days = useMemo(() => agenda(week.data?.events ?? [], upcoming.data ?? []), [week.data, upcoming.data]);
   const refetch = () => {
     void week.refetch();
     void upcoming.refetch();
@@ -33,7 +35,7 @@ export default function CalendarScreen() {
       error={week.isError ? { message: 'Could not load this week.', retry: refetch } : undefined}
       onRefresh={refetch}
       refreshing={week.isRefetching || upcoming.isRefetching}
-      sourceNote="From the household's Google calendars, and the dates in the other areas."
+      sourceNote="Events are from the household's Google calendars, for the next 7 days. Dates from the other areas are for the next 90 days."
     >
       {week.data && week.data.membersNotIncluded.length > 0 ? (
         <HText style={styles.note}>
@@ -41,101 +43,72 @@ export default function CalendarScreen() {
           Google in Household.
         </HText>
       ) : null}
-
-      {today ? (
-        <View style={styles.section}>
-          <SectionLabel>Today</SectionLabel>
-          <EventsCard events={today.events} empty="Nothing in the calendars today." />
-        </View>
+      {upcoming.isError ? (
+        <HText style={styles.note}>Could not load the dates from the other areas. Pull down to try again.</HText>
       ) : null}
-
-      <View style={styles.section}>
-        <SectionLabel>This week</SectionLabel>
-        <View style={styles.card}>
-          {laterDays.map((day, index) => (
-            <View key={day.date} style={[styles.day, index > 0 && styles.rule]}>
-              <HText style={styles.dayName}>{dayName(day.date)}</HText>
-              {day.events.length === 0 ? (
-                <HText style={styles.muted}>Nothing planned</HText>
-              ) : (
-                day.events.map((event, eventIndex) => <EventLine key={`${event.title}-${eventIndex}`} event={event} />)
-              )}
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <SectionLabel>Coming up</SectionLabel>
-        {upcoming.isError ? (
-          <HText style={styles.note}>Could not load the dates from the other areas. Pull down to try again.</HText>
-        ) : (
-          <UpcomingCard dates={upcoming.data ?? []} />
-        )}
-      </View>
+      <Card label="Agenda">
+        {days.map((day) => <DayRow key={day.date} day={day} />)}
+      </Card>
     </AreaScreen>
   );
 }
 
-function EventsCard({ events, empty }: { events: CalendarWeekEvent[]; empty: string }) {
+/** One day: its date at the left, and beside it what happens. */
+function DayRow({ day }: { day: Day }) {
+  const days = daysUntil(day.date);
+  const [year, month, date] = day.date.split('-').map(Number);
+  const local = new Date(year, month - 1, date);
+  const part = (options: Intl.DateTimeFormatOptions) => local.toLocaleDateString('en-GB', options);
+  const near = days <= DUE_SOON_DAYS && day.dates.length > 0;
   return (
-    <View style={[styles.card, styles.day]}>
-      {events.length === 0 ? <HText style={styles.muted}>{empty}</HText> : null}
-      {events.map((event, index) => <EventLine key={`${event.title}-${index}`} event={event} />)}
-    </View>
-  );
-}
-
-function EventLine({ event }: { event: CalendarWeekEvent }) {
-  return (
-    <View style={styles.event}>
-      <HText style={styles.time}>{event.allDay || !event.start ? 'All day' : timeOf(event.start)}</HText>
-      <View style={styles.eventText}>
-        <HText>{event.title}</HText>
-        <HText style={styles.muted}>{event.members.join(', ')}</HText>
+    <View style={styles.day}>
+      <View style={styles.date} accessibilityLabel={part({ weekday: 'long', day: 'numeric', month: 'long' })}>
+        <HText style={styles.weekday}>{days === 0 ? 'Today' : part({ weekday: 'short' })}</HText>
+        <HText style={[styles.dayNumber, days < 0 ? styles.late : near && styles.near]}>{date}</HText>
+        <HText style={styles.month}>{part({ month: 'short' })}</HText>
+      </View>
+      <View style={styles.items}>
+        {day.events.map((event, index) => (
+          <Row
+            key={`${event.title}-${index}`}
+            mark={<Mark icon={<CalendarIcon size={20} color={hestia.colors.stone} />} />}
+            title={event.title}
+            detail={[event.allDay || !event.start ? 'All day' : timeOf(event.start), event.members.join(', ')].join(' · ')}
+          />
+        ))}
+        {day.dates.map((date) => <DateRow key={`${date.area}-${date.title}`} date={date} late={days < 0} />)}
+        {day.events.length + day.dates.length === 0 ? <HText style={styles.nothing}>Nothing planned</HText> : null}
       </View>
     </View>
   );
 }
 
-function UpcomingCard({ dates }: { dates: UpcomingDate[] }) {
-  if (dates.length === 0) {
-    return (
-      <View style={[styles.card, styles.day]}>
-        <HText style={styles.muted}>No dates due in the next 90 days.</HText>
-      </View>
-    );
-  }
+function DateRow({ date, late }: { date: UpcomingDate; late: boolean }) {
+  const area = useAreas().find((candidate) => candidate.key === date.area);
   return (
-    <View style={styles.card}>
-      {dates.map((date, index) => {
-        const due = dueDate(date.date);
-        return (
-          <View key={`${date.area}-${date.title}-${date.date}`} style={[styles.upcoming, index > 0 && styles.rule]}>
-            <View style={styles.eventText}>
-              <HText>{date.title}</HText>
-              <HText style={styles.muted}>{date.areaName}</HText>
-            </View>
-            <HText style={due.tone === 'later' ? styles.dateLater : styles.dateSoon}>
-              {due.tone === 'later' ? shortDate(date.date) : due.text}
-            </HText>
-          </View>
-        );
-      })}
-    </View>
+    <Row
+      mark={<Mark icon={area ? <area.Icon size={20} /> : <CalendarIcon size={20} color={hestia.colors.stone} />} />}
+      title={date.title}
+      detail={[date.areaName, date.estimated ? 'estimated' : null].filter(Boolean).join(' · ')}
+      state={late ? 'Overdue' : null}
+      tone="problem"
+    />
   );
 }
 
-type Day = { date: string; events: CalendarWeekEvent[] };
+type Day = { date: string; events: CalendarWeekEvent[]; dates: UpcomingDate[] };
 
-/** Every day from the week's first day to its seventh, each with its events, in the server's order. */
-function byDay(events: CalendarWeekEvent[], from: string | undefined): Day[] {
-  if (!from) return [];
-  const [year, month, day] = from.split('-').map(Number);
-  return Array.from({ length: 7 }, (_, offset) => {
-    const date = isoDate(new Date(year, month - 1, day + offset));
-    return { date, events: events.filter((event) => event.start && isoDate(new Date(event.start)) === date) };
-  });
+/** Today, and every other day that has an event or a date, soonest first. Each day keeps the server's order. */
+function agenda(events: CalendarWeekEvent[], dates: UpcomingDate[]): Day[] {
+  const days = new Map<string, Day>();
+  const dayOf = (date: string) => {
+    if (!days.has(date)) days.set(date, { date, events: [], dates: [] });
+    return days.get(date)!;
+  };
+  dayOf(isoDate(new Date()));
+  for (const event of events) if (event.start) dayOf(isoDate(new Date(event.start))).events.push(event);
+  for (const date of dates) dayOf(date.date).dates.push(date);
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** A local calendar day as an ISO date. An all-day event's start is midnight, so it lands on its own day. */
@@ -143,39 +116,20 @@ function isoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function dayName(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
-}
-
 function timeOf(start: string): string {
   return new Date(start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
 const styles = StyleSheet.create({
-  section: { gap: hestia.spacing.sm },
-  card: {
-    backgroundColor: hestia.colors.surface,
-    borderWidth: 1,
-    borderColor: hestia.colors.rule,
-    borderRadius: hestia.radius.card,
-  },
-  day: { paddingVertical: 11, paddingHorizontal: 14, gap: 8 },
-  rule: { borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
-  dayName: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
-  event: { flexDirection: 'row', gap: hestia.spacing.md },
-  time: { width: 52, fontSize: 13, color: hestia.colors.muted, paddingTop: 1 },
-  eventText: { flex: 1 },
-  upcoming: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: hestia.spacing.md,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    minHeight: 44,
-  },
-  dateSoon: { fontFamily: hestia.fonts.bold, fontSize: 14, color: hestia.colors.emberDeep },
-  dateLater: { fontSize: 14, color: hestia.colors.inkSoft },
-  muted: { fontSize: 13, color: hestia.colors.muted },
+  day: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: hestia.colors.rule },
+  date: { width: 60, alignItems: 'center', paddingVertical: 9 },
+  weekday: { fontSize: 12, lineHeight: 15, color: hestia.colors.muted },
+  dayNumber: { fontFamily: hestia.fonts.semiBold, fontSize: 20, lineHeight: 24 },
+  near: { color: hestia.colors.emberDeep },
+  late: { color: hestia.colors.problem },
+  month: { fontSize: 12, lineHeight: 15, color: hestia.colors.muted },
+  /** The first item's line slides under the day's line, as in a card. */
+  items: { flex: 1, minWidth: 0, marginTop: -1 },
+  nothing: { marginVertical: 'auto', paddingHorizontal: 14, fontSize: 14, color: hestia.colors.muted },
   note: { fontSize: 12, lineHeight: 18, color: hestia.colors.muted },
 });

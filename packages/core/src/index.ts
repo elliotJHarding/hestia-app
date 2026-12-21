@@ -93,6 +93,7 @@ export {
   useMeterReadings,
   useAddMeterReading,
   useDeleteMeterReading,
+  useLogo,
   useTodos,
   useSaveTodo,
   useTodoAction,

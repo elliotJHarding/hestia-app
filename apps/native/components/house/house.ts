@@ -44,7 +44,7 @@ export function everyText(months: number): string {
 export function checkDetail(item: HouseItem): string {
   return [
     item.everyMonths ? everyText(item.everyMonths) : null,
-    item.lastDone ? `last ${shortDate(item.lastDone)}` : 'no date known',
+    item.lastDone ? `last ${shortDate(item.lastDone)}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -67,13 +67,13 @@ export interface ItemState {
   text: string;
 }
 
-/** A check's next date: "Overdue", "9 Jan" when near, "Sep 2029" when far, or "Not known". */
+/** A check's next date: "Overdue", "Due 9 Jan" when near, "Due Sep 2029" when far, or "Date not known". */
 export function checkState(item: HouseItem): ItemState {
   const { state, date } = item.state;
   const tone = toneOf(item.state);
   if (state === 'OVERDUE') return { tone, text: 'Overdue' };
-  if (!date) return { tone: 'unknown', text: 'Not known' };
-  return { tone, text: state === 'DUE_SOON' ? shortDate(date) : monthOf(date) };
+  if (!date) return { tone: 'unknown', text: 'Date not known' };
+  return { tone, text: `Due ${state === 'DUE_SOON' ? shortDate(date) : monthOf(date)}` };
 }
 
 /**
@@ -84,17 +84,13 @@ export function warrantyState(item: HouseItem): ItemState | null {
   const { state, date, days } = item.state;
   if (!date) return null;
   if ((days ?? 0) < 0) return { tone: 'ok', text: 'Warranty ended' };
-  if (state === 'DUE_SOON') return { tone: 'soon', text: `Ends ${shortDate(date)}` };
-  return { tone: 'ok', text: monthOf(date) };
+  if (state === 'DUE_SOON') return { tone: 'soon', text: `Warranty ends ${shortDate(date)}` };
+  return { tone: 'ok', text: `Warranty to ${monthOf(date)}` };
 }
 
 /** The items of one kind, in the server's order: by due date, then name. */
 export const itemsOf = (items: HouseItem[] | undefined, kind: HouseItemKind) =>
   (items ?? []).filter((item) => item.kind === kind);
-
-/** "Band C · Wokingham Borough Council". */
-export const councilTaxText = (house: House) =>
-  [house.councilTaxBand ? `Band ${house.councilTaxBand}` : null, house.council].filter(Boolean).join(' · ') || null;
 
 /** "D (61) · valid to May 2028". */
 export function energyText(house: House): string | null {
@@ -111,7 +107,7 @@ export function energyText(house: House): string | null {
 export function places(house: House | null | undefined): { label: string; value: string }[] {
   if (!house) return [];
   return [
-    { label: 'Stopcock', value: house.stopcock },
+    { label: 'Water stopcock', value: house.stopcock },
     { label: 'Fuse box', value: house.fuseBox },
     { label: 'Gas meter', value: house.gasMeter },
     { label: 'Electricity meter', value: house.electricityMeter },

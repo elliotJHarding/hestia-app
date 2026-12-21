@@ -11,12 +11,12 @@ import { toneOf, type StatusTone } from '../hestia/Status';
 /** What a policy protects: the groups of the Insurance screen, in this order. */
 export type CoverGroup = 'home' | 'cars' | 'people' | 'pets' | 'other';
 
-export const GROUPS: readonly { key: CoverGroup; title: string; icon: string }[] = [
-  { key: 'home', title: 'Home', icon: 'home' },
-  { key: 'cars', title: 'Cars', icon: 'car' },
-  { key: 'people', title: 'People and travel', icon: 'plane' },
-  { key: 'pets', title: 'Pets', icon: 'paw' },
-  { key: 'other', title: 'Other', icon: 'box' },
+export const GROUPS: readonly { key: CoverGroup; title: string }[] = [
+  { key: 'home', title: 'Home' },
+  { key: 'cars', title: 'Cars' },
+  { key: 'people', title: 'People and travel' },
+  { key: 'pets', title: 'Pets' },
+  { key: 'other', title: 'Other' },
 ];
 
 const GROUP_OF: Record<PolicyKind, CoverGroup> = {

@@ -19,11 +19,16 @@ function startOfToday(): Date {
   return today;
 }
 
-/** "9 Jan", or "1 Mar 2027" when the date is not in this year. */
+/** A date this near, before or after today, needs no year: in December, "9 Jan" can only be the next one. */
+const NEAR_DAYS = 180;
+
+/** "9 Jan" when the date is near, or later this year. Else "1 Aug 2027": so an old "9 Jan 2026" never reads as the next one. */
 export function shortDate(iso: string): string {
   const date = localDay(iso);
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+  const days = daysUntil(iso);
+  const laterThisYear = days > 0 && date.getFullYear() === new Date().getFullYear();
+  const plain = laterThisYear || Math.abs(days) <= NEAR_DAYS;
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(plain ? {} : { year: 'numeric' }) });
 }
 
 /** Whole days from today to the date: 0 is today, negative is past. */

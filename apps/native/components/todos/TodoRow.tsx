@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useTodoAction, type Todo } from '@meals_client/core';
-import { Section } from '../cars/parts';
 import { CheckIcon, ChevronIcon } from '../hestia/icons';
+import { Card } from '../hestia/Row';
 import { HText } from '../hestia/Text';
 import { shortDate } from '../hestia/dates';
 import { hestia } from '../../theme/hestia';
@@ -103,7 +103,7 @@ function CrossIcon() {
   );
 }
 
-/** "Needs you" on an area's screen: the open todos about its items. Nothing shows when nothing needs the member. */
+/** The open todos about an area's items: the round checks say what they are. Nothing shows when nothing needs the member. */
 export function NeedsYou({ todos, aboutOf, openOf }: {
   todos: Todo[];
   aboutOf?: (todo: Todo) => string | null;
@@ -111,11 +111,11 @@ export function NeedsYou({ todos, aboutOf, openOf }: {
 }) {
   if (todos.length === 0) return null;
   return (
-    <Section title="Needs you">
+    <Card label="Needs you">
       {todos.map((todo) => (
         <TodoRow key={todo.id} todo={todo} about={aboutOf?.(todo)} onOpen={openOf?.(todo)} />
       ))}
-    </Section>
+    </Card>
   );
 }
 

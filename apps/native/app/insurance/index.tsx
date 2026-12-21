@@ -1,19 +1,16 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { useInsurancePolicies, useTodos, useVehicles, type InsurancePolicy, type Todo, type Vehicle } from '@meals_client/core';
+import { useHouse, useInsurancePolicies, useTodos, useVehicles, type InsurancePolicy, type PolicyKind, type Todo } from '@meals_client/core';
 import { CarPicture } from '../../components/cars/CarPicture';
 import { pounds } from '../../components/cars/carStatus';
-import { Section } from '../../components/cars/parts';
 import { EmptyArea } from '../../components/hestia/AreaCard';
 import { AreaScreen, newestChange } from '../../components/hestia/AreaScreen';
-import { AreaIcon, CarsIcon, ChevronIcon } from '../../components/hestia/icons';
-import { STATUS_INK, StatusMark } from '../../components/hestia/Status';
-import { HText } from '../../components/hestia/Text';
-import { policyKindLabel } from '../../components/hestia/insurance';
+import { CostSummary } from '../../components/hestia/CostSummary';
+import { Card, Mark, Row } from '../../components/hestia/Row';
+import { HousePicture } from '../../components/house/HousePicture';
+import { PolicyIcon } from '../../components/insurance/PolicyIcon';
 import { grouped, policyState, renewalChangeText, yearlyCosts } from '../../components/insurance/policyStatus';
 import { NeedsYou } from '../../components/todos/TodoRow';
 import { todosOfPolicies } from '../../components/todos/todos';
-import { hestia } from '../../theme/hestia';
 
 /**
  * The Insurance area, in the order a member asks: what does it cost, does anything need me,
@@ -22,7 +19,6 @@ import { hestia } from '../../theme/hestia';
 export default function InsuranceScreen() {
   const router = useRouter();
   const { data: policies, isLoading, isError, isRefetching, refetch } = useInsurancePolicies();
-  const { data: vehicles } = useVehicles();
   const { data: todos, refetch: refetchTodos } = useTodos();
   const refresh = () => {
     void refetch();
@@ -48,20 +44,20 @@ export default function InsuranceScreen() {
         <>
           <Cost policies={policies} />
           <PolicyTodos policies={policies} todos={todosOfPolicies(todos)} />
-          {grouped(policies).map((group) => (
-            <Section key={group.key} title={group.title}>
-              {group.key === 'cars'
-                ? <CarGroups policies={group.policies} vehicles={vehicles} />
-                : group.policies.map((policy) => <PolicyRow key={policy.id} policy={policy} icon={group.icon} />)}
-            </Section>
-          ))}
+          {grouped(policies).map((group) => {
+            if (group.key === 'home') return <HomeCard key={group.key} policies={group.policies} />;
+            if (group.key === 'cars') return <CarCards key={group.key} policies={group.policies} />;
+            return (
+              <Card key={group.key} label={group.title}>
+                {group.policies.map((policy) => <PolicyRow key={policy.id} policy={policy} />)}
+              </Card>
+            );
+          })}
         </>
       ) : null}
     </AreaScreen>
   );
 }
-
-const COST_TONES = [hestia.colors.stone, hestia.colors.stoneLight, hestia.colors.field, hestia.colors.chip, hestia.colors.rule];
 
 /** The yearly total, and a quiet bar of what each group costs. */
 function Cost({ policies }: { policies: InsurancePolicy[] }) {
@@ -69,25 +65,11 @@ function Cost({ policies }: { policies: InsurancePolicy[] }) {
   const total = costs.reduce((sum, cost) => sum + cost.pounds, 0);
   if (total === 0) return null;
   return (
-    <View style={styles.cost}>
-      <View style={styles.costHead}>
-        <HText style={styles.costTotal}>{`${pounds(total)} a year`}</HText>
-        <HText style={styles.costSub}>{`about ${pounds(total / 12)} a month · ${policies.length} policies`}</HText>
-      </View>
-      <View style={styles.costBar}>
-        {costs.map((cost, index) => (
-          <View key={cost.title} style={{ flex: cost.pounds, backgroundColor: COST_TONES[index] }} />
-        ))}
-      </View>
-      <View style={styles.costKeys}>
-        {costs.map((cost, index) => (
-          <View key={cost.title} style={styles.costKey}>
-            <View style={[styles.costSwatch, { backgroundColor: COST_TONES[index] }]} />
-            <HText style={styles.costLabel}>{`${cost.title} ${pounds(cost.pounds)}`}</HText>
-          </View>
-        ))}
-      </View>
-    </View>
+    <CostSummary
+      total={`${pounds(total)} a year`}
+      detail={`about ${pounds(total / 12)} a month · ${policies.length} polic${policies.length === 1 ? 'y' : 'ies'}`}
+      costs={costs}
+    />
   );
 }
 
@@ -111,103 +93,60 @@ function PolicyTodos({ policies, todos }: { policies: InsurancePolicy[]; todos: 
   );
 }
 
-/** Car policies under the car they cover, with its picture. Policies that name no car come last. */
-function CarGroups({ policies, vehicles }: { policies: InsurancePolicy[]; vehicles: Vehicle[] | undefined }) {
+/** The home's policies, under its drawing. */
+function HomeCard({ policies }: { policies: InsurancePolicy[] }) {
   const router = useRouter();
-  const carIds = [...new Set(policies.map((policy) => policy.vehicleId))];
+  const { data: house } = useHouse();
   return (
-    <>
-      {carIds.map((carId) => {
-        const car = vehicles?.find((vehicle) => vehicle.id === carId) ?? null;
-        const forCar = policies.filter((policy) => policy.vehicleId === carId);
-        return (
-          <View key={carId ?? 'none'}>
-            {car ? (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => router.push({ pathname: '/cars/[id]', params: { id: car.id } })}
-                style={({ pressed }) => [styles.carHead, pressed && styles.pressed]}
-              >
-                <CarPicture vehicle={car} width={56} />
-                <HText style={styles.carName} numberOfLines={1}>{car.name}</HText>
-              </Pressable>
-            ) : null}
-            {forCar.map((policy) => (
-              <PolicyRow key={policy.id} policy={policy} icon="car" kindOnly={Boolean(car)} />
-            ))}
-          </View>
-        );
-      })}
-    </>
+    <Card label="Home">
+      {house ? (
+        <Row mark={<HousePicture house={house} width={56} />} title={house.address ?? 'Our home'} onPress={() => router.push('/house')} />
+      ) : null}
+      {policies.map((policy) => <PolicyRow key={policy.id} policy={policy} />)}
+    </Card>
   );
 }
 
-/** One policy: an icon, its name and insurer, and its state. Only a problem or a near renewal has colour. */
-function PolicyRow({ policy, icon, kindOnly }: { policy: InsurancePolicy; icon: string; kindOnly?: boolean }) {
+/** A card for each car, with its picture and the policies that cover it. Policies that name no car come last. */
+function CarCards({ policies }: { policies: InsurancePolicy[] }) {
+  const router = useRouter();
+  const { data: vehicles } = useVehicles();
+  const carIds = [...new Set(policies.map((policy) => policy.vehicleId))].sort((a, b) => Number(!a) - Number(!b));
+  return carIds.map((carId) => {
+    const car = vehicles?.find((vehicle) => vehicle.id === carId) ?? null;
+    return (
+      <Card key={carId ?? 'none'} label={car?.name ?? 'Cars'}>
+        {car ? (
+          <Row
+            mark={<CarPicture vehicle={car} width={56} />}
+            title={car.name}
+            detail={car.registration}
+            onPress={() => router.push({ pathname: '/cars/[id]', params: { id: car.id } })}
+          />
+        ) : null}
+        {policies.filter((policy) => policy.vehicleId === carId).map((policy) => (
+          <PolicyRow key={policy.id} policy={policy} title={car ? CAR_COVER[policy.kind] : undefined} />
+        ))}
+      </Card>
+    );
+  });
+}
+
+/** Under a car's picture, the kind of cover says more than the policy's long name. */
+const CAR_COVER: Partial<Record<PolicyKind, string>> = { CAR: 'Car insurance', BREAKDOWN: 'Breakdown cover' };
+
+/** One policy: the insurer's logo, what the policy is, and when it renews. Only a problem or a near renewal has colour. */
+function PolicyRow({ policy, title = policy.name }: { policy: InsurancePolicy; title?: string }) {
   const router = useRouter();
   const state = policyState(policy);
-  // Under a car, the kind ("Car", "Breakdown") names the policy better than its long name.
-  const title = kindOnly ? policyKindLabel(policy.kind) : policy.name;
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`${policy.name}, ${state.text}`}
+    <Row
+      mark={<Mark logo={policy.provider} icon={<PolicyIcon kind={policy.kind} />} />}
+      title={title}
+      detail={policy.provider}
+      state={state.text}
+      tone={state.tone}
       onPress={() => router.push({ pathname: '/insurance/[id]', params: { id: policy.id } })}
-      style={({ pressed }) => [styles.policy, pressed && styles.pressed]}
-    >
-      <View style={styles.policyIcon}>
-        {icon === 'car' ? <CarsIcon size={18} color={hestia.colors.stone} /> : <AreaIcon name={icon} size={18} color={hestia.colors.stone} />}
-      </View>
-      <View style={styles.policyText}>
-        <HText style={styles.policyName} numberOfLines={2}>{title}</HText>
-        {policy.provider ? <HText style={styles.policyProvider} numberOfLines={1}>{policy.provider}</HText> : null}
-      </View>
-      <View style={styles.policyState}>
-        <StatusMark tone={state.tone} size={12} />
-        <HText style={[styles.policyStateText, { color: state.tone === 'ok' ? hestia.colors.muted : STATUS_INK[state.tone] }]}>
-          {state.text}
-        </HText>
-      </View>
-      <ChevronIcon size={14} color={hestia.colors.stoneLight} />
-    </Pressable>
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  cost: { gap: 8, paddingHorizontal: 2 },
-  costHead: { gap: 2 },
-  costTotal: { fontFamily: hestia.fonts.semiBold, fontSize: 22 },
-  costSub: { fontSize: 13, color: hestia.colors.muted },
-  costBar: { flexDirection: 'row', height: 8, gap: 2, borderRadius: 4, overflow: 'hidden' },
-  costKeys: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
-  costKey: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  costSwatch: { width: 8, height: 8, borderRadius: 2 },
-  costLabel: { fontSize: 12, color: hestia.colors.muted },
-  carHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  carName: { flex: 1, fontFamily: hestia.fonts.semiBold, fontSize: 14 },
-  policy: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 52,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderTopColor: hestia.colors.ruleSoft,
-  },
-  policyIcon: { width: 20, alignItems: 'center' },
-  policyText: { flex: 1, minWidth: 0 },
-  policyName: { fontSize: 14 },
-  policyProvider: { fontSize: 12, color: hestia.colors.muted },
-  policyState: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '45%' },
-  policyStateText: { flexShrink: 1, fontSize: 12 },
-  pressed: { opacity: 0.7 },
-});
