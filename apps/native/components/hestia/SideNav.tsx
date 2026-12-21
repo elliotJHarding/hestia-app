@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type PressableStateCallbackType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAreas } from './areas';
 import { ChatIcon, FlameMark, HomeTabIcon, HouseholdIcon } from './icons';
@@ -44,6 +44,9 @@ export function SideNav() {
   );
 }
 
+/** React Native Web adds `hovered` to the Pressable state. The React Native type does not declare it. */
+type WebPressableState = PressableStateCallbackType & { hovered?: boolean };
+
 function NavItem({ label, href, active, icon }: { label: string; href: Href; active: boolean; icon: ReactNode }) {
   const router = useRouter();
   return (
@@ -51,7 +54,11 @@ function NavItem({ label, href, active, icon }: { label: string; href: Href; act
       accessibilityRole="link"
       accessibilityState={{ selected: active }}
       onPress={() => router.navigate(href)}
-      style={({ pressed, hovered }) => [styles.item, (active || hovered) && styles.itemActive, pressed && styles.pressed]}
+      style={({ pressed, hovered }: WebPressableState) => [
+        styles.item,
+        (active || hovered) && styles.itemActive,
+        pressed && styles.pressed,
+      ]}
     >
       {icon}
       <HText style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{label}</HText>
