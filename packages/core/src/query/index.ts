@@ -182,6 +182,8 @@ export type {
   ComingUpEvent,
   EventCalendar,
 } from './calendarManagementApi';
+export { useAnswerQuestion, useEndQuestion, useQuestions } from './useQuestions';
+export type { Question, QuestionKind, QuestionsApi, QuestionStatus, QuickAnswer } from './questionsApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';
 export type { DiscoveryApi, DiscoveryStatus, DiscoveryStep, DiscoveryStepStatus } from './discoveryApi';
