@@ -163,6 +163,8 @@ export {
   useCalendarProposals,
   useConnectCalendar,
   useDecideCalendarProposal,
+  useComingUp,
+  useHideEventTitle,
 } from './useCalendarManagement';
 export type {
   CalendarDecision,
@@ -172,6 +174,9 @@ export type {
   CalendarNote,
   CalendarProposal,
   CalendarUse,
+  ComingUp,
+  ComingUpEvent,
+  EventCalendar,
 } from './calendarManagementApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';

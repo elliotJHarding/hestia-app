@@ -49,6 +49,7 @@ export const queryKeys = {
     list: ['calendar', 'list'] as const,
     management: ['calendar', 'management'] as const,
     proposals: ['calendar', 'proposals'] as const,
+    comingUp: ['calendar', 'comingUp'] as const,
     events: (weekStart: Date) => ['calendar', 'events', formatDate(weekStart)] as const,
   },
 } as const;

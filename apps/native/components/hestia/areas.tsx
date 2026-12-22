@@ -18,7 +18,7 @@ export interface Area {
 
 /** The first-class areas: each has curated data and its own screen. */
 export const FIRST_CLASS_AREAS: readonly Area[] = [
-  { key: 'calendar', name: 'Calendar', Icon: CalendarIcon, href: '/calendar', hint: 'This week and what is due' },
+  { key: 'calendar', name: 'Coming up', Icon: CalendarIcon, href: '/calendar', hint: 'What to know and sort out' },
   { key: 'meals', name: 'Meals', Icon: MealsIcon, href: '/meals', hint: 'Week plan and shop' },
   { key: 'house', name: 'House', Icon: HouseIcon, href: '/house', hint: 'Safety checks and warranties' },
   { key: 'bills', name: 'Bills', Icon: BillsIcon, href: '/bills', hint: 'What goes out each month' },

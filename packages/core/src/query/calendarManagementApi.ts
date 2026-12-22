@@ -46,6 +46,39 @@ export interface CalendarProposal {
   reason: string | null;
 }
 
+/** A calendar that holds an event. colour is the shade that this member sees in Google Calendar, or null. */
+export interface EventCalendar {
+  name: string;
+  colour: string | null;
+}
+
+export interface ComingUpEvent {
+  id: string;
+  title: string;
+  /** ISO date-times with offset. An all-day event starts and ends at midnight of its first and last day. */
+  start: string;
+  end: string;
+  allDay: boolean;
+  location: string | null;
+  notes: string | null;
+  calendars: EventCalendar[];
+  addedByHestia: boolean;
+  /** Not routine, and the member did not hide it. */
+  notable: boolean;
+  /** The member hid events with this title. */
+  hidden: boolean;
+  /** The title of an event at the same time. */
+  clashesWith: string | null;
+  /** Opens the event in Google Calendar. */
+  link: string | null;
+}
+
+/** Every event of the next two weeks, by start. */
+export interface ComingUp {
+  events: ComingUpEvent[];
+  membersNotIncluded: string[];
+}
+
 export type CalendarDecision = 'approve' | 'decline';
 
 export interface CalendarManagementApi {
@@ -54,6 +87,9 @@ export interface CalendarManagementApi {
   connect(code: GoogleAuthCode): Promise<CalendarManagement>;
   proposals(): Promise<CalendarProposal[]>;
   decide(id: string, decision: CalendarDecision): Promise<void>;
+  comingUp(): Promise<ComingUp>;
+  /** Hides events with this title from what is coming up, or shows them again. */
+  setTitleHidden(title: string, hidden: boolean): Promise<void>;
 }
 
 export function createCalendarManagementApi(axios: AxiosInstance, baseUrl: string): CalendarManagementApi {
@@ -64,6 +100,11 @@ export function createCalendarManagementApi(axios: AxiosInstance, baseUrl: strin
     proposals: async () => (await axios.get<CalendarProposal[]>(url('/proposals'))).data,
     decide: async (id, decision) => {
       await axios.post(url(`/proposals/${id}/${decision}`));
+    },
+    comingUp: async () => (await axios.get<ComingUp>(url('/coming-up'))).data,
+    setTitleHidden: async (title, hidden) => {
+      if (hidden) await axios.post(url('/hidden-titles'), { title });
+      else await axios.delete(url('/hidden-titles'), { params: { title } });
     },
   };
 }

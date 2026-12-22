@@ -159,7 +159,7 @@ function Screens() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="login" />
       <Stack.Screen name="meals" />
-      <Stack.Screen name="calendar/index" />
+      <Stack.Screen name="calendar" />
       <Stack.Screen name="cars" />
       <Stack.Screen name="insurance" />
       <Stack.Screen name="house" />
