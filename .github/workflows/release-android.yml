@@ -46,6 +46,9 @@ jobs:
         with:
           node-version: '22'
 
+      # A tag can read only the cache that a run on main wrote, so a manual run on main fills it.
+      - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+
       - name: Read the app version
         id: version
         working-directory: hestia-app/apps/native
@@ -75,11 +78,13 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
       # The API address and the web client id go into the APK at both steps, so both get the env.
+      # The native code compiles once for each processor type, which is most of the build. Every phone in the
+      # household is arm64-v8a.
       - name: Build the release APK
         working-directory: hestia-app/apps/native
         run: |
           npx expo prebuild --platform android --clean --no-install
-          (cd android && ./gradlew :app:assembleRelease)
+          (cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a)
 
       - name: Sign the APK
         run: |
