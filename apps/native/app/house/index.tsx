@@ -177,20 +177,14 @@ function problemOf(e: unknown, fallback: string): string {
   return fallback;
 }
 
-/** "Needs you": a todo about an item opens the item; one about the mortgage opens the bill. */
+/** "Needs you": the todos about the house's items and about the mortgage or the rent. */
 function HouseTodos({ todos, items, bills }: { todos: Todo[]; items: HouseItem[] | undefined; bills: Bill[] | undefined }) {
-  const router = useRouter();
   return (
     <NeedsYou
       todos={todos}
       aboutOf={(todo) =>
         items?.find((item) => item.id === todo.houseItemId)?.name ?? bills?.find((bill) => bill.id === todo.billId)?.name ?? null
       }
-      openOf={(todo) => {
-        if (todo.houseItemId) return () => router.push({ pathname: '/house/item', params: { id: todo.houseItemId! } });
-        if (todo.billId) return () => router.push({ pathname: '/bills/[id]', params: { id: todo.billId! } });
-        return undefined;
-      }}
     />
   );
 }

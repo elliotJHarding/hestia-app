@@ -62,6 +62,8 @@ export function useJoinFamilyGroup() {
     mutationFn: async (uuid) => (await familyGroupApi.joinFamilyGroup(uuid)).data,
     onSuccess: (group) => {
       queryClient.setQueryData<FamilyGroupDto>(queryKeys.familyGroup, group);
+      // The household's data is now the member's too.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.areas.all });
     },
   });
 }

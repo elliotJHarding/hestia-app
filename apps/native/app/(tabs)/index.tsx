@@ -1,23 +1,21 @@
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth, useTodos } from '@meals_client/core';
+import { useAuth, useHouseholdMembers, useTodos } from '@meals_client/core';
 import { useAreas } from '../../components/hestia/areas';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText } from '../../components/hestia/Text';
 import { TodoRow } from '../../components/todos/TodoRow';
-import { byUrgency, isOpen } from '../../components/todos/todos';
+import { isOpen, todosForHome } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
 import { useIsWide } from '../../components/ui/useIsWide';
 import { contentColumn, hestia } from '../../theme/hestia';
 
-/** Home shows this many todos. The rest are on the To do screen. */
-const HOME_TODOS = 5;
-
 /**
- * Home: what needs the household, and the areas. "To do" is the household's one todo list.
+ * Home: what needs the member, and the areas. The first todos of the household's one list show here: the member's
+ * own and anyone's, not those that are another member's.
  * The discovery suggestion is the first suggestion. Changes to members' events wait here for approval. Today comes later.
  * On a wide window To do and Areas sit side by side.
  */
@@ -27,8 +25,10 @@ export default function HomeScreen() {
   const areas = useAreas();
   const discoverySuggestion = useDiscoverySuggestion();
   const { data: todos } = useTodos();
-  const { aboutOf, openOf } = useTodoLinks();
-  const open = (todos ?? []).filter(isOpen).sort(byUrgency);
+  const { data: members } = useHouseholdMembers();
+  const { aboutOf } = useTodoLinks();
+  const shown = todosForHome(todos ?? [], members?.find((member) => member.you)?.id);
+  const more = (todos ?? []).filter(isOpen).length - shown.length;
   const wide = useIsWide();
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -55,17 +55,15 @@ export default function HomeScreen() {
             <CalendarProposals />
             {discoverySuggestion}
             <View style={styles.todos}>
-              {open.slice(0, HOME_TODOS).map((todo) => (
-                <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} />
-              ))}
-              {open.length === 0 ? <HText style={styles.nothing}>Nothing to do. Hestia adds todos here.</HText> : null}
+              {shown.map((todo) => <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} />)}
+              {shown.length === 0 ? <HText style={styles.nothing}>Nothing for you to do. Hestia adds todos here.</HText> : null}
               <Pressable
                 accessibilityRole="link"
                 onPress={() => router.push('/todos')}
                 style={({ pressed }) => [styles.allTodos, pressed && styles.pressed]}
               >
                 <HText style={styles.allTodosLabel}>
-                  {open.length > HOME_TODOS ? `All ${open.length} todos` : 'All todos'}
+                  {more > 0 ? `${more} more` : 'All todos'}
                 </HText>
               </Pressable>
             </View>

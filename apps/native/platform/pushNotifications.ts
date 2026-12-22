@@ -42,6 +42,9 @@ export function usePushNotifications() {
     if (typeof id === 'string') {
       Notifications.clearLastNotificationResponse();
       router.push({ pathname: '/chat/[id]', params: { id } });
+    } else if (typeof data?.todoId === 'string') {
+      Notifications.clearLastNotificationResponse();
+      router.push({ pathname: '/todos/[id]', params: { id: data.todoId } });
     } else if (screen) {
       Notifications.clearLastNotificationResponse();
       router.push(screen);

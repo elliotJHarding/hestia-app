@@ -52,6 +52,7 @@ export {
   useChatConversations,
   useChatConversation,
   useStartChat,
+  useAskAboutTodo,
   useSendChatMessage,
 } from './useChat';
 export type {
@@ -92,6 +93,8 @@ export {
   useTodos,
   useSaveTodo,
   useTodoAction,
+  useAssignTodo,
+  useHouseholdMembers,
   useEditCustomArea,
   useDeleteCustomArea,
   DEFAULT_UPCOMING_DAYS,
@@ -108,6 +111,7 @@ export type {
   StatusView,
   Todo,
   TodoInput,
+  HouseholdMember,
   TodoKind,
   VehicleInput,
   Vehicle,

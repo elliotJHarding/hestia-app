@@ -83,7 +83,6 @@ function back(router: ReturnType<typeof useRouter>, fallback: Href) {
 
 function CarDetails({ vehicle, policies }: { vehicle: Vehicle; policies: InsurancePolicy[] | undefined }) {
   const { insurance, breakdown } = policiesOf(vehicle, policies);
-  const router = useRouter();
   const { data: todos } = useTodos();
   const policyName = (policyId: string | null) => policies?.find((policy) => policy.id === policyId)?.name ?? null;
 
@@ -93,7 +92,6 @@ function CarDetails({ vehicle, policies }: { vehicle: Vehicle; policies: Insuran
       <NeedsYou
         todos={todosOfCar(todos, vehicle.id, policies)}
         aboutOf={(todo) => policyName(todo.policyId)}
-        openOf={(todo) => (todo.policyId ? () => router.push({ pathname: '/insurance/[id]', params: { id: todo.policyId! } }) : undefined)}
       />
       <CarNeeds vehicle={vehicle} insurance={insurance} breakdown={breakdown} />
       <Money vehicle={vehicle} insurance={insurance} breakdown={breakdown} />

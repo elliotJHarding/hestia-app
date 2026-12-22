@@ -3,7 +3,7 @@ import { useBills, useHouseItems, useInsurancePolicies, useVehicles, type Todo }
 
 /**
  * For a list of todos from all areas: the name of what each todo is about, and the screen that opens it.
- * A todo about a car opens the car; about a policy, the policy; about a house item, the house;
+ * A todo about a car opens the car; about a policy, the policy; about a house item, the item;
  * about a bill, the bill.
  */
 export function useTodoLinks() {
@@ -21,7 +21,7 @@ export function useTodoLinks() {
   const openOf = (todo: Todo): (() => void) | undefined => {
     if (todo.vehicleId) return () => router.push({ pathname: '/cars/[id]', params: { id: todo.vehicleId! } });
     if (todo.policyId) return () => router.push({ pathname: '/insurance/[id]', params: { id: todo.policyId! } });
-    if (todo.houseItemId) return () => router.push('/house');
+    if (todo.houseItemId) return () => router.push({ pathname: '/house/item', params: { id: todo.houseItemId! } });
     if (todo.billId) return () => router.push({ pathname: '/bills/[id]', params: { id: todo.billId! } });
     return undefined;
   };

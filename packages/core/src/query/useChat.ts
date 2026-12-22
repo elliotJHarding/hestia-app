@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChatConversation, ChatConversationSummary } from './chatApi';
 import { queryKeys } from './keys';
@@ -20,12 +21,26 @@ export function useChatConversations() {
  */
 export function useChatConversation(id: string | undefined) {
   const { chatApi } = useMealsApi();
-  return useQuery<ChatConversation>({
+  const chat = useQuery<ChatConversation>({
     queryKey: queryKeys.chat.conversation(id ?? ''),
     queryFn: () => chatApi.getConversation(id!),
     enabled: Boolean(id),
     refetchInterval: (query) => (query.state.data?.awaitingReply ? REPLY_POLL_MS : false),
   });
+  useRefreshAfterReply(chat.data?.awaitingReply);
+  return chat;
+}
+
+/** The agent can change a todo, a car or a bill for its reply, so what the screens show can be old. */
+function useRefreshAfterReply(awaitingReply: boolean | undefined) {
+  const queryClient = useQueryClient();
+  const wasAwaiting = useRef(false);
+  useEffect(() => {
+    if (wasAwaiting.current && awaitingReply === false) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.areas.all });
+    }
+    wasAwaiting.current = Boolean(awaitingReply);
+  }, [awaitingReply, queryClient]);
 }
 
 /**
@@ -39,6 +54,22 @@ export function useStartChat() {
     mutationFn: async ({ area, firstMessage }) => {
       const conversation = await chatApi.startConversation(area);
       return chatApi.sendMessage(conversation.id, firstMessage);
+    },
+    onSuccess: (conversation) => {
+      queryClient.setQueryData(queryKeys.chat.conversation(conversation.id), conversation);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations });
+    },
+  });
+}
+
+/** Sends a message in the member's chat about a todo. Resolves with the chat, which holds the pending reply. */
+export function useAskAboutTodo(todoId: string) {
+  const { chatApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<ChatConversation, unknown, string>({
+    mutationFn: async (text) => {
+      const conversation = await chatApi.todoConversation(todoId);
+      return chatApi.sendMessage(conversation.id, text);
     },
     onSuccess: (conversation) => {
       queryClient.setQueryData(queryKeys.chat.conversation(conversation.id), conversation);

@@ -14,6 +14,7 @@ import type {
   Logo,
   MeterReading,
   MeterReadingInput,
+  HouseholdMember,
   Todo,
   TodoInput,
   UpcomingDate,
@@ -49,6 +50,31 @@ export function useSaveTodo() {
   return useMutation<Todo, unknown, { id?: string; input: TodoInput }>({
     mutationFn: ({ id, input }) => (id ? areasApi.changeTodo(id, input) : areasApi.addTodo(input)),
     onSuccess: () => invalidateDatedAreas(queryClient),
+  });
+}
+
+/** The people of the household, the caller first. */
+export function useHouseholdMembers() {
+  const { areasApi } = useMealsApi();
+  return useQuery<HouseholdMember[]>({ queryKey: queryKeys.areas.members, queryFn: () => areasApi.listMembers() });
+}
+
+/** Says who does a todo. The choice shows at once, and goes back if the server refuses it. */
+export function useAssignTodo() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<Todo, unknown, { id: string; member: HouseholdMember | null }, { before?: Todo[] }>({
+    mutationFn: ({ id, member }) => areasApi.assignTodo(id, member?.id ?? null),
+    onMutate: async ({ id, member }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.areas.todos });
+      const before = queryClient.getQueryData<Todo[]>(queryKeys.areas.todos);
+      queryClient.setQueryData<Todo[]>(queryKeys.areas.todos, (todos) =>
+        todos?.map((todo) => (todo.id === id ? { ...todo, assignee: member } : todo)),
+      );
+      return { before };
+    },
+    onError: (_error, _choice, context) => queryClient.setQueryData(queryKeys.areas.todos, context?.before),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.areas.todos }),
   });
 }
 
