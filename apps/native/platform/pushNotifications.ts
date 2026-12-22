@@ -4,14 +4,17 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-// The member sees a reply in the open app, so a notification shows only while the app is in the background.
+// While the app is open, only a chat reply shows: the server sends it when the member is not looking at that chat.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: false,
-    shouldShowList: false,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async ({ request }) => {
+    const isChatReply = typeof request.content.data?.conversationId === 'string';
+    return {
+      shouldShowBanner: isChatReply,
+      shouldShowList: isChatReply,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 /** The screens that a notification can open, by the name that the server gives. */
@@ -47,6 +50,20 @@ export function usePushNotifications() {
       router.push(screen);
     }
   }, [tapped]);
+}
+
+/** Removes the chat's notification from the phone, because the member now sees the reply. */
+export async function clearChatNotification(chatId: string) {
+  if (Platform.OS !== 'android') return;
+  // The server's tag for the chat. Expo's identifier is the tag, or a URL with the tag when Android showed the push.
+  const tag = `chat-${chatId}`;
+  const shown = await Notifications.getPresentedNotificationsAsync();
+  await Promise.all(
+    shown
+      .map(({ request }) => request.identifier)
+      .filter((identifier) => identifier.includes(tag))
+      .map((identifier) => Notifications.dismissNotificationAsync(identifier)),
+  );
 }
 
 async function registerThisPhone(pushApi: PushApi) {

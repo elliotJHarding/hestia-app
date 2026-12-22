@@ -21,6 +21,7 @@ import { FlameLoader } from '../../../components/hestia/FlameLoader';
 import { BackIcon, CheckIcon, FlameMark, SendIcon } from '../../../components/hestia/icons';
 import { HMarkdown } from '../../../components/hestia/Markdown';
 import { HText } from '../../../components/hestia/Text';
+import { useSeenReplies } from '../../../platform/useSeenReplies';
 import { contentColumn, hestia } from '../../../theme/hestia';
 
 /**
@@ -35,6 +36,7 @@ export default function ChatScreen() {
   const area = params.area ?? null;
 
   const { data: chat, isError } = useChatConversation(isNew ? undefined : params.id);
+  useSeenReplies(chat);
   const startChat = useStartChat();
   const sendMessage = useSendChatMessage(params.id);
   const [draft, setDraft] = useState('');

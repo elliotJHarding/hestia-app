@@ -42,6 +42,8 @@ export interface ChatApi {
   startConversation(area: string | null): Promise<ChatConversation>;
   getConversation(id: string): Promise<ChatConversation>;
   sendMessage(id: string, text: string): Promise<ChatConversation>;
+  /** A screen shows the chat's replies, so the server sends no notification about them. */
+  markSeen(id: string): Promise<void>;
 }
 
 export function createChatApi(axios: AxiosInstance, baseUrl: string): ChatApi {
@@ -52,5 +54,8 @@ export function createChatApi(axios: AxiosInstance, baseUrl: string): ChatApi {
     getConversation: async (id) => (await axios.get<ChatConversation>(url(`/${id}`))).data,
     sendMessage: async (id, text) =>
       (await axios.post<ChatConversation>(url(`/${id}/messages`), { text })).data,
+    markSeen: async (id) => {
+      await axios.post(url(`/${id}/seen`));
+    },
   };
 }
