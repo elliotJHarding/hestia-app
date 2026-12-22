@@ -38,6 +38,7 @@ export const queryKeys = {
     calendarWeek: ['areas', 'calendarWeek'] as const,
   },
   discovery: ['discovery'] as const,
+  questions: ['questions'] as const,
   mail: {
     connection: ['mail', 'connection'] as const,
     access: ['mail', 'access'] as const,

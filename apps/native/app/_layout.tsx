@@ -165,6 +165,7 @@ function Screens() {
       <Stack.Screen name="house" />
       <Stack.Screen name="bills" />
       <Stack.Screen name="todos" />
+      <Stack.Screen name="questions" />
       <Stack.Screen name="areas/[key]" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />
       <Stack.Screen name="join/[uuid]" />

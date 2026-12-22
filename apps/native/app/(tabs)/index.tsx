@@ -7,6 +7,7 @@ import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText } from '../../components/hestia/Text';
+import { QuestionCard } from '../../components/questions/QuestionCard';
 import { TodoRow } from '../../components/todos/TodoRow';
 import { byUrgency, isOpen } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
@@ -18,7 +19,7 @@ const HOME_TODOS = 5;
 
 /**
  * Home: what needs the household, and the areas. "To do" is the household's one todo list.
- * The discovery suggestion is the first suggestion. Changes to members' events wait here for approval. Today comes later.
+ * The discovery suggestion is the first suggestion. Hestia asks one question at a time, at the top. Changes to members' events wait here for approval. Today comes later.
  * On a wide window To do and Areas sit side by side.
  */
 export default function HomeScreen() {
@@ -52,6 +53,7 @@ export default function HomeScreen() {
 
         <View style={wide ? styles.columns : styles.stack}>
           <View style={[styles.section, wide && styles.todoColumn]}>
+            <QuestionCard />
             <CalendarProposals />
             {discoverySuggestion}
             <View style={styles.todos}>

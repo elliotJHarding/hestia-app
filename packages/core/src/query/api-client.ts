@@ -13,6 +13,7 @@ import { createCalendarManagementApi, type CalendarManagementApi } from './calen
 import { createChatApi, type ChatApi } from './chatApi';
 import { createDiscoveryApi, type DiscoveryApi } from './discoveryApi';
 import { createMailApi, type MailApi } from './mailApi';
+import { createQuestionsApi, type QuestionsApi } from './questionsApi';
 import { createPushApi, type PushApi } from './pushApi';
 
 /**
@@ -51,6 +52,7 @@ export interface MealsApiBundle {
   chatApi: ChatApi;
   areasApi: AreasApi;
   mailApi: MailApi;
+  questionsApi: QuestionsApi;
   discoveryApi: DiscoveryApi;
   pushApi: PushApi;
 }
@@ -74,6 +76,7 @@ export function createMealsApi({
     chatApi: createChatApi(axiosInstance, baseUrl),
     areasApi: createAreasApi(axiosInstance, baseUrl),
     mailApi: createMailApi(axiosInstance, baseUrl),
+    questionsApi: createQuestionsApi(axiosInstance, baseUrl),
     discoveryApi: createDiscoveryApi(axiosInstance, baseUrl),
     pushApi: createPushApi(axiosInstance, baseUrl),
   };
