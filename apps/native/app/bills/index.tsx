@@ -97,12 +97,10 @@ function Cost({ bills, vehicles, policies }: { bills: Bill[]; vehicles: Vehicle[
 }
 
 function BillTodos({ bills, todos }: { bills: Bill[]; todos: Todo[] }) {
-  const router = useRouter();
   return (
     <NeedsYou
       todos={todos}
       aboutOf={(todo) => bills.find((bill) => bill.id === todo.billId)?.name ?? null}
-      openOf={(todo) => () => router.push({ pathname: '/bills/[id]', params: { id: todo.billId! } })}
     />
   );
 }

@@ -25,6 +25,8 @@ export interface ChatConversationSummary {
   title: string | null;
   /** The area the chat belongs to, for example "insurance"; null for no area. */
   area: string | null;
+  /** The todo that the chat is about; null for none. */
+  todoId: string | null;
   updatedAt: string;
   awaitingReply: boolean;
 }
@@ -33,6 +35,7 @@ export interface ChatConversation {
   id: string;
   title: string | null;
   area: string | null;
+  todoId: string | null;
   awaitingReply: boolean;
   messages: ChatMessage[];
 }
@@ -40,6 +43,8 @@ export interface ChatConversation {
 export interface ChatApi {
   listConversations(): Promise<ChatConversationSummary[]>;
   startConversation(area: string | null): Promise<ChatConversation>;
+  /** The member's own chat about a todo. The first time, it starts. */
+  todoConversation(todoId: string): Promise<ChatConversation>;
   getConversation(id: string): Promise<ChatConversation>;
   sendMessage(id: string, text: string): Promise<ChatConversation>;
   /** A screen shows the chat's replies, so the server sends no notification about them. */
@@ -51,6 +56,7 @@ export function createChatApi(axios: AxiosInstance, baseUrl: string): ChatApi {
   return {
     listConversations: async () => (await axios.get<ChatConversationSummary[]>(url())).data,
     startConversation: async (area) => (await axios.post<ChatConversation>(url(), { area })).data,
+    todoConversation: async (todoId) => (await axios.post<ChatConversation>(url(), { todoId })).data,
     getConversation: async (id) => (await axios.get<ChatConversation>(url(`/${id}`))).data,
     sendMessage: async (id, text) =>
       (await axios.post<ChatConversation>(url(`/${id}/messages`), { text })).data,

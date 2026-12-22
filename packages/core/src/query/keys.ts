@@ -23,6 +23,7 @@ export const queryKeys = {
     conversation: (id: string) => ['chat', 'conversation', id] as const,
   },
   areas: {
+    all: ['areas'] as const,
     vehicles: ['areas', 'vehicles'] as const,
     policies: ['areas', 'policies'] as const,
     house: ['areas', 'house'] as const,
@@ -31,6 +32,7 @@ export const queryKeys = {
     meterReadings: (billId: string) => ['areas', 'bills', billId, 'readings'] as const,
     logos: ['areas', 'logos'] as const,
     todos: ['areas', 'todos'] as const,
+    members: ['areas', 'members'] as const,
     custom: ['areas', 'custom'] as const,
     customArea: (key: string) => ['areas', 'custom', key] as const,
     upcoming: ['areas', 'upcoming'] as const,

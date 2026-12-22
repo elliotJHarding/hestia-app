@@ -107,6 +107,15 @@ export interface Todo {
   closedBecause: 'DONE' | 'NOT_NEEDED' | null;
   closedBy: string | null;
   lastChange: ChangeSource | null;
+  /** The member who does it. Null for anyone. */
+  assignee: { id: number; name: string } | null;
+}
+
+/** Someone in the household. The caller comes first in the list. */
+export interface HouseholdMember {
+  id: number;
+  name: string;
+  you: boolean;
 }
 
 /**
@@ -463,10 +472,14 @@ export interface AreasApi {
   /** The logo as a data URI, fetched with the member's sign-in, as vehiclePicture. */
   logoImage(logo: Pick<Logo, 'id' | 'savedAt'>): Promise<string>;
 
+  listMembers(): Promise<HouseholdMember[]>;
+
   /** The open todos by due date, then those closed in the last 30 days. */
   listTodos(): Promise<Todo[]>;
   addTodo(input: TodoInput): Promise<Todo>;
   changeTodo(id: string, input: TodoInput): Promise<Todo>;
+  /** memberId null: anyone. A member who gets a todo from another gets a notification. */
+  assignTodo(id: string, memberId: number | null): Promise<Todo>;
   todoDone(id: string): Promise<Todo>;
   reopenTodo(id: string): Promise<Todo>;
   /** A member's own todo goes. One from Hestia closes as not needed, so it does not come back. */
@@ -550,9 +563,12 @@ export function createAreasApi(axios: AxiosInstance, baseUrl: string): AreasApi 
       return dataUriOf(response.data);
     },
 
+    listMembers: async () => (await axios.get<HouseholdMember[]>(url('/household/members'))).data,
+
     listTodos: async () => (await axios.get<Todo[]>(url('/todos'))).data,
     addTodo: async (input) => (await axios.post<Todo>(url('/todos'), input)).data,
     changeTodo: async (id, input) => (await axios.put<Todo>(url(`/todos/${id}`), input)).data,
+    assignTodo: async (id, memberId) => (await axios.put<Todo>(url(`/todos/${id}/assignee`), { memberId })).data,
     todoDone: async (id) => (await axios.post<Todo>(url(`/todos/${id}/done`))).data,
     reopenTodo: async (id) => (await axios.post<Todo>(url(`/todos/${id}/reopen`))).data,
     removeTodo: async (id) => {

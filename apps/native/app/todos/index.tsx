@@ -1,22 +1,23 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { useSaveTodo, useTodos } from '@meals_client/core';
+import { useSaveTodo, useTodos, type Todo } from '@meals_client/core';
 import { AreaScreen, newestChange } from '../../components/hestia/AreaScreen';
 import { Card } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
 import { TodoRow } from '../../components/todos/TodoRow';
-import { isOpen } from '../../components/todos/todos';
+import { isOpen, todosByNearness } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
 import { hestia } from '../../theme/hestia';
 
 /**
- * The household's todos: what to do, by its due date, and what was done in the last 30 days.
+ * The household's todos: what is new or near, then the rest, and what was done in the last 30 days.
  * Hestia adds todos from email and from near dates. A member adds their own here.
  */
 export default function TodosScreen() {
   const { data: todos, isLoading, isError, isRefetching, refetch } = useTodos();
-  const { aboutOf, openOf } = useTodoLinks();
-  const open = (todos ?? []).filter(isOpen);
+  const { aboutOf } = useTodoLinks();
+  const [showsClosed, setShowsClosed] = useState(false);
+  const { now, later } = todosByNearness(todos ?? []);
   const closed = (todos ?? []).filter((todo) => !isOpen(todo));
 
   return (
@@ -30,20 +31,32 @@ export default function TodosScreen() {
       lastChange={newestChange((todos ?? []).map((todo) => todo.lastChange))}
     >
       <AddTodo />
-      <Card label="To do">
-        {open.length === 0 ? <HText style={styles.empty}>Nothing to do.</HText> : null}
-        {open.map((todo) => (
-          <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} removable />
-        ))}
-      </Card>
+      {now.length + later.length === 0 ? <HText style={styles.empty}>Nothing to do.</HText> : null}
+      <TodoCard label="New and soon" todos={now} aboutOf={aboutOf} />
+      <TodoCard label="Later" todos={later} aboutOf={aboutOf} />
       {closed.length > 0 ? (
-        <Card label="Done in the last 30 days">
-          {closed.map((todo) => (
-            <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} onOpen={openOf(todo)} />
-          ))}
-        </Card>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showsClosed }}
+          onPress={() => setShowsClosed(!showsClosed)}
+          style={({ pressed }) => [styles.closedLink, pressed && styles.pressed]}
+        >
+          <HText style={styles.closedLabel}>
+            {showsClosed ? 'Hide what is done' : `Done in the last 30 days (${closed.length})`}
+          </HText>
+        </Pressable>
       ) : null}
+      {showsClosed ? <TodoCard label="Done in the last 30 days" todos={closed} aboutOf={aboutOf} /> : null}
     </AreaScreen>
+  );
+}
+
+function TodoCard({ label, todos, aboutOf }: { label: string; todos: Todo[]; aboutOf: (todo: Todo) => string | null }) {
+  if (todos.length === 0) return null;
+  return (
+    <Card label={label}>
+      {todos.map((todo) => <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} />)}
+    </Card>
   );
 }
 
@@ -85,7 +98,9 @@ function AddTodo() {
 }
 
 const styles = StyleSheet.create({
-  empty: { paddingVertical: 12, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft, fontSize: 14, color: hestia.colors.muted },
+  empty: { paddingVertical: 8, fontSize: 17, lineHeight: 24, color: hestia.colors.inkSoft },
+  closedLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  closedLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   add: { gap: 6 },
   addLine: { flexDirection: 'row', gap: 8 },
   input: {

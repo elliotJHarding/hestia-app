@@ -31,6 +31,10 @@ export function shortDate(iso: string): string {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(plain ? {} : { year: 'numeric' }) });
 }
 
+/** "Saturday 9 January", for a date that is near. */
+export const longDate = (iso: string): string =>
+  localDay(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
 /** Whole days from today to the date: 0 is today, negative is past. */
 export function daysUntil(iso: string): number {
   return Math.round((localDay(iso).getTime() - startOfToday().getTime()) / DAY_MS);

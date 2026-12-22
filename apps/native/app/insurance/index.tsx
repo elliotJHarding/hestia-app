@@ -78,7 +78,6 @@ function Cost({ policies }: { policies: InsurancePolicy[] }) {
  * when the insurer sent it.
  */
 function PolicyTodos({ policies, todos }: { policies: InsurancePolicy[]; todos: Todo[] }) {
-  const router = useRouter();
   const policyOf = (todo: Todo) => policies.find((policy) => policy.id === todo.policyId);
   return (
     <NeedsYou
@@ -88,7 +87,6 @@ function PolicyTodos({ policies, todos }: { policies: InsurancePolicy[]; todos: 
         if (!policy) return null;
         return [policy.name, todo.kind === 'RENEWAL' ? renewalChangeText(policy) : null].filter(Boolean).join(' · ');
       }}
-      openOf={(todo) => () => router.push({ pathname: '/insurance/[id]', params: { id: todo.policyId! } })}
     />
   );
 }
