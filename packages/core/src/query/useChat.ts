@@ -5,7 +5,7 @@ import { queryKeys } from './keys';
 import { useMealsApi } from './provider';
 
 /** How often an open chat checks for the agent's reply while one is pending. */
-const REPLY_POLL_MS = 1500;
+const REPLY_POLL_MS = 1000;
 
 export function useChatConversations() {
   const { chatApi } = useMealsApi();

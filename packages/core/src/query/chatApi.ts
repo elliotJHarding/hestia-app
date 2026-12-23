@@ -17,6 +17,8 @@ export interface ChatMessage {
   createdAt: string;
   /** What the agent did for this reply, oldest first, for example a mail search. Empty for a member's message. */
   steps: string[];
+  /** What Hestia does now, for example "Reading an email". Null unless this reply is pending. An older server leaves it out. */
+  activity?: string | null;
 }
 
 export interface ChatConversationSummary {

@@ -44,6 +44,8 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   const startChat = useStartChat();
   const sendMessage = useSendChatMessage(params.id);
   const [draft, setDraft] = useState('');
+  /** The message on its way to the server, which the chat does not hold yet. */
+  const [sending, setSending] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const scroll = useRef<ScrollView>(null);
 
@@ -55,6 +57,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
     if (!text || busy) return;
     setSendError(null);
     setDraft('');
+    setSending(text);
     try {
       if (isNew) {
         const created = await startChat.mutateAsync({ area, firstMessage: text });
@@ -65,6 +68,8 @@ export function ChatScreen({ backLabel, backHref, edges }: {
     } catch {
       setDraft(text);
       setSendError('Your message was not sent. Try again.');
+    } finally {
+      setSending(null);
     }
   };
 
@@ -95,7 +100,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
           keyboardShouldPersistTaps="handled"
         >
-          {isNew && messages.length === 0 && (
+          {isNew && messages.length === 0 && !sending && (
             <View style={styles.intro}>
               <FlameMark size={28} filled={false} />
               <HText style={styles.introText}>
@@ -107,6 +112,12 @@ export function ChatScreen({ backLabel, backHref, edges }: {
           {messages.map((message) => (
             <MessageView key={message.id} message={message} />
           ))}
+          {sending && !chat?.awaitingReply && (
+            <>
+              <MemberBubble text={sending} />
+              <Thinking steps={[]} activity="Sending your message" />
+            </>
+          )}
         </ScrollView>
 
         {sendError && <HText style={[styles.failed, styles.sendError]}>{sendError}</HText>}
@@ -116,16 +127,20 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   );
 }
 
+function MemberBubble({ text }: { text: string | null }) {
+  return (
+    <View style={styles.memberBubble}>
+      <HText selectable style={styles.memberText}>{text}</HText>
+    </View>
+  );
+}
+
 function MessageView({ message }: { message: ChatMessage }) {
   if (message.author === 'MEMBER') {
-    return (
-      <View style={styles.memberBubble}>
-        <HText selectable style={styles.memberText}>{message.text}</HText>
-      </View>
-    );
+    return <MemberBubble text={message.text} />;
   }
   if (message.status === 'PENDING') {
-    return <Thinking steps={message.steps ?? []} />;
+    return <Thinking steps={message.steps ?? []} activity={message.activity ?? 'Hestia is thinking'} />;
   }
   return (
     <View style={styles.agent}>
@@ -138,8 +153,8 @@ function MessageView({ message }: { message: ChatMessage }) {
   );
 }
 
-/** The flame burns while Hestia works on a reply, over the steps it took so far. */
-function Thinking({ steps }: { steps: string[] }) {
+/** The flame burns while Hestia works on a reply, beside the steps it took and what it does now. */
+function Thinking({ steps, activity }: { steps: string[]; activity: string }) {
   return (
     <View style={styles.thinking} accessibilityLabel="Hestia is replying">
       <FlameLoader size={30} />
@@ -150,7 +165,7 @@ function Thinking({ steps }: { steps: string[] }) {
             <HText style={styles.stepText}>{step}</HText>
           </View>
         ))}
-        <HText style={styles.thinkingText}>Hestia is thinking…</HText>
+        <HText style={styles.thinkingText}>{activity}…</HText>
       </View>
     </View>
   );
