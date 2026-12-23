@@ -2,7 +2,7 @@
   "expo": {
     "name": "Hestia",
     "slug": "grub",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "grub",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.harding.meals_android_client",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#f6f3ee"
