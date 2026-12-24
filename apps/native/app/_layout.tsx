@@ -140,8 +140,8 @@ function AuthGate() {
     }
   }, [user, loading, segments, router]);
 
-  // Sign-in, share and join are single tasks: they show no navigation.
-  const showSideNav = wide && !!user && !['login', 'share', 'join'].includes(segments[0] ?? '');
+  // Sign-in, share, join and the Outlook return are single tasks: they show no navigation.
+  const showSideNav = wide && !!user && !['login', 'share', 'join', 'outlook'].includes(segments[0] ?? '');
 
   return (
     <View style={styles.shell}>
@@ -169,6 +169,7 @@ function Screens() {
       <Stack.Screen name="areas/[key]" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />
       <Stack.Screen name="join/[uuid]" />
+      <Stack.Screen name="outlook" />
     </Stack>
   );
 }

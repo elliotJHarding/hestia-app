@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { GoogleAuthCode, MailAccess, MailConnection, MailTriage, MailWatch } from './mailApi';
+import type { GoogleAuthCode, MailAccess, MailConnection, MailTriage, MailWatch, OutlookConsent, OutlookReturnTo } from './mailApi';
 import { queryKeys } from './keys';
 import { useMealsApi } from './provider';
 
@@ -48,7 +48,26 @@ export function useConnectMail() {
   });
 }
 
-/** Disconnect ends the whole Google grant, so the calendar link ends too. */
+/** Gives the URL of Microsoft's consent page. */
+export function useStartOutlookConsent() {
+  const { mailApi } = useMealsApi();
+  return useMutation({ mutationFn: (returnTo: OutlookReturnTo) => mailApi.startOutlookConsent(returnTo) });
+}
+
+/** Takes what the browser brings back from Microsoft's consent page. */
+export function useConnectOutlook() {
+  const { mailApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (consent: OutlookConsent) => mailApi.connectOutlook(consent),
+    onSuccess: (connection) => {
+      queryClient.setQueryData(queryKeys.mail.connection, connection);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mail.watch });
+    },
+  });
+}
+
+/** For Gmail, disconnect ends the whole Google grant, so the calendar link ends too. */
 export function useDisconnectMail() {
   const { mailApi } = useMealsApi();
   const queryClient = useQueryClient();

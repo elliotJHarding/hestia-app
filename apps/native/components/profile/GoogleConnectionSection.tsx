@@ -49,7 +49,7 @@ export function GoogleConnectionSection() {
 
   const router = useRouter();
   const { data: management } = useCalendarManagement();
-  const mailConnected = useMailConnection().data?.connected === true;
+  const gmailConnected = useMailConnection().data?.provider === 'GMAIL';
   const connectCalendar = useConnectCalendar();
   const notes = management?.calendars ?? [];
 
@@ -79,7 +79,7 @@ export function GoogleConnectionSection() {
     setConnectError(null);
     setAsking(true);
     try {
-      await connectCalendar.mutateAsync(await requestAuthCode(mailConnected ? ['calendar', 'mail'] : ['calendar']));
+      await connectCalendar.mutateAsync(await requestAuthCode(gmailConnected ? ['calendar', 'mail'] : ['calendar']));
     } catch (e) {
       if (e instanceof SignInCancelledError) return;
       setConnectError(messageOf(e, 'Could not connect your calendar. Please try again.'));

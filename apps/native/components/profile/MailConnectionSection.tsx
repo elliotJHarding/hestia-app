@@ -9,11 +9,13 @@ import {
   useMailTriages,
   useMailWatch,
   useSetMailWatch,
+  useStartOutlookConsent,
   type MailAccess,
   type MailTriage,
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
 import { canConnectGoogle, requestAuthCode, SignInCancelledError } from '../../platform/googleAuth';
+import { openConsentPage, outlookReturnTo } from '../../platform/outlookConsent';
 import { AppText } from '../ui';
 import { messageOf } from './messageOf';
 import { RowAction, SettingsBlock, SettingsRow, SettingsSection } from './SettingsList';
@@ -23,8 +25,8 @@ const COLLAPSED_ACCESS = 3;
 
 /**
  * The member's inbox: connect it so the agent can search and read it, see each search and read,
- * and disconnect it. Disconnect ends the whole Google grant, so the calendar link ends too:
- * Google cannot take back one scope. The member confirms that in a second step.
+ * and disconnect it. The inbox is in Gmail or in Outlook. For Gmail, disconnect ends the whole Google grant, so the
+ * calendar link ends too: Google cannot take back one scope. The member confirms a disconnect in a second step.
  */
 export function MailConnectionSection() {
   const { data: connection } = useMailConnection();
@@ -35,7 +37,9 @@ export function MailConnectionSection() {
   const accessLost = watch?.accessLost === true;
   const managesCalendar = useCalendarManagement().data?.managed === true;
   const setWatch = useSetMailWatch();
+  const usesOutlook = connection?.provider === 'OUTLOOK';
   const connectMail = useConnectMail();
+  const startOutlookConsent = useStartOutlookConsent();
   const disconnectMail = useDisconnectMail();
 
   const [asking, setAsking] = useState(false);
@@ -53,6 +57,15 @@ export function MailConnectionSection() {
       }
     } finally {
       setAsking(false);
+    }
+  };
+
+  const onConnectOutlook = async () => {
+    setError(null);
+    try {
+      await openConsentPage(await startOutlookConsent.mutateAsync(outlookReturnTo));
+    } catch (e) {
+      setError(messageOf(e, 'Could not open the Microsoft sign-in. Please try again.'));
     }
   };
 
@@ -79,10 +92,10 @@ export function MailConnectionSection() {
     <>
       <SettingsSection label="Email" hint={error ?? (connected ? undefined : CONNECT_HINT)}>
         <SettingsRow
-          title="Gmail"
+          title={usesOutlook ? 'Outlook' : 'Gmail'}
           detail={
             accessLost
-              ? 'Google ended the connection. Connect your inbox again.'
+              ? 'The connection ended. Connect your inbox again.'
               : connected
                 ? connection.address ?? undefined
                 : connection
@@ -90,15 +103,24 @@ export function MailConnectionSection() {
                   : undefined
           }
           trailing={
-            connected && !(accessLost && canConnectGoogle) ? (
+            connected && !(accessLost && (usesOutlook || canConnectGoogle)) ? (
               confirmDisconnect ? null : (
                 <RowAction label="Disconnect" variant="text" onPress={() => setConfirmDisconnect(true)} />
               )
+            ) : usesOutlook ? (
+              <RowAction label="Connect" onPress={onConnectOutlook} loading={startOutlookConsent.isPending} />
             ) : connection && canConnectGoogle ? (
               <RowAction label="Connect" onPress={onConnect} loading={asking || connectMail.isPending} />
             ) : null
           }
         />
+        {connection?.outlookOffered && !connected ? (
+          <SettingsRow
+            title="Outlook"
+            detail="Outlook.com, Hotmail or Live"
+            trailing={<RowAction label="Connect" onPress={onConnectOutlook} loading={startOutlookConsent.isPending} />}
+          />
+        ) : null}
         {connected && watch ? (
           <SettingsRow
             title="Watch for new mail"
@@ -120,13 +142,14 @@ export function MailConnectionSection() {
         {connected && confirmDisconnect ? (
           <SettingsBlock>
             <AppText variant="caption">
-              Google ends the whole connection, so your calendar disconnects too. You can reconnect the
-              calendar afterwards.
+              {usesOutlook
+                ? 'Hestia deletes its access to your inbox. To remove Hestia at Microsoft too, open the privacy page of your Microsoft account.'
+                : 'Google ends the whole connection, so your calendar disconnects too. You can reconnect the calendar afterwards.'}
             </AppText>
             <View style={styles.confirmButtons}>
               <RowAction label="Keep connected" variant="text" onPress={() => setConfirmDisconnect(false)} />
               <RowAction
-                label="Disconnect both"
+                label={usesOutlook ? 'Disconnect' : 'Disconnect both'}
                 variant="ember"
                 onPress={onDisconnect}
                 loading={disconnectMail.isPending}

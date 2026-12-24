@@ -28,6 +28,7 @@ AuthGate likewise suppresses navigation while loading.
 | Link | Route | Behaviour |
 |---|---|---|
 | `grub://join/<uuid>` | `app/join/[uuid].tsx` | Joins the family group identified by `<uuid>` via the core `useJoinFamilyGroup` mutation, then routes to the Profile tab. If signed out, the uuid is parked (`platform/pendingJoin.ts`), the AuthGate sends the user to `/login`, and after sign-in the AuthGate resumes by routing back to `/join/<uuid>` so the invite is honoured rather than dropped. A once-only ref guards the mutation. Missing/invalid uuid shows an error with a route back. |
+| `grub://outlook?code=…&state=…` | `app/outlook.tsx` | The return from Microsoft's consent page, through the server's `/mail/outlook/callback`. The screen sends the code to the server as the signed-in member, then opens Household. The server refuses a code that another member asked for, so a caught or forwarded link gives nothing. On the web, the same screen is `/outlook`. |
 | `grub://share` (via `dataUrl=` redirect) | `app/share.tsx` | Receipt ingestion from the OS share sheet. Pre-existing; delivered by the expo-share-intent ACTION_SEND filters. |
 
 Manual test once the dev/standalone build is installed:

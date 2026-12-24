@@ -144,7 +144,9 @@ export type {
 } from './areasApi';
 export {
   useConnectMail,
+  useConnectOutlook,
   useDisconnectMail,
+  useStartOutlookConsent,
   useMailAccessLog,
   useMailConnection,
   useMailTriages,
@@ -157,6 +159,9 @@ export type {
   MailAccessKind,
   MailApi,
   MailConnection,
+  MailProvider,
+  OutlookConsent,
+  OutlookReturnTo,
   MailTriage,
   MailTriageStatus,
   MailWatch,
