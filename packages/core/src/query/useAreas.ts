@@ -216,14 +216,18 @@ export function useSaveHouse() {
   });
 }
 
-/** The house drawing as a data URI, or nothing while it has none. Each drawing has its own cache entry. */
-export function useHousePicture(house: Pick<House, 'pictureMadeAt'> | null | undefined) {
+/**
+ * The house as it looks today, as a data URI: its look, or else its own drawing. Nothing while it has none.
+ * Each drawing has its own cache entry.
+ */
+export function useHousePicture(house: Pick<House, 'pictureMadeAt' | 'look'> | null | undefined) {
   const { areasApi } = useMealsApi();
   const pictureMadeAt = house?.pictureMadeAt ?? null;
+  const look = house?.look ?? null;
   return useQuery({
-    queryKey: ['housePicture', pictureMadeAt],
-    queryFn: () => areasApi.housePicture({ pictureMadeAt }),
-    enabled: Boolean(pictureMadeAt),
+    queryKey: look ? ['houseLookPicture', look.madeAt] : ['housePicture', pictureMadeAt],
+    queryFn: () => (look ? areasApi.houseLookPicture(look) : areasApi.housePicture({ pictureMadeAt })),
+    enabled: Boolean(look ?? pictureMadeAt),
     staleTime: Infinity,
     gcTime: 24 * 60 * 60 * 1000,
   });
@@ -236,6 +240,26 @@ export function useDrawHousePicture() {
   return useMutation<{ conversationId: string }, unknown, void>({
     mutationFn: () => areasApi.drawHousePicture(),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations }),
+  });
+}
+
+/** Asks Hestia to dress the house up, for example for Christmas, in a new chat. */
+export function useDrawHouseLook() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<{ conversationId: string }, unknown, string>({
+    mutationFn: (look) => areasApi.drawHouseLook(look),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations }),
+  });
+}
+
+/** Takes the look off, so that the house shows its own drawing again. */
+export function useTakeOffHouseLook() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<void, unknown, void>({
+    mutationFn: () => areasApi.takeOffHouseLook(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.areas.house }),
   });
 }
 

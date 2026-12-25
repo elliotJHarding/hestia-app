@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth, useHouseholdMembers, useTodos } from '@meals_client/core';
+import { useAuth, useHouse, useHouseholdMembers, useTodos } from '@meals_client/core';
 import { useAreas } from '../../components/hestia/areas';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText } from '../../components/hestia/Text';
+import { HousePicture } from '../../components/house/HousePicture';
 import { QuestionCard } from '../../components/questions/QuestionCard';
 import { TodoRow } from '../../components/todos/TodoRow';
 import { isOpen, todosForHome } from '../../components/todos/todos';
@@ -15,7 +16,7 @@ import { useIsWide } from '../../components/ui/useIsWide';
 import { contentColumn, hestia } from '../../theme/hestia';
 
 /**
- * Home: what needs the member, and the areas. The first todos of the household's one list show here: the member's
+ * Home: the household's own house, what needs the member, and the areas. The first todos of the household's one list show here: the member's
  * own and anyone's, not those that are another member's.
  * The discovery suggestion is the first suggestion. Hestia asks one question at a time, at the top. Changes to
  * members' events wait here for approval. Today comes later.
@@ -26,6 +27,7 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const areas = useAreas();
   const discoverySuggestion = useDiscoverySuggestion();
+  const { data: house } = useHouse();
   const { data: todos } = useTodos();
   const { data: members } = useHouseholdMembers();
   const { aboutOf } = useTodoLinks();
@@ -37,19 +39,31 @@ export default function HomeScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]}>
-        <View>
-          <HText style={styles.date}>{today}</HText>
-          <HText accessibilityRole="header" style={styles.title}>Home</HText>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
-            style={styles.agentLine}
-          >
-            <FlameMark size={14} filled={false} />
-            <HText style={styles.agentText}>
-              {user?.givenName ? `Hi ${user.givenName}. ` : ''}Ask Hestia anything
-            </HText>
-          </Pressable>
+        <View style={styles.header}>
+          <View style={styles.greeting}>
+            <HText style={styles.date}>{today}</HText>
+            <HText accessibilityRole="header" style={styles.title}>Home</HText>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+              style={styles.agentLine}
+            >
+              <FlameMark size={14} filled={false} />
+              <HText style={styles.agentText}>
+                {user?.givenName ? `Hi ${user.givenName}. ` : ''}Ask Hestia anything
+              </HText>
+            </Pressable>
+          </View>
+          {house?.pictureMadeAt ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Open House"
+              onPress={() => router.push('/house')}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <HousePicture house={house} width={wide ? 200 : 144} />
+            </Pressable>
+          ) : null}
         </View>
 
         <View style={wide ? styles.columns : styles.stack}>
@@ -105,10 +119,12 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: hestia.spacing.xl },
   todoColumn: { flex: 3 },
   areasColumn: { flex: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  greeting: { flexShrink: 1 },
   date: { fontSize: 13, color: hestia.colors.muted },
   title: { fontFamily: hestia.fonts.bold, fontSize: 28, marginTop: 2, marginBottom: 6 },
   agentLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
-  agentText: { fontSize: 13, color: hestia.colors.muted },
+  agentText: { flexShrink: 1, fontSize: 13, color: hestia.colors.muted },
   section: { gap: 8 },
   todos: {
     backgroundColor: hestia.colors.surface,

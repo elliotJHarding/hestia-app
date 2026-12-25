@@ -9,13 +9,14 @@ import { contentColumn, hestia } from '../../theme/hestia';
 
 /** An add or edit screen of an area: back to the area, a title, the fields, and Save. */
 export function FormScreen({
-  backLabel, backHref, title, children, onSave, saving, error, footer,
+  backLabel, backHref, title, children, onSave, saveLabel = 'Save', saving, error, footer,
 }: {
   backLabel: string;
   backHref: Href;
   title: string;
   children: ReactNode;
   onSave: () => void;
+  saveLabel?: string;
   saving: boolean;
   error: string | null;
   /** Under Save, for example the delete button. */
@@ -34,7 +35,7 @@ export function FormScreen({
           <HText accessibilityRole="header" style={styles.title}>{title}</HText>
           {children}
           {error ? <HText accessibilityLiveRegion="polite" style={styles.error}>{error}</HText> : null}
-          <Button label="Save" onPress={onSave} loading={saving} />
+          <Button label={saveLabel} onPress={onSave} loading={saving} />
           {footer}
         </ScrollView>
       </KeyboardAvoidingView>

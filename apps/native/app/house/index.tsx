@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { isAxiosError } from 'axios';
 import {
   useBills,
   useDrawHousePicture,
   useHouse,
   useHouseItems,
   useInsurancePolicies,
+  useTakeOffHouseLook,
   useTodos,
   type Bill,
   type House,
   type HouseItem,
+  type HouseLook,
   type InsurancePolicy,
   type Todo,
 } from '@meals_client/core';
@@ -19,6 +20,7 @@ import { BillIcon } from '../../components/bills/BillIcon';
 import { amountText, billState } from '../../components/bills/bills';
 import { monthOf } from '../../components/cars/carStatus';
 import { PersonIcon, PhoneIcon, WarningIcon } from '../../components/cars/icons';
+import { problemOf } from '../../components/hestia/problems';
 import { AreaScreen, newestChange } from '../../components/hestia/AreaScreen';
 import { callPhone } from '../../components/hestia/Help';
 import { FlameMark } from '../../components/hestia/icons';
@@ -37,6 +39,7 @@ import {
   warrantyState,
   type ItemState,
 } from '../../components/house/house';
+import { lookLine } from '../../components/house/looks';
 import { HousePicture } from '../../components/house/HousePicture';
 import { ApplianceIcon, CheckItemIcon } from '../../components/house/icons';
 import { PolicyIcon } from '../../components/insurance/PolicyIcon';
@@ -120,7 +123,7 @@ function HouseHero({ house }: { house: House }) {
     <View style={styles.hero}>
       {line ? <HText style={styles.heroLine}>{line}</HText> : null}
       <HousePicture house={house} width={320} />
-      <DrawAgain house={house} />
+      {house.look ? <LookLine look={house.look} /> : <DrawAgain house={house} />}
       <Pressable
         accessibilityRole="link"
         onPress={() => router.push('/house/help')}
@@ -133,7 +136,21 @@ function HouseHero({ house }: { house: House }) {
   );
 }
 
-/** Where the drawing came from, and a way to ask for a new one in a chat. */
+/** What the house is dressed up for, and the way back to its own drawing. */
+function LookLine({ look }: { look: HouseLook }) {
+  const takeOff = useTakeOffHouseLook();
+  return (
+    <View style={styles.drawWrap}>
+      <View style={styles.draw}>
+        <HText style={styles.drawText}>{lookLine(look)}</HText>
+        <SmallButton label="Take it off" busy={takeOff.isPending} onPress={() => takeOff.mutate()} />
+      </View>
+      {takeOff.isError ? <HText accessibilityLiveRegion="polite" style={styles.error}>Could not take it off. Try again.</HText> : null}
+    </View>
+  );
+}
+
+/** Where the drawing came from, and the ways to change it: draw it again in a chat, or dress it up. */
 function DrawAgain({ house }: { house: House }) {
   const router = useRouter();
   const draw = useDrawHousePicture();
@@ -156,25 +173,26 @@ function DrawAgain({ house }: { house: House }) {
     <View style={styles.drawWrap}>
       <View style={styles.draw}>
         <HText style={styles.drawText}>{source}</HText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ busy: draw.isPending, disabled: draw.isPending }}
-          disabled={draw.isPending}
-          onPress={onDraw}
-          style={({ pressed }) => [styles.smallButton, (pressed || draw.isPending) && styles.pressed]}
-        >
-          <HText style={styles.smallButtonLabel}>{house.pictureMadeAt ? 'Draw again' : 'Draw it'}</HText>
-        </Pressable>
+        <SmallButton label={house.pictureMadeAt ? 'Draw again' : 'Draw it'} busy={draw.isPending} onPress={onDraw} />
+        {house.pictureMadeAt ? <SmallButton label="Dress it up" onPress={() => router.push('/house/look')} /> : null}
       </View>
       {error ? <HText accessibilityLiveRegion="polite" style={styles.error}>{error}</HText> : null}
     </View>
   );
 }
 
-/** The server explains a refusal in a problem detail, for example that the house has no address. */
-function problemOf(e: unknown, fallback: string): string {
-  if (isAxiosError(e) && typeof e.response?.data?.detail === 'string') return e.response.data.detail;
-  return fallback;
+function SmallButton({ label, onPress, busy = false }: { label: string; onPress: () => void; busy?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [styles.smallButton, (pressed || busy) && styles.pressed]}
+    >
+      <HText style={styles.smallButtonLabel}>{label}</HText>
+    </Pressable>
+  );
 }
 
 /** "Needs you": the todos about the house's items and about the mortgage or the rent. */

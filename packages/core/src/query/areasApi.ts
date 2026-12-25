@@ -255,7 +255,19 @@ export interface House extends HouseInput {
   pictureMadeAt: string | null;
   /** Where the drawing came from, "Google Street View, Jul 2025": shown under the drawing. */
   pictureSource: string | null;
+  /** How the house is dressed up today; null when it shows its own drawing. */
+  look?: HouseLook | null;
   lastChange: ChangeSource | null;
+}
+
+/** A second drawing of the house, dressed up, that shows in place of its own drawing until lastDay. */
+export interface HouseLook {
+  /** Like "Christmas". */
+  name: string;
+  /** Null when the look stays until a member takes it off. */
+  lastDay: string | null;
+  /** Each new look changes it. */
+  madeAt: string;
 }
 
 /**
@@ -453,6 +465,12 @@ export interface AreasApi {
   housePicture(house: Pick<House, 'pictureMadeAt'>): Promise<string>;
   /** Asks Hestia to draw the house again, from Street View. Returns the chat in which the agent replies. */
   drawHousePicture(): Promise<{ conversationId: string }>;
+  /** The drawing of the house's look as a data URI, as housePicture. */
+  houseLookPicture(look: Pick<HouseLook, 'madeAt'>): Promise<string>;
+  /** Asks Hestia to dress the house up as the member says. Returns the chat in which it replies. */
+  drawHouseLook(look: string): Promise<{ conversationId: string }>;
+  /** The house shows its own drawing again. */
+  takeOffHouseLook(): Promise<void>;
   listHouseItems(): Promise<HouseItem[]>;
   createHouseItem(input: HouseItemInput): Promise<HouseItem>;
   updateHouseItem(id: string, input: HouseItemInput): Promise<HouseItem>;
@@ -535,6 +553,16 @@ export function createAreasApi(axios: AxiosInstance, baseUrl: string): AreasApi 
       return dataUriOf(response.data);
     },
     drawHousePicture: async () => (await axios.post<{ conversationId: string }>(url('/house/picture/draw'))).data,
+    houseLookPicture: async ({ madeAt }) => {
+      const response = await axios.get<Blob>(url(`/house/look/picture?v=${encodeURIComponent(madeAt)}`), {
+        responseType: 'blob',
+      });
+      return dataUriOf(response.data);
+    },
+    drawHouseLook: async (look) => (await axios.post<{ conversationId: string }>(url('/house/look/draw'), { look })).data,
+    takeOffHouseLook: async () => {
+      await axios.delete(url('/house/look'));
+    },
     listHouseItems: async () => (await axios.get<HouseItem[]>(url('/house-items'))).data,
     createHouseItem: async (input) => (await axios.post<HouseItem>(url('/house-items'), input)).data,
     updateHouseItem: async (id, input) => (await axios.put<HouseItem>(url(`/house-items/${id}`), input)).data,

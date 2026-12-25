@@ -7,7 +7,8 @@ import { hestia } from '../../theme/hestia';
 const PICTURE_ASPECT = 1.6;
 
 /**
- * The drawing Hestia made of the house, or a quiet house icon when it has none, or while it loads.
+ * The drawing Hestia made of the house, dressed up when it has a look. A quiet house icon when it has none, or
+ * while it loads.
  * The API client fetches it with the member's sign-in, as CarPicture does.
  */
 export function HousePicture({ house, width }: { house: House; width: number }) {
@@ -23,7 +24,7 @@ export function HousePicture({ house, width }: { house: House; width: number }) 
   }
   return (
     <Image
-      accessibilityLabel="Hestia's drawing of the house"
+      accessibilityLabel={`Hestia's drawing of the house${house.look ? `, dressed for ${house.look.name}` : ''}`}
       accessibilityIgnoresInvertColors
       source={{ uri: picture }}
       resizeMode="contain"
