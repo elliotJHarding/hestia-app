@@ -39,8 +39,19 @@
 // Neither is committed: download them from the Firebase console (Project settings, Your apps).
 const hestiaDev = process.env.APP_VARIANT === 'hestia-dev';
 
+// OVER-THE-AIR UPDATES: a release app gets new JavaScript and images from Expo, with no new APK (see CLAUDE.md).
+// The fingerprint names the native code: an update goes only to an APK that has the same one. The dev app loads its
+// code from Metro, so it takes no updates.
+const UPDATE_CHANNEL = 'production';
+
 module.exports = ({ config }) => ({
   ...config,
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: {
+    enabled: !hestiaDev,
+    url: `https://u.expo.dev/${config.extra.eas.projectId}`,
+    requestHeaders: { 'expo-channel-name': UPDATE_CHANNEL },
+  },
   android: { ...config.android, googleServicesFile: './google-services.json' },
   ...(hestiaDev && {
     name: 'Hestia dev',

@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatIcon, HomeTabIcon, HouseholdIcon } from '../../components/hestia/icons';
 import { hestia } from '../../theme/hestia';
+import { useUpdateChecks } from '../../platform/appUpdate';
 import { usePushNotifications } from '../../platform/pushNotifications';
 import { useIsWide } from '../../components/ui/useIsWide';
 
@@ -16,6 +17,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const wide = useIsWide();
   usePushNotifications();
+  useUpdateChecks();
 
   return (
     <Tabs

@@ -6,6 +6,7 @@ import { ConnectionsCard } from '../../components/household/ConnectionsCard';
 import { OpenHouseholdCard } from '../../components/household/OpenHouseholdCard';
 import { PeopleCard } from '../../components/household/PeopleCard';
 import { QuestionsCard } from '../../components/household/QuestionsCard';
+import { UpdateCard } from '../../components/household/UpdateCard';
 import { HText } from '../../components/hestia/Text';
 import { Button } from '../../components/ui';
 import { contentColumn, hestia } from '../../theme/hestia';
@@ -31,6 +32,7 @@ export default function HouseholdScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <HText accessibilityRole="header" style={styles.title}>Household</HText>
+        <UpdateCard />
         <PeopleCard />
         <ConnectionsCard />
         <QuestionsCard />

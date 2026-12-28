@@ -75,6 +75,17 @@ that referenced a native ViewManager the installed APK did not contain. The fix
 is a rebuild, not a JS reload. Whenever `package.json` gains a dependency that
 ships native code, rebuild before testing on the device.
 
+## Releases and over-the-air updates
+
+- **JS, TS and image changes**: a push to `main` runs the Update Android workflow. It publishes an update to Expo, and
+  each installed app downloads it. The app uses it from the next start, or after "Update ready" on Household.
+- **Native changes**: the workflow warns "New APK necessary". Raise `version` and `versionCode` in `app.json`, then
+  push a `native-vX.Y.Z` tag. An older APK gets no more updates, so install the new one on each phone.
+- The fingerprint of the native code decides which APK can take an update. `fingerprint.config.js` lists what it
+  ignores. To see it: `npx expo-updates runtimeversion:resolve --platform android`.
+- Roll back a bad update: `npx eas-cli update:rollback`.
+- The dev app and Metro take no updates.
+
 ## Debugging on the device
 
 `adb logcat` is the device-side source of truth. Cut the noise:

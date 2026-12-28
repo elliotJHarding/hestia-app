@@ -37,14 +37,10 @@ jobs:
           ref: ${{ env.MEALS_MODEL_REF }}
           path: meals_model
 
-      - uses: actions/setup-java@v4
+      - name: Prepare the native app
+        uses: ./hestia-app/.github/actions/prepare-native
         with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
       # A tag can read only the cache that a run on main wrote, so a manual run on main fills it.
       - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
@@ -59,23 +55,6 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match app.json version $version"
             exit 1
           fi
-
-      - name: Generate the contract TypeScript package
-        working-directory: meals_model
-        run: |
-          ./gradlew prepareTypeScriptPackage
-          cd build/typescript-package && npm install && npm run build
-          npm pkg delete scripts.prepare
-
-      - name: Install dependencies
-        working-directory: hestia-app
-        run: npm install --workspaces --include-workspace-root
-
-      - name: Add the Firebase config
-        working-directory: hestia-app/apps/native
-        run: echo "$GOOGLE_SERVICES_JSON" > google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
       # The API address and the web client id go into the APK at both steps, so both get the env.
       # The native code compiles once for each processor type, which is most of the build. Every phone in the
@@ -114,6 +93,7 @@ jobs:
         run: |
           build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           sha1=$("$build_tools/apksigner" verify --print-certs "$APK" | sed -n 's/.*SHA-1 digest: //p' | tr a-f A-F | sed 's/../&:/g; s/:$//')
+          runtime=$(unzip -p "$APK" assets/fingerprint)
           version_code=$(jq -r .expo.android.versionCode apps/native/app.json)
           cp "$APK" "hestia-$VERSION.apk"
           cat > notes.md <<EOF
@@ -121,6 +101,7 @@ jobs:
 
           Signing certificate SHA-1: $sha1
           APK SHA-256: $(sha256sum "hestia-$VERSION.apk" | cut -d' ' -f1)
+          Update runtime: $runtime
 
           This APK installs as an update of the earlier release. A debug build of the same package has a different signature, so uninstall it before you install this APK.
           EOF

@@ -1,0 +1,42 @@
+# Everything that apps/native needs before a build or an update: tools, the contract package, dependencies and the
+# Firebase config. An APK and its updates must come from the same preparation, or their fingerprints differ.
+# It expects the checkouts hestia-app and meals_model side by side.
+
+name: Prepare the native app
+
+inputs:
+  google-services-json:
+    description: 'The Firebase config, google-services.json'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
+    - name: Generate the contract TypeScript package
+      shell: bash
+      working-directory: meals_model
+      run: |
+        ./gradlew prepareTypeScriptPackage
+        cd build/typescript-package && npm install && npm run build
+        npm pkg delete scripts.prepare
+
+    - name: Install dependencies
+      shell: bash
+      working-directory: hestia-app
+      run: npm install --workspaces --include-workspace-root
+
+    - name: Add the Firebase config
+      shell: bash
+      working-directory: hestia-app/apps/native
+      run: echo "$GOOGLE_SERVICES_JSON" > google-services.json
+      env:
+        GOOGLE_SERVICES_JSON: ${{ inputs.google-services-json }}

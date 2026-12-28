@@ -1,0 +1,66 @@
+# Publishes apps/native as an over-the-air update. Each installed app with the same native code (the "runtime") takes it.
+# When the native code changed, no installed app can take it: the run then warns that a new APK is necessary.
+# Roll back with `npx eas-cli update:rollback` in apps/native.
+
+name: Update Android
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'apps/native/**'
+      - 'packages/core/**'
+      - 'package-lock.json'
+      - '.github/actions/prepare-native/**'
+      - '.github/workflows/update-android.yml'
+  workflow_dispatch:
+
+# Updates must arrive in the order of the commits.
+concurrency: update-android
+
+permissions:
+  contents: read
+
+env:
+  MEALS_MODEL_REF: v1.0.4
+  EXPO_PUBLIC_API_BASE_URL: https://hestia.elliotharding.dev/api
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hestia-app
+
+      - uses: actions/checkout@v4
+        with:
+          repository: elliotJHarding/meals_model
+          ref: ${{ env.MEALS_MODEL_REF }}
+          path: meals_model
+
+      - name: Prepare the native app
+        uses: ./hestia-app/.github/actions/prepare-native
+        with:
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Publish the update
+        working-directory: hestia-app/apps/native
+        run: |
+          npx --yes eas-cli@28.5.0 update --channel production --environment production --platform android \
+            --message "$(git log -1 --format=%s)" --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Check that installed apps can take it
+        working-directory: hestia-app/apps/native
+        run: |
+          runtime=$(npx expo-updates runtimeversion:resolve --platform android | jq -r .runtimeVersion)
+          released=$(gh release view --json body --jq .body | sed -n 's/^Update runtime: //p')
+          echo "This update: $runtime. The latest APK: $released."
+          if [ "$runtime" != "$released" ]; then
+            echo "::warning title=New APK necessary::The native code changed, so the latest APK cannot take this update. Release a new APK."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
