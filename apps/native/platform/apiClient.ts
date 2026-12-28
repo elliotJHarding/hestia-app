@@ -25,7 +25,8 @@ import { signalReauthRequired } from './reauth';
  *     and `X-Client-Type: mobile`;
  *  2. a 401 triggers a single refresh against /auth/refresh, stores the new pair,
  *     and retries the original request once;
- *  3. a failed refresh clears the tokens and raises the re-auth surface.
+ *  3. a refused refresh clears the tokens and raises the re-auth surface. A refresh that
+ *     got no answer (no signal, or a server restart) keeps them for the next request.
  *
  * The same `Configuration` object is also handed to core's MealsApiProvider and
  * AuthProvider, so its `accessToken` function is the single source the generated
@@ -37,6 +38,11 @@ import { signalReauthRequired } from './reauth';
 interface RetriableConfig extends InternalAxiosRequestConfig {
   _retried?: boolean;
 }
+
+/** There is no session to continue: no refresh token, or the server refused it. */
+class SessionEndedError extends Error {}
+
+const isRefused = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 401;
 
 function createAxios(baseUrl: string): AxiosInstance {
   const instance = axios.create({ baseURL: baseUrl });
@@ -63,7 +69,7 @@ function createAxios(baseUrl: string): AxiosInstance {
 
   const refreshAccessToken = async (): Promise<string> => {
     const refreshToken = await getRefreshToken();
-    if (!refreshToken) throw new Error('no refresh token');
+    if (!refreshToken) throw new SessionEndedError('no refresh token');
     const refreshed = await axios.post<TokenResponse>(
       `${baseUrl}/auth/refresh`,
       { refreshToken },
@@ -96,9 +102,14 @@ function createAxios(baseUrl: string): AxiosInstance {
         original._retried = true;
         original.headers.set('Authorization', `Bearer ${accessToken}`);
         return instance(original);
-      } catch {
-        // There is no refresh token, or the server refused it — the session is dead. Clear
-        // and surface the re-connect-Google state rather than failing silently.
+      } catch (refreshError) {
+        // The refresh got no answer, so the session can still be good. Reject with this error,
+        // not the 401: core reads a 401 as signed out.
+        if (!(refreshError instanceof SessionEndedError) && !isRefused(refreshError)) {
+          return Promise.reject(refreshError);
+        }
+        // The session is dead. Clear it and surface the re-connect-Google state rather than
+        // failing silently.
         await clearTokens();
         signalReauthRequired('refresh-failed');
         return Promise.reject(error);
