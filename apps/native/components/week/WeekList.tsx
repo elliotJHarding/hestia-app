@@ -1,12 +1,12 @@
 import { memo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatDate, queryKeys, useCalendarEvents, useWeekPlans } from '@meals_client/core';
+import { formatDate, queryKeys, useCalendarEvents, useConnectCalendar, useWeekPlans } from '@meals_client/core';
+import { useGoogleAccess } from '../profile/useGoogleAccess';
 import { AppText, Button, EmptyState, LoadingState } from '../ui';
 import { DayBlock } from './DayBlock';
 import { addDays } from './dates';
 import { hestia } from '../../theme/hestia';
-import { credentialProvider } from '../../platform/nativePlatform';
 import { SignInCancelledError } from '../../platform/googleAuth';
 
 type WeekListProps = {
@@ -87,13 +87,13 @@ function WeekListComponent({ weekStart, mode }: WeekListProps) {
 }
 
 /**
- * Shown in calendar mode when the offline grant is missing. Reuses the same
- * Google offline-grant sign-in the Profile screen's GoogleConnectionSection
- * uses (credentialProvider.obtainCredential requests the calendar + Gemini
- * scopes), then invalidates the calendar queries so the week refreshes.
+ * Shown in calendar mode when the member did not connect their calendar. It asks
+ * Google for the calendar, as the Household screen does.
  */
 function ConnectCalendarPrompt() {
   const queryClient = useQueryClient();
+  const askGoogle = useGoogleAccess();
+  const connectCalendar = useConnectCalendar();
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,8 +101,7 @@ function ConnectCalendarPrompt() {
     setError(null);
     setConnecting(true);
     try {
-      await credentialProvider!.obtainCredential();
-      await queryClient.invalidateQueries({ queryKey: queryKeys.calendar.authorized });
+      await connectCalendar.mutateAsync(await askGoogle('calendar'));
       await queryClient.invalidateQueries({ queryKey: queryKeys.calendar.list });
     } catch (e) {
       if (e instanceof SignInCancelledError) return;

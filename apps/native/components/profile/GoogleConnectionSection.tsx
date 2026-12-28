@@ -9,15 +9,14 @@ import {
   useCalendarManagement,
   useCalendars,
   useConnectCalendar,
-  useMailConnection,
   useUpdateActiveCalendars,
   type CalendarNote,
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
-import { credentialProvider } from '../../platform/nativePlatform';
-import { canConnectGoogle, requestAuthCode, SignInCancelledError } from '../../platform/googleAuth';
+import { canConnectGoogle, SignInCancelledError } from '../../platform/googleAuth';
 import { AppText } from '../ui';
 import { messageOf } from './messageOf';
+import { useGoogleAccess } from './useGoogleAccess';
 import { RowAction, RowStatus, SettingsRow, SettingsSection } from './SettingsList';
 
 /**
@@ -33,13 +32,7 @@ import { RowAction, RowStatus, SettingsRow, SettingsSection } from './SettingsLi
  * useCalendars runs only once authorised; useUpdateActiveCalendars toggles the
  * active flag optimistically.
  *
- * Reconnect differs from web by platform: web full-page redirects to a consent
- * URL (useCalendarAuthUrl + window.location). Native has no DOM and no
- * in-app-browser dependency; instead it re-runs the same offline-grant Google
- * sign-in the login screen uses (credentialProvider.obtainCredential requests
- * the calendar + Gemini scopes with offlineAccess), then invalidates the
- * calendar queries so the status and list refresh. This re-establishes exactly
- * the grant the nightly sweep needs.
+ * Connect asks Google for the calendar. A sign-in does not ask for it.
  */
 export function GoogleConnectionSection() {
   const queryClient = useQueryClient();
@@ -49,37 +42,20 @@ export function GoogleConnectionSection() {
 
   const router = useRouter();
   const { data: management } = useCalendarManagement();
-  const gmailConnected = useMailConnection().data?.provider === 'GMAIL';
+  const askGoogle = useGoogleAccess();
   const connectCalendar = useConnectCalendar();
   const notes = management?.calendars ?? [];
 
   const [asking, setAsking] = useState(false);
-  const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
-
-  const onReconnect = async () => {
-    setConnectError(null);
-    setConnecting(true);
-    try {
-      await credentialProvider!.obtainCredential();
-      // The grant is re-established server-side; refresh both calendar queries
-      // so the status dot and the list reflect it.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.calendar.authorized });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.calendar.list });
-    } catch (e) {
-      if (e instanceof SignInCancelledError) return;
-      setConnectError('Could not reconnect Google. Please try again.');
-    } finally {
-      setConnecting(false);
-    }
-  };
 
   const onManage = async () => {
     setConnectError(null);
     setAsking(true);
     try {
-      await connectCalendar.mutateAsync(await requestAuthCode(gmailConnected ? ['calendar', 'mail'] : ['calendar']));
+      await connectCalendar.mutateAsync(await askGoogle('calendar'));
+      await queryClient.invalidateQueries({ queryKey: queryKeys.calendar.list });
     } catch (e) {
       if (e instanceof SignInCancelledError) return;
       setConnectError(messageOf(e, 'Could not connect your calendar. Please try again.'));
@@ -104,8 +80,8 @@ export function GoogleConnectionSection() {
       {authorized === false ? (
         <SettingsRow
           title="Google Calendar"
-          detail="Not connected. Reconnect so the week can show your calendar."
-          trailing={<RowAction label="Reconnect" onPress={onReconnect} loading={connecting} />}
+          detail="Hestia can see what is coming up and add events. It asks you before it changes yours."
+          trailing={canConnectGoogle ? <RowAction label="Connect" onPress={onManage} loading={asking || connectCalendar.isPending} /> : null}
         />
       ) : (
         <SettingsRow

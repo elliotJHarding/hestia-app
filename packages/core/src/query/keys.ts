@@ -18,6 +18,9 @@ export const queryKeys = {
   meals: ['meals'] as const,
   receipts: ['receipts'] as const,
   familyGroup: ['familyGroup'] as const,
+  household: ['household'] as const,
+  agent: ['agent'] as const,
+  invite: (code: string) => ['invite', code] as const,
   chat: {
     conversations: ['chat', 'conversations'] as const,
     conversation: (id: string) => ['chat', 'conversation', id] as const,

@@ -8,14 +8,14 @@ import {
   MealsApiProvider,
   createQueryClient,
   useAuth,
+  useHouseholdStatus,
 } from '@meals_client/core';
 import * as SplashScreen from 'expo-splash-screen';
 import { ShareIntentProvider } from 'expo-share-intent';
 
 import { apiClientConfig, authAdapters } from '../platform/nativePlatform';
-import { keepHelpOnPhone } from '../platform/offlineCopy';
+import { forgetHelpOnPhone, keepHelpOnPhone } from '../platform/offlineCopy';
 import { onReauthRequired } from '../platform/reauth';
-import { takePendingJoin } from '../platform/pendingJoin';
 import { SideNav } from '../components/hestia/SideNav';
 import { useIsWide } from '../components/ui/useIsWide';
 
@@ -90,8 +90,8 @@ export default function RootLayout() {
  * RequireAuth-equivalent for expo-router.
  *
  * Core's AuthProvider owns the user/loading state (bootstrap via whoAmI on mount).
- * This gate routes on that state: unauthenticated users to /login, authenticated
- * users away from /login into the tabs. It also subscribes to the re-auth surface
+ * This gate routes on that state: unauthenticated users to /login, a member with no household to /invitation,
+ * a new member to /welcome, and everyone else away from /login into the tabs. It also subscribes to the re-auth surface
  * so a refresh-token failure (raised from the non-React axios interceptor) sends
  * the user back to /login with a clear reason rather than failing silently.
  *
@@ -114,34 +114,48 @@ function AuthGate() {
   const latestAuthUser = useRef(authUser);
   latestAuthUser.current = authUser;
 
-  // A refresh failure can happen at any time (background request) — when it does,
-  // core has already cleared the token via logout-on-clear paths; force the user
-  // to the login screen so the re-connect-Google surface is shown.
+  // A refresh failure can happen at any time (background request). The member is then signed out, and the effect below
+  // goes to the login screen. An invite stays open: a visitor with no session gets this failure too.
+  useEffect(() => onReauthRequired(() => setExpiredUser(latestAuthUser.current)), []);
+
+  // What one member loaded is not for the next one who signs in on this device.
+  const hadUser = useRef(false);
   useEffect(() => {
-    return onReauthRequired(() => {
-      setExpiredUser(latestAuthUser.current);
-      router.replace('/login');
-    });
-  }, [router]);
+    if (hadUser.current && !authUser) {
+      queryClient.clear();
+      forgetHelpOnPhone();
+    }
+    hadUser.current = !!authUser;
+  }, [authUser]);
+
+  const household = useHouseholdStatus(!!user);
+  const welcomed = useRef(false);
+  const screen = segments[0] as string | undefined;
 
   useEffect(() => {
     if (loading) return;
-    const onLoginScreen = segments[0] === 'login';
-    if (!user && !onLoginScreen) {
-      router.replace('/login');
-    } else if (user && onLoginScreen) {
-      // A deep-link join that arrived while signed out parks its uuid before
-      // we send the user here; on successful sign-in resume it by routing to
-      // the join screen (which runs the mutation) instead of the default tab,
-      // so the invite is honoured rather than silently dropped. The join screen
-      // clears the parked uuid as it runs, so this fires once.
-      const pendingJoin = takePendingJoin();
-      router.replace(pendingJoin ? `/join/${pendingJoin}` : '/');
+    if (!user) {
+      welcomed.current = false;
+      // An invite opens with no sign-in, and has its own.
+      if (screen !== 'login' && screen !== 'join') router.replace('/login');
+      return;
     }
-  }, [user, loading, segments, router]);
+    // Invites and the Outlook return finish their own task first. A failed status holds nobody back.
+    if (household.isLoading || screen === 'join' || screen === 'outlook') return;
+    if (household.data?.joined === false) {
+      if (screen !== 'invitation') router.replace('/invitation');
+    } else if (household.data?.needsWelcome && !welcomed.current) {
+      // Once for each start: the member can leave the steps, for example to open an area.
+      welcomed.current = true;
+      if (screen !== 'welcome') router.replace('/welcome');
+    } else if (screen === 'login' || screen === 'invitation') {
+      router.replace('/');
+    }
+  }, [user, loading, household.isLoading, household.data, screen, router]);
 
-  // Sign-in, share, join and the Outlook return are single tasks: they show no navigation.
-  const showSideNav = wide && !!user && !['login', 'share', 'join', 'outlook'].includes(segments[0] ?? '');
+  // These are single tasks: they show no navigation.
+  const showSideNav =
+    wide && !!user && !['login', 'share', 'join', 'outlook', 'invitation', 'welcome', 'agent'].includes(screen ?? '');
 
   return (
     <View style={styles.shell}>
@@ -168,7 +182,9 @@ function Screens() {
       <Stack.Screen name="questions" />
       <Stack.Screen name="areas/[key]" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="join/[uuid]" />
+      <Stack.Screen name="join/[code]" />
+      <Stack.Screen name="invitation" />
+      <Stack.Screen name="welcome" />
       <Stack.Screen name="outlook" />
     </Stack>
   );

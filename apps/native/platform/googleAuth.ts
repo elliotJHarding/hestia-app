@@ -11,46 +11,36 @@ import { storeTokenPair } from './tokenStore';
 /**
  * Native Google Sign-In + server login.
  *
- * This owns the one part of the login the shared core CANNOT do: core's
- * AuthOrchestrator.login posts only `{ token }`, but the native offline grant
- * needs `{ token, authCode }` (the server exchanges the serverAuthCode for an
- * offline refresh token). So native performs the authCode-bearing /auth/login
- * itself and persists the returned JWT pair; the AuthProvider's whoAmI() then
- * reflects the new session. Core still owns whoAmI (bootstrap) and logout.
- *
- * The three scopes match the server's GoogleAuthService.SCOPES exactly so the
- * offline grant requested at login and the one requested by linkCalendar are
- * identical (no scope clobber): calendar.readonly, cloud-platform,
- * generative-language.retriever.
+ * Native performs /auth/login itself and persists the returned JWT pair; the
+ * AuthProvider's whoAmI() then reflects the new session. Core still owns whoAmI (bootstrap) and logout.
  */
-const SCOPES = [
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/cloud-platform',
-  'https://www.googleapis.com/auth/generative-language.retriever',
-];
-
-/** Consents that a member adds after the sign-in. */
-const EXTRA_SCOPES = {
-  mail: 'https://www.googleapis.com/auth/gmail.readonly',
-  calendar: 'https://www.googleapis.com/auth/calendar.events',
+/**
+ * What Hestia asks for after the sign-in, each when the member first needs it. A sign-in asks only who they are.
+ * receipts: Meals reads a receipt with Google's AI, in the member's name. calendarRead: see events. calendar: also
+ * change them.
+ */
+const ACCESS_SCOPES = {
+  mail: ['https://www.googleapis.com/auth/gmail.readonly'],
+  calendarRead: ['https://www.googleapis.com/auth/calendar.readonly'],
+  calendar: ['https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/calendar.events'],
+  receipts: [
+    'https://www.googleapis.com/auth/cloud-platform',
+    'https://www.googleapis.com/auth/generative-language.retriever',
+  ],
 };
 
-export type ExtraAccess = keyof typeof EXTRA_SCOPES;
+export type GoogleAccess = keyof typeof ACCESS_SCOPES;
 
 let configured = false;
 
 /**
- * Configure GoogleSignin once. `offlineAccess: true` is what makes signIn() return
- * a serverAuthCode; `webClientId` is the server's WEB OAuth client (read from
- * config, never hardcoded) and is the client the serverAuthCode is exchanged
- * against server-side.
+ * Configure GoogleSignin once, for a sign-in that asks only who the member is. `webClientId` is the server's WEB
+ * OAuth client, read from config: Google makes the idToken for it.
  */
 export function configureGoogleSignin(): void {
   if (configured) return;
   GoogleSignin.configure({
     webClientId: googleWebClientId(),
-    offlineAccess: true,
-    scopes: SCOPES,
   });
   configured = true;
 }
@@ -64,19 +54,8 @@ export class SignInCancelledError extends Error {
 }
 
 /**
- * Run the native sign-in and the authCode-bearing server login.
- *
- * Resolves with the Google idToken (the credential the AuthProvider then feeds to
- * its own login() to sync the user). Throws {@link SignInCancelledError} if the
- * user dismissed the sheet, and any other error for a real failure.
- *
- * Steps:
- *  1. native sign-in -> { idToken, serverAuthCode } (one consent for identity +
- *     offline access);
- *  2. POST /auth/login { token: idToken, authCode: serverAuthCode } as a mobile
- *     client -> JWT pair (the server also best-effort exchanges serverAuthCode for
- *     the offline refresh token);
- *  3. store the JWT access+refresh pair so every subsequent request authenticates.
+ * Run the native sign-in and the server login, and store the JWT pair that authenticates every later request.
+ * Throws {@link SignInCancelledError} if the member dismissed the sheet, and any other error for a real failure.
  */
 export async function signInAndAuthorise(
   apiClient: ApiClientConfig,
@@ -92,7 +71,7 @@ export async function signInAndAuthorise(
     throw new Error('Google sign-in did not complete');
   }
 
-  const { idToken, serverAuthCode } = response.data;
+  const { idToken } = response.data;
   if (!idToken) {
     throw new Error('Google sign-in returned no idToken');
   }
@@ -103,13 +82,7 @@ export async function signInAndAuthorise(
     apiClient.axiosInstance,
   );
 
-  const request: LoginRequest = {
-    token: idToken,
-    // serverAuthCode is null only if offlineAccess/webClientId were misconfigured;
-    // send it when present so the server can grant offline access.
-    authCode: serverAuthCode ?? undefined,
-  };
-
+  const request: LoginRequest = { token: idToken };
   const login = await authApi.login(request);
   // The mobile login response is the token-bearing LoginResponse. Persist both
   // halves; the access token authenticates requests, the refresh token feeds the
@@ -127,7 +100,7 @@ export const canConnectGoogle = true;
 
 /**
  * Asks Google for more access, and gives the auth code for the server. The new grant replaces the old one, so name
- * all the access that the member's grant must have: also what they connected before.
+ * all the access that the member's grant must have: useGoogleAccess does that.
  *
  * On Android, GoogleSignin.addScopes() returns no auth code, so this signs in again with the
  * scopes added. forceCodeForRefreshToken makes Google send a new refresh token for the whole grant:
@@ -135,13 +108,13 @@ export const canConnectGoogle = true;
  * accountName offers the account of the last sign-in first; the server refuses any other account.
  * Afterwards the normal configuration comes back, so a later sign-in asks for no extra access.
  */
-export async function requestAuthCode(access: ExtraAccess[]): Promise<GoogleAuthCode> {
+export async function requestAuthCode(access: GoogleAccess[]): Promise<GoogleAuthCode> {
   GoogleSignin.configure({
     webClientId: googleWebClientId(),
     offlineAccess: true,
     forceCodeForRefreshToken: true,
     accountName: GoogleSignin.getCurrentUser()?.user.email,
-    scopes: [...SCOPES, ...access.map((extra) => EXTRA_SCOPES[extra])],
+    scopes: access.flatMap((one) => ACCESS_SCOPES[one]),
   });
   configured = false;
   try {

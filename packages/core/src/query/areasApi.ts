@@ -225,7 +225,7 @@ export interface InsurancePolicy extends InsurancePolicyInput {
  * fills only the empty ones.
  */
 export interface HouseInput {
-  /** One line: "9 Example Close, Wokingham". A new address starts a drawing. */
+  /** One line: "12 Example Street, Exampletown". A new address starts a drawing. */
   address: string | null;
   postcode: string | null;
   propertyType: string | null;

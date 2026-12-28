@@ -27,6 +27,18 @@ export function keepHelpOnPhone(queryClient: QueryClient): void {
   });
 }
 
+/** Deletes the copies, when the member signs out. */
+export function forgetHelpOnPhone(): void {
+  for (const { fileName } of KEPT) {
+    try {
+      const file = new File(Paths.document, fileName);
+      if (file.exists) file.delete();
+    } catch (error) {
+      console.warn('Could not delete a copy kept on the phone', error);
+    }
+  }
+}
+
 async function restore(queryClient: QueryClient, key: QueryKey, file: File): Promise<void> {
   try {
     if (!file.exists) return;

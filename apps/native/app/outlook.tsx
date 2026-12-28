@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useAuth, useConnectOutlook } from '@meals_client/core';
+import { useAuth, useConnectOutlook, useHouseholdStatus } from '@meals_client/core';
 import { messageOf } from '../components/profile/messageOf';
 import { AppText, Button, LoadingState, Screen } from '../components/ui';
 import { hestia } from '../theme/hestia';
@@ -15,16 +15,18 @@ export default function OutlookScreen() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const connectOutlook = useConnectOutlook();
+  const household = useHouseholdStatus(!!user);
+  const back = household.data?.needsWelcome ? '/welcome' : '/household';
   const [failure, setFailure] = useState<string | null>(null);
 
   // A code works once, and React can run an effect twice.
   const sent = useRef(false);
 
   useEffect(() => {
-    if (loading || !user || sent.current) return;
+    if (loading || !user || household.isLoading || sent.current) return;
     sent.current = true;
     if (error === 'access_denied') {
-      router.replace('/household');
+      router.replace(back);
       return;
     }
     if (!code || !state) {
@@ -33,9 +35,9 @@ export default function OutlookScreen() {
     }
     connectOutlook
       .mutateAsync({ code, state })
-      .then(() => router.replace('/household'))
+      .then(() => router.replace(back))
       .catch((e) => setFailure(messageOf(e, 'Could not connect your inbox. Please try again.')));
-  }, [loading, user, code, state, error, connectOutlook, router]);
+  }, [loading, user, household.isLoading, back, code, state, error, connectOutlook, router]);
 
   return (
     <Screen>
@@ -44,7 +46,7 @@ export default function OutlookScreen() {
         {failure ? (
           <>
             <AppText variant="caption" style={styles.message}>{failure}</AppText>
-            <Button label="Go to Household" variant="secondary" onPress={() => router.replace('/household')} />
+            <Button label="Go back" variant="secondary" onPress={() => router.replace(back)} />
           </>
         ) : (
           <LoadingState />

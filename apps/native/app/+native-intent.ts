@@ -33,10 +33,6 @@ export function redirectSystemPath({
     // Defensive: never let a parse failure here break ordinary deep-link routing.
     return path;
   }
-  // `grub://join/<uuid>` (and the future https app link) needs no rewrite: it
-  // falls through here unchanged and expo-router resolves /join/<uuid> to the
-  // app/join/[uuid].tsx route. See DEEPLINKS.md for the full link inventory and
-  // the decision that no offline-consent CALLBACK deep link is needed (native
-  // sign-in reconnect supersedes it).
+  // Other links, for example `grub://join/<code>`, need no rewrite. DEEPLINKS.md lists them.
   return path;
 }

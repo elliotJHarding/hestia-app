@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth, useHouse, useHouseholdMembers, useTodos } from '@meals_client/core';
+import { useAuth, useHouse, useHouseholdMembers, useHouseholdStatus, useTodos } from '@meals_client/core';
 import { useAreas } from '../../components/hestia/areas';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
@@ -26,6 +26,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const areas = useAreas();
+  const agentReady = useHouseholdStatus().data?.agentReady !== false;
   const discoverySuggestion = useDiscoverySuggestion();
   const { data: house } = useHouse();
   const { data: todos } = useTodos();
@@ -45,12 +46,12 @@ export default function HomeScreen() {
             <HText accessibilityRole="header" style={styles.title}>Home</HText>
             <Pressable
               accessibilityRole="link"
-              onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+              onPress={() => router.push(agentReady ? { pathname: '/chat/[id]', params: { id: 'new' } } : '/agent')}
               style={styles.agentLine}
             >
               <FlameMark size={14} filled={false} />
               <HText style={styles.agentText}>
-                {user?.givenName ? `Hi ${user.givenName}. ` : ''}Ask Hestia anything
+                {user?.givenName ? `Hi ${user.givenName}. ` : ''}{agentReady ? 'Ask Hestia anything' : 'Connect your agent to start'}
               </HText>
             </Pressable>
           </View>

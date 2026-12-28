@@ -195,3 +195,21 @@ export type { Question, QuestionKind, QuestionsApi, QuestionStatus, QuickAnswer 
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';
 export type { DiscoveryApi, DiscoveryStatus, DiscoveryStep, DiscoveryStepStatus } from './discoveryApi';
+export {
+  useAcceptInvite,
+  useFinishWelcome,
+  useHouseholdStatus,
+  useInvitePreview,
+  useInviteToHousehold,
+  useOpenHousehold,
+} from './useHousehold';
+export {
+  useAgentConnection,
+  useAgentKeys,
+  useCheckAgent,
+  useDisconnectAgent,
+  useSaveAgentAddress,
+  useStartAgentPairing,
+} from './useAgent';
+export type { AgentApi, AgentCheck, AgentCheckResult, AgentConnection, AgentKeys, AgentPairing, AgentState } from './agentApi';
+export type { HouseholdApi, HouseholdStatus, InviteLink, InvitePreview } from './householdApi';

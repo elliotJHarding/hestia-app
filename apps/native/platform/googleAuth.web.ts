@@ -9,26 +9,25 @@ import { storeTokenPair } from './tokenStore';
  * /auth/login/authcode exchanges it once, for identity and the offline grant. The app
  * sends X-Client-Type mobile on the web too, so the server answers with a JWT pair, as
  * it does for the phone app.
- *
- * The scopes match the server's GoogleAuthService.SCOPES, plus openid/email/profile for the
- * id_token, so the stored grant is the same as the phone app's.
  */
-const SCOPES = [
-  'openid',
-  'email',
-  'profile',
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/cloud-platform',
-  'https://www.googleapis.com/auth/generative-language.retriever',
-];
+const IDENTITY_SCOPES = ['openid', 'email', 'profile'];
 
-/** Consents that a member adds after the sign-in. */
-const EXTRA_SCOPES = {
-  mail: 'https://www.googleapis.com/auth/gmail.readonly',
-  calendar: 'https://www.googleapis.com/auth/calendar.events',
+/**
+ * What Hestia asks for after the sign-in, each when the member first needs it. A sign-in asks only who they are.
+ * receipts: Meals reads a receipt with Google's AI, in the member's name. calendarRead: see events. calendar: also
+ * change them.
+ */
+const ACCESS_SCOPES = {
+  mail: ['https://www.googleapis.com/auth/gmail.readonly'],
+  calendarRead: ['https://www.googleapis.com/auth/calendar.readonly'],
+  calendar: ['https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/calendar.events'],
+  receipts: [
+    'https://www.googleapis.com/auth/cloud-platform',
+    'https://www.googleapis.com/auth/generative-language.retriever',
+  ],
 };
 
-export type ExtraAccess = keyof typeof EXTRA_SCOPES;
+export type GoogleAccess = keyof typeof ACCESS_SCOPES;
 
 const GIS_SCRIPT = 'https://accounts.google.com/gsi/client';
 
@@ -122,7 +121,7 @@ let signedInEmail: string | undefined;
 
 /** Signs in with Google and stores the server's JWT pair. */
 export async function signInAndAuthorise(apiClient: ApiClientConfig): Promise<string> {
-  const authCode = await requestCode(SCOPES);
+  const authCode = await requestCode(IDENTITY_SCOPES);
   const { data } = await apiClient.axiosInstance.post<LoginResponse>(`${apiClient.baseUrl}/auth/login/authcode`, {
     authCode,
   });
@@ -139,11 +138,11 @@ export const canConnectGoogle = true;
 
 /**
  * Asks Google for more access. The new grant replaces the old one, so name all the access that the member's grant
- * must have: also what they connected before. prompt "consent" makes Google send a new refresh token for the whole
+ * must have: useGoogleAccess does that. prompt "consent" makes Google send a new refresh token for the whole
  * grant: without it, the server keeps the old one, which has fewer scopes.
  */
-export async function requestAuthCode(access: ExtraAccess[]): Promise<GoogleAuthCode> {
-  const scopes = [...SCOPES, ...access.map((extra) => EXTRA_SCOPES[extra])];
+export async function requestAuthCode(access: GoogleAccess[]): Promise<GoogleAuthCode> {
+  const scopes = [...IDENTITY_SCOPES, ...access.flatMap((one) => ACCESS_SCOPES[one])];
   const authCode = await requestCode(scopes, { prompt: 'consent', login_hint: signedInEmail });
   return { authCode, codeFlow: 'WEB_POPUP' };
 }

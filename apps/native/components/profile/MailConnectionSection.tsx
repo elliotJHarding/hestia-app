@@ -1,23 +1,20 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  useCalendarManagement,
-  useConnectMail,
   useDisconnectMail,
   useMailAccessLog,
   useMailConnection,
   useMailTriages,
   useMailWatch,
   useSetMailWatch,
-  useStartOutlookConsent,
   type MailAccess,
   type MailTriage,
 } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
-import { canConnectGoogle, requestAuthCode, SignInCancelledError } from '../../platform/googleAuth';
-import { openConsentPage, outlookReturnTo } from '../../platform/outlookConsent';
+import { canConnectGoogle } from '../../platform/googleAuth';
 import { AppText } from '../ui';
 import { messageOf } from './messageOf';
+import { useConnectInbox } from './useConnectInbox';
 import { RowAction, SettingsBlock, SettingsRow, SettingsSection } from './SettingsList';
 
 const RECENT_ACCESS = 10;
@@ -35,39 +32,13 @@ export function MailConnectionSection() {
   const { data: watch } = useMailWatch(connected);
   const { data: triages = [] } = useMailTriages(connected);
   const accessLost = watch?.accessLost === true;
-  const managesCalendar = useCalendarManagement().data?.managed === true;
   const setWatch = useSetMailWatch();
   const usesOutlook = connection?.provider === 'OUTLOOK';
-  const connectMail = useConnectMail();
-  const startOutlookConsent = useStartOutlookConsent();
+  const inbox = useConnectInbox();
   const disconnectMail = useDisconnectMail();
 
-  const [asking, setAsking] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const onConnect = async () => {
-    setError(null);
-    setAsking(true);
-    try {
-      await connectMail.mutateAsync(await requestAuthCode(managesCalendar ? ['mail', 'calendar'] : ['mail']));
-    } catch (e) {
-      if (!(e instanceof SignInCancelledError)) {
-        setError(messageOf(e, 'Could not connect your inbox. Please try again.'));
-      }
-    } finally {
-      setAsking(false);
-    }
-  };
-
-  const onConnectOutlook = async () => {
-    setError(null);
-    try {
-      await openConsentPage(await startOutlookConsent.mutateAsync(outlookReturnTo));
-    } catch (e) {
-      setError(messageOf(e, 'Could not open the Microsoft sign-in. Please try again.'));
-    }
-  };
 
   const onSetWatch = async (on: boolean) => {
     setError(null);
@@ -90,7 +61,7 @@ export function MailConnectionSection() {
 
   return (
     <>
-      <SettingsSection label="Email" hint={error ?? (connected ? undefined : CONNECT_HINT)}>
+      <SettingsSection label="Email" hint={error ?? inbox.error ?? (connected ? undefined : CONNECT_HINT)}>
         <SettingsRow
           title={usesOutlook ? 'Outlook' : 'Gmail'}
           detail={
@@ -108,9 +79,9 @@ export function MailConnectionSection() {
                 <RowAction label="Disconnect" variant="text" onPress={() => setConfirmDisconnect(true)} />
               )
             ) : usesOutlook ? (
-              <RowAction label="Connect" onPress={onConnectOutlook} loading={startOutlookConsent.isPending} />
+              <RowAction label="Connect" onPress={inbox.connectOutlook} loading={inbox.connectingOutlook} />
             ) : connection && canConnectGoogle ? (
-              <RowAction label="Connect" onPress={onConnect} loading={asking || connectMail.isPending} />
+              <RowAction label="Connect" onPress={inbox.connectGmail} loading={inbox.connectingGmail} />
             ) : null
           }
         />
@@ -118,7 +89,7 @@ export function MailConnectionSection() {
           <SettingsRow
             title="Outlook"
             detail="Outlook.com, Hotmail or Live"
-            trailing={<RowAction label="Connect" onPress={onConnectOutlook} loading={startOutlookConsent.isPending} />}
+            trailing={<RowAction label="Connect" onPress={inbox.connectOutlook} loading={inbox.connectingOutlook} />}
           />
         ) : null}
         {connected && watch ? (

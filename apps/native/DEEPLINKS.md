@@ -7,9 +7,9 @@ How `grub://` links reach a screen, what works today, and the decisions taken.
 expo-router owns linking. It derives the `grub://` URL prefix from `app.json`'s
 `"scheme": "grub"`, so there is **no** manual `linking` / `prefixes` /
 `getStateFromPath` config anywhere (none in `app.json` or an `app.config.js`).
-Routes are filesystem-routed under `app/`, so a file at `app/join/[uuid].tsx`
-auto-creates both the in-app route `/join/:uuid` and the external deep link
-`grub://join/<uuid>`.
+Routes are filesystem-routed under `app/`, so a file at `app/join/[code].tsx`
+auto-creates both the in-app route `/join/:code` and the external deep link
+`grub://join/<code>`.
 
 `app/+native-intent.ts` (`redirectSystemPath`) is the single interception point
 for every incoming system URL, cold-start and warm. It only rewrites the
@@ -18,23 +18,21 @@ expo-share-intent `dataUrl=<shareExtensionKey>` URL to `/share`; everything else
 
 Cold start (app launched by the link) is handled by expo-router automatically:
 it runs `redirectSystemPath` for the launch URL with `initial: true` and mounts
-the matched route. The only join-specific cold-start concern is auth timing —
-`useAuth().loading` is true until `whoAmI` resolves, so the join screen waits
-for `loading === false` before deciding authenticated-vs-resume, and the
-AuthGate likewise suppresses navigation while loading.
+the matched route. `useAuth().loading` is true until `whoAmI` resolves, so the join screen and the
+AuthGate both wait for `loading === false`.
 
 ## Links that work now (scheme-based, in-repo)
 
 | Link | Route | Behaviour |
 |---|---|---|
-| `grub://join/<uuid>` | `app/join/[uuid].tsx` | Joins the family group identified by `<uuid>` via the core `useJoinFamilyGroup` mutation, then routes to the Profile tab. If signed out, the uuid is parked (`platform/pendingJoin.ts`), the AuthGate sends the user to `/login`, and after sign-in the AuthGate resumes by routing back to `/join/<uuid>` so the invite is honoured rather than dropped. A once-only ref guards the mutation. Missing/invalid uuid shows an error with a route back. |
+| `grub://join/<code>` | `app/join/[code].tsx` | An invite to a household. The link that members send is `https://<the web app>/join/<code>`, and it opens the same screen in the browser. The screen works with no sign-in: it says who invites, and to what. The person signs in there and accepts with a button. A code works once, for 7 days. |
 | `grub://outlook?code=…&state=…` | `app/outlook.tsx` | The return from Microsoft's consent page, through the server's `/mail/outlook/callback`. The screen sends the code to the server as the signed-in member, then opens Household. The server refuses a code that another member asked for, so a caught or forwarded link gives nothing. On the web, the same screen is `/outlook`. |
 | `grub://share` (via `dataUrl=` redirect) | `app/share.tsx` | Receipt ingestion from the OS share sheet. Pre-existing; delivered by the expo-share-intent ACTION_SEND filters. |
 
 Manual test once the dev/standalone build is installed:
 
 ```
-npx uri-scheme open "grub://join/REPLACE-WITH-A-REAL-UUID" --android   # or --ios
+npx uri-scheme open "grub://join/REPLACE-WITH-A-REAL-CODE" --android   # or --ios
 ```
 
 ## Offline-consent callback: NOT NEEDED (superseded)
@@ -48,34 +46,15 @@ code. Evidence:
   component reads `searchParams.get('code')` and calls
   `useLinkCalendar().mutateAsync(code)`. That open-consent-then-receive-the-code
   dance is a web/DOM seam.
-- Native has no such seam. `components/profile/GoogleConnectionSection.tsx`
-  `onReconnect()` does **not** open a browser or wait for a redirected `?code=`.
-  It calls `credentialProvider.obtainCredential()` then invalidates the calendar
-  queries (`queryKeys.calendar.authorized`, `queryKeys.calendar.list`).
-- `obtainCredential` resolves to `signInAndAuthorise` (`platform/nativePlatform.ts`
-  → `platform/googleAuth.ts`), which runs `GoogleSignin.signIn()` with
-  `offlineAccess: true` and the calendar + Gemini scopes, then POSTs `/auth/login`
-  with `{ token: idToken, authCode: serverAuthCode }`. The server exchanges the
-  serverAuthCode for the offline refresh token. So the offline grant the nightly
-  sweep / `invalid_grant` re-auth needs is re-established **inline** from the
-  sign-in response — no OAuth redirect URI, no `code` query param, no callback
-  route on the device.
-- The login screen already requests these scopes at first sign-in, and
-  `platform/reauth.ts` surfaces `'offline-invalid'` by routing to `/login`, where
-  the same native sign-in reconnects. A second, calendar-link-specific callback
-  would be redundant.
-
-Reconnect path reachability (confirmed): `invalid_grant` / refresh failure →
-axios interceptor calls `signalReauthRequired` → AuthGate's `onReauthRequired`
-subscription routes to `/login`, and the login screen shows the
-`'offline-invalid'` message; alternatively the Profile tab's
-`GoogleConnectionSection` shows "Reconnect Google" whenever
-`useCalendarAuthorized` is false. Both buttons run `obtainCredential`, which
-re-grants offline access. No callback deep link participates.
+- Native has no such seam. `requestAuthCode` (`platform/googleAuth.ts`) asks Google for the calendar, the inbox or
+  the receipt access when the member connects it, and gets the serverAuthCode inline. The app sends that code to the
+  server. The sign-in itself asks only who the member is.
+- A new Google grant replaces the old one. `components/profile/useGoogleAccess.ts` therefore names all the access that
+  the member uses.
 
 ## HTTPS universal / app links — Phase 8, external
 
-Supporting `https://grubplanner.co.uk/join/<uuid>` (so the same link works in a
+Supporting `https://grubplanner.co.uk/join/<code>` (so the same link works in a
 browser AND opens the app) needs more than the scheme, and all of it is
 out-of-band — it requires control of the domain plus real signing identities,
 none of which exist in-repo yet:
@@ -93,7 +72,7 @@ none of which exist in-repo yet:
   Blocked on the release keystore fingerprint.
 
 In expo-router the https origins are added as link prefixes; the route tree
-(`app/join/[uuid].tsx`) is unchanged, so the in-app handling above is already
+(`app/join/[code].tsx`) is unchanged, so the in-app handling above is already
 ready for them.
 
 ## Removed: dead Android intent filter

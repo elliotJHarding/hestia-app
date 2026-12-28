@@ -21,7 +21,7 @@ export const housePolicies = (policies: InsurancePolicy[] | undefined) =>
 export const homeLoanOf = (bills: Bill[] | undefined) =>
   bills?.find((bill) => bill.kind === 'MORTGAGE') ?? bills?.find((bill) => bill.kind === 'RENT') ?? null;
 
-/** "9 Example Close, Wokingham · 3 bedrooms · 92 m²". */
+/** "12 Example Street, Exampletown · 3 bedrooms · 92 m²". */
 export function houseLine(house: House): string {
   return [
     house.address,

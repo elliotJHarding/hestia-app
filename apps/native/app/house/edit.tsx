@@ -108,7 +108,7 @@ function HouseForm({ house }: { house: House | null }) {
       saving={save.isPending}
       error={error}
     >
-      <TextField label="Address" value={address} onChangeText={setAddress} placeholder="9 Example Close, Wokingham" />
+      <TextField label="Address" value={address} onChangeText={setAddress} />
       <HText style={styles.hint}>
         With a new address, Hestia draws the house from Google Street View.
       </HText>

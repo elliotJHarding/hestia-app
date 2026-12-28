@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import {
   isDiscoveryRunning,
   useDiscoveryStatus,
+  useHouseholdStatus,
   useStartDiscovery,
   type DiscoveryStep,
 } from '@meals_client/core';
@@ -12,12 +13,16 @@ import { HText } from './Text';
 import { hestia } from '../../theme/hestia';
 
 /**
- * The discovery card on Home: Hestia fills the household's areas from the member's inbox, one area at a time.
+ * The discovery card on Home. With no agent, nothing in Hestia can think, so the card first asks for one. Then Hestia fills the household's areas from the member's inbox, one area at a time.
  * It offers a discovery until the member starts one, shows each area's progress while the run works, and offers
  * to try again when an area could not finish. Returns null when there is nothing to show.
  */
 export function useDiscoverySuggestion(): JSX.Element | null {
   const status = useDiscoveryStatus();
+  const agentReady = useHouseholdStatus().data?.agentReady !== false;
+  if (!agentReady) {
+    return <ConnectAgentCard />;
+  }
   if (!status.data) {
     return null;
   }
@@ -32,6 +37,16 @@ export function useDiscoverySuggestion(): JSX.Element | null {
   return failed.length > 0 ? <RetryCard failed={failed} /> : null;
 }
 
+function ConnectAgentCard() {
+  const router = useRouter();
+  return (
+    <Card title="Connect your agent">
+      <HText style={styles.text}>Hestia needs it to answer you and to fill things in.</HText>
+      <ActionButton label="Connect" onPress={() => router.push('/agent')} />
+    </Card>
+  );
+}
+
 function OfferCard({ inboxConnected }: { inboxConnected: boolean }) {
   const router = useRouter();
   return (
@@ -44,7 +59,16 @@ function OfferCard({ inboxConnected }: { inboxConnected: boolean }) {
       {inboxConnected ? (
         <StartButton label="Look through my inbox" />
       ) : (
-        <ActionButton label="Connect your inbox" onPress={() => router.push('/household')} />
+        <>
+          <ActionButton label="Connect your inbox" onPress={() => router.push('/household')} />
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}
+            style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+          >
+            <HText style={styles.linkLabel}>Or tell Hestia about your home</HText>
+          </Pressable>
+        </>
       )}
     </Card>
   );
@@ -174,5 +198,7 @@ const styles = StyleSheet.create({
     backgroundColor: hestia.colors.ember,
   },
   actionLabel: { fontFamily: hestia.fonts.bold, fontSize: 14, color: hestia.colors.surface },
+  link: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+  linkLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberDeep },
   pressed: { opacity: 0.7 },
 });
