@@ -23,19 +23,19 @@ export function AgentSection() {
       />
       {agent.state === 'NONE' ? null : sure ? (
         <SettingsBlock>
-          <AppText variant="body">Hestia won’t be able to answer anyone here until you connect an agent again.</AppText>
+          <AppText variant="body">Chat won’t work for your household until you connect an agent again.</AppText>
           <RowAction
-            label="Disconnect it"
+            label="Disconnect agent"
             variant="ember"
             loading={disconnect.isPending}
             onPress={() => disconnect.mutate(undefined, { onSettled: () => setSure(false) })}
           />
-          <RowAction label="Keep it" variant="text" onPress={() => setSure(false)} />
+          <RowAction label="Cancel" variant="text" onPress={() => setSure(false)} />
         </SettingsBlock>
       ) : (
         <SettingsRow
-          title="Disconnect your agent"
-          detail="Its keys stop working straight away. Connect it again to get new ones."
+          title="Disconnect agent"
+          detail="This revokes its access to Hestia."
           trailing={<RowAction label="Disconnect" variant="ember" onPress={() => setSure(true)} />}
         />
       )}
@@ -46,16 +46,16 @@ export function AgentSection() {
 function detailOf({ state, address, problem }: AgentConnection): string {
   switch (state) {
     case 'NONE':
-      return 'Hestia needs one to answer you. It can run anywhere.';
+      return 'Not connected';
     case 'WAITING':
-      return 'Waiting for it to use the code.';
+      return 'Waiting for your agent';
     case 'SETTING_UP':
-      return 'It has its keys. Waiting for its address.';
+      return 'Waiting for its address';
     case 'CHECKING':
-      return 'Testing the connection…';
+      return 'Testing connection…';
     case 'FAILED':
-      return problem ?? 'Something isn’t right with the connection.';
+      return problem ?? 'Connection failed';
     case 'CONNECTED':
-      return `Connected${address ? ` at ${new URL(address).host}` : ''}.`;
+      return `Connected${address ? ` to ${new URL(address).host}` : ''}`;
   }
 }

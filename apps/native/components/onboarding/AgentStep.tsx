@@ -75,19 +75,19 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
   if (agent.state === 'CONNECTED') {
     return (
       <StepScreen
-        title="Your agent is connected"
+        title="Agent connected"
         actions={
           <>
             <Button label={doneLabel} onPress={onNext} />
             {manage ? <TextButton label="Test again" onPress={() => checkAgain.mutate()} disabled={checkAgain.isPending} /> : null}
-            {manage ? <TextButton label="Give it new keys" onPress={startAgain} disabled={pairing.isPending} /> : null}
+            {manage ? <TextButton label="Create new keys" onPress={startAgain} disabled={pairing.isPending} /> : null}
           </>
         }
       >
         <Checks checks={agent.checks} />
         <StepError>{errorText}</StepError>
         <HText style={styles.note}>
-          One thing Hestia can’t test: what your agent can do on its own computer. Make sure its Hestia chats only get Hestia’s tools.
+          Hestia can’t check your agent’s own permissions. Limit its Hestia chats to Hestia’s tools.
         </HText>
       </StepScreen>
     );
@@ -95,7 +95,7 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
 
   if (agent.state === 'CHECKING') {
     return (
-      <StepScreen title="Testing the connection" intro="This can take a few minutes." onSkip={onNext} skipLabel={skipLabel}>
+      <StepScreen title="Testing connection" intro="This may take a few minutes." onSkip={onNext} skipLabel={skipLabel}>
         <Checks checks={agent.checks} />
       </StepScreen>
     );
@@ -104,14 +104,14 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
   if (agent.state === 'FAILED') {
     return (
       <StepScreen
-        title="Not quite there"
+        title="Connection failed"
         intro={agent.problem ?? undefined}
         onSkip={onNext}
         skipLabel={skipLabel}
         actions={
           <>
             <Button label="Test again" onPress={() => checkAgain.mutate()} loading={checkAgain.isPending} />
-            <TextButton label="Start again with new keys" onPress={startAgain} disabled={pairing.isPending} />
+            <TextButton label="Create new keys" onPress={startAgain} disabled={pairing.isPending} />
           </>
         }
       >
@@ -125,11 +125,11 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
   if (agent.state === 'SETTING_UP') {
     return (
       <StepScreen
-        title={keys.data ? 'Set it up by hand' : 'Your agent has its keys'}
-        intro={keys.data ? 'Copy these now, as they won’t show again.' : 'It’ll send its address next. You can also type it here.'}
+        title={keys.data ? 'Manual setup' : 'Waiting for your agent’s address'}
+        intro={keys.data ? 'Copy these now. They won’t be shown again.' : 'Your agent should send this automatically. You can also enter it here.'}
         onSkip={onNext}
         skipLabel={skipLabel}
-        actions={<TextButton label="Start again with new keys" onPress={startAgain} disabled={pairing.isPending} />}
+        actions={<TextButton label="Create new keys" onPress={startAgain} disabled={pairing.isPending} />}
       >
         {keys.data ? <Keys keys={keys.data} setupUrl={pairing.data?.setupUrl} /> : null}
         <AddressField initial="" />
@@ -143,10 +143,10 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
     return (
       <StepScreen
         title="Waiting for your agent"
-        intro="It has an hour to use the code you sent it."
+        intro="The pairing code is valid for one hour."
         onSkip={onNext}
         skipLabel={skipLabel}
-        actions={<TextButton label="Send it a new message" onPress={startAgain} disabled={pairing.isPending} />}
+        actions={<TextButton label="Create a new message" onPress={startAgain} disabled={pairing.isPending} />}
       />
     );
   }
@@ -156,17 +156,17 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
   return (
     <StepScreen
       title="Connect your agent"
-      intro="Hestia works through your own agent, wherever it runs. Send it this and it’ll set itself up."
+      intro="Hestia uses your own AI agent. Send it this message to set up the connection."
       onSkip={onNext}
       skipLabel={skipLabel}
       actions={
         message ? (
           <>
             <Button label={PASS_ON_LABEL} onPress={() => void onPassOn(message)} />
-            <TextButton label="Set it up by hand" onPress={() => keys.mutate(pairing.data!.code)} disabled={keys.isPending} />
+            <TextButton label="Set up manually" onPress={() => keys.mutate(pairing.data!.code)} disabled={keys.isPending} />
           </>
         ) : (
-          <Button label="Make a new message" onPress={startAgain} loading={pairing.isPending} />
+          <Button label="Create a new message" onPress={startAgain} loading={pairing.isPending} />
         )
       }
     >
@@ -181,16 +181,16 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
           </View>
         </>
       ) : null}
-      <StepError>{notCopied ? 'That didn’t copy. Press and hold the message to copy it.' : errorText}</StepError>
+      <StepError>{notCopied ? 'Couldn’t copy. Press and hold the message to copy it.' : errorText}</StepError>
     </StepScreen>
   );
 }
 
 const CHECK_LABEL: Record<AgentCheck, string> = {
-  ADDRESS: 'Hestia can reach it',
-  KEY: 'It turns strangers away',
-  CONTROL_PAGE: 'Its control page is private',
-  REPLY: 'It answers, using Hestia’s tools',
+  ADDRESS: 'Agent reachable',
+  KEY: 'Access key required',
+  CONTROL_PAGE: 'Control page not public',
+  REPLY: 'Hestia tools working',
 };
 
 function Checks({ checks }: { checks: AgentCheckResult[] }) {
@@ -220,9 +220,9 @@ function Checks({ checks }: { checks: AgentCheckResult[] }) {
 function Keys({ keys, setupUrl }: { keys: AgentKeys; setupUrl?: string }) {
   return (
     <Card label="Keys for your agent">
-      <Fact name="Hestia’s tools">{keys.toolsUrl}</Fact>
-      <Fact name="Token for the tools">{keys.toolsToken}</Fact>
-      <Fact name="Key that Hestia will send">{keys.hestiaKey}</Fact>
+      <Fact name="Tools URL">{keys.toolsUrl}</Fact>
+      <Fact name="Tools token">{keys.toolsToken}</Fact>
+      <Fact name="Hestia access key">{keys.hestiaKey}</Fact>
       {setupUrl ? <Fact name="Instructions">{setupUrl}</Fact> : null}
     </Card>
   );
@@ -243,7 +243,7 @@ function AddressField({ initial }: { initial: string }) {
   return (
     <View style={styles.address}>
       <TextField
-        label="Your agent’s address"
+        label="Agent address"
         placeholder="https://my-agent.example.com/a2a/v1"
         value={address}
         onChangeText={setAddress}
@@ -252,7 +252,7 @@ function AddressField({ initial }: { initial: string }) {
         keyboardType="url"
       />
       <Button
-        label="Test this address"
+        label="Test connection"
         variant="secondary"
         onPress={() => save.mutate(address.trim())}
         loading={save.isPending}

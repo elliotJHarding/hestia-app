@@ -41,7 +41,7 @@ function ConnectAgentCard() {
   const router = useRouter();
   return (
     <Card title="Connect your agent">
-      <HText style={styles.text}>Hestia needs it to answer you and to fill things in.</HText>
+      <HText style={styles.text}>Hestia needs an AI agent to chat and fill in your areas.</HText>
       <ActionButton label="Connect" onPress={() => router.push('/agent')} />
     </Card>
   );
