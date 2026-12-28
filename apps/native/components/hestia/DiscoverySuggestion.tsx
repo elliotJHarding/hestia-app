@@ -60,7 +60,7 @@ function OfferCard({ inboxConnected }: { inboxConnected: boolean }) {
         <StartButton label="Look through my inbox" />
       ) : (
         <>
-          <ActionButton label="Connect your inbox" onPress={() => router.push('/household')} />
+          <ActionButton label="Connect your inbox" onPress={() => router.push('/household/inbox')} />
           <Pressable
             accessibilityRole="link"
             onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new' } })}

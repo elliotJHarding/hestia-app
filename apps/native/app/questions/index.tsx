@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useQuestions, type Question } from '@meals_client/core';
 import { answeredBy } from '../../components/questions/questions';
-import { QuestionsShell } from '../../components/questions/QuestionsShell';
+import { DetailScreen } from '../../components/hestia/DetailScreen';
 import { Card, Row } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
 
@@ -10,7 +10,7 @@ export default function QuestionsScreen() {
   const router = useRouter();
   const { data: questions = [], isError } = useQuestions();
   return (
-    <QuestionsShell title="What Hestia asked" home="/household">
+    <DetailScreen title="What Hestia asked" home="/household">
       {isError ? <HText>Could not load the questions.</HText> : null}
       {questions.length > 0 ? (
         <Card label="Questions">
@@ -24,7 +24,7 @@ export default function QuestionsScreen() {
           ))}
         </Card>
       ) : null}
-    </QuestionsShell>
+    </DetailScreen>
   );
 }
 

@@ -83,6 +83,15 @@ export function CalendarIcon({ size = 22, color = hestiaColors.ink }: IconProps)
   );
 }
 
+export function MailIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={3.5} y={5.5} width={17} height={13} rx={2} stroke={color} {...line} />
+      <Path d="M4 7.5l8 6 8-6" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
 export function MealsIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

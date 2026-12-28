@@ -16,7 +16,7 @@ export default function OutlookScreen() {
   const router = useRouter();
   const connectOutlook = useConnectOutlook();
   const household = useHouseholdStatus(!!user);
-  const back = household.data?.needsWelcome ? '/welcome' : '/household';
+  const back = household.data?.needsWelcome ? '/welcome' : '/household/inbox';
   const [failure, setFailure] = useState<string | null>(null);
 
   // A code works once, and React can run an effect twice.

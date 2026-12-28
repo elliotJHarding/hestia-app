@@ -3,11 +3,11 @@ import { useRouter, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { contentColumn, hestia } from '../../theme/hestia';
-import { BackIcon } from '../hestia/icons';
-import { HText } from '../hestia/Text';
+import { BackIcon } from './icons';
+import { HText } from './Text';
 
-/** A question screen: a way back, a title, and a scrolling column. home is where Back goes after a page reload. */
-export function QuestionsShell({ title, home, children }: { title: string; home: Href; children: ReactNode }) {
+/** A screen that opens from a row: a way back, a title, and a scrolling column. home is where Back goes after a page reload. */
+export function DetailScreen({ title, home, children }: { title: string; home: Href; children: ReactNode }) {
   const router = useRouter();
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>

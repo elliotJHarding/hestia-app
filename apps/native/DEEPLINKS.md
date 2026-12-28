@@ -26,7 +26,7 @@ AuthGate both wait for `loading === false`.
 | Link | Route | Behaviour |
 |---|---|---|
 | `grub://join/<code>` | `app/join/[code].tsx` | An invite to a household. The link that members send is `https://<the web app>/join/<code>`, and it opens the same screen in the browser. The screen works with no sign-in: it says who invites, and to what. The person signs in there and accepts with a button. A code works once, for 7 days. |
-| `grub://outlook?code=…&state=…` | `app/outlook.tsx` | The return from Microsoft's consent page, through the server's `/mail/outlook/callback`. The screen sends the code to the server as the signed-in member, then opens Household. The server refuses a code that another member asked for, so a caught or forwarded link gives nothing. On the web, the same screen is `/outlook`. |
+| `grub://outlook?code=…&state=…` | `app/outlook.tsx` | The return from Microsoft's consent page, through the server's `/mail/outlook/callback`. The screen sends the code to the server as the signed-in member, then opens the inbox screen in Household. The server refuses a code that another member asked for, so a caught or forwarded link gives nothing. On the web, the same screen is `/outlook`. |
 | `grub://share` (via `dataUrl=` redirect) | `app/share.tsx` | Receipt ingestion from the OS share sheet. Pre-existing; delivered by the expo-share-intent ACTION_SEND filters. |
 
 Manual test once the dev/standalone build is installed:

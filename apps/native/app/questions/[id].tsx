@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useQuestions, type Question } from '@meals_client/core';
 import { AnswerForm } from '../../components/questions/AnswerForm';
 import { answeredBy, replyTo } from '../../components/questions/questions';
-import { QuestionsShell } from '../../components/questions/QuestionsShell';
+import { DetailScreen } from '../../components/hestia/DetailScreen';
 import { Card } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
 import { hestia } from '../../theme/hestia';
@@ -16,13 +16,13 @@ export default function QuestionScreen() {
 
   if (!question) {
     return (
-      <QuestionsShell title="Question" home="/">
+      <DetailScreen title="Question" home="/">
         {isLoading ? <ActivityIndicator color={hestia.colors.ember} /> : <HText>Hestia cannot find this question.</HText>}
-      </QuestionsShell>
+      </DetailScreen>
     );
   }
   return (
-    <QuestionsShell title={question.finding ?? question.text} home="/">
+    <DetailScreen title={question.finding ?? question.text} home="/">
       {question.facts.length > 0 ? (
         <Card label="Facts">
           {question.facts.map((fact, index) => (
@@ -35,7 +35,7 @@ export default function QuestionScreen() {
         <HText style={styles.outcome}>{outcomeOf(question)}</HText>
       </View>
       <AnswerForm key={question.answer} question={question} />
-    </QuestionsShell>
+    </DetailScreen>
   );
 }
 

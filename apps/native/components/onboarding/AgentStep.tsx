@@ -4,6 +4,7 @@ import {
   useAgentConnection,
   useAgentKeys,
   useCheckAgent,
+  useDisconnectAgent,
   useSaveAgentAddress,
   useStartAgentPairing,
   type AgentCheck,
@@ -17,6 +18,7 @@ import { CheckIcon } from '../hestia/icons';
 import { messageOf } from '../profile/messageOf';
 import { Button, LoadingState, Screen, TextField } from '../ui';
 import { hestia } from '../../theme/hestia';
+import { DisconnectAgent } from './DisconnectAgent';
 import { StepError, StepScreen, TextButton } from './StepScreen';
 
 interface AgentStepProps {
@@ -24,7 +26,7 @@ interface AgentStepProps {
   onNext: () => void;
   skipLabel?: string;
   doneLabel?: string;
-  /** Offers new tests and new keys for an agent that works. */
+  /** Offers new tests and new keys for an agent that works, and the way to let any agent go. */
   manage?: boolean;
 }
 
@@ -37,6 +39,7 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
   const pairing = useStartAgentPairing();
   const keys = useAgentKeys();
   const checkAgain = useCheckAgent();
+  const disconnect = useDisconnectAgent();
   const [notCopied, setNotCopied] = useState(false);
 
   // The message needs a code, which the server shows once. A screen that opens while the agent still works with an
@@ -56,6 +59,12 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
     startPairing();
   };
 
+  // The member leaves this screen, so it must not make a code for the next agent.
+  const onDisconnect = () => {
+    asked.current = true;
+    disconnect.mutate(undefined, { onSuccess: onNext });
+  };
+
   const onPassOn = async (message: string) => {
     try {
       await passOn(message);
@@ -69,8 +78,10 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
     return <Screen><LoadingState /></Screen>;
   }
 
-  const error = [pairing, keys, checkAgain].find((one) => one.isError)?.error;
+  const error = [pairing, keys, checkAgain, disconnect].find((one) => one.isError)?.error;
   const errorText = error ? messageOf(error, 'That didn’t work. Please try again.') : null;
+
+  const letGo = manage ? <DisconnectAgent onDisconnect={onDisconnect} pending={disconnect.isPending} /> : null;
 
   if (agent.state === 'CONNECTED') {
     return (
@@ -81,6 +92,7 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
             <Button label={doneLabel} onPress={onNext} />
             {manage ? <TextButton label="Test again" onPress={() => checkAgain.mutate()} disabled={checkAgain.isPending} /> : null}
             {manage ? <TextButton label="Create new keys" onPress={startAgain} disabled={pairing.isPending} /> : null}
+            {letGo}
           </>
         }
       >
@@ -95,7 +107,7 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
 
   if (agent.state === 'CHECKING') {
     return (
-      <StepScreen title="Testing connection" intro="This may take a few minutes." onSkip={onNext} skipLabel={skipLabel}>
+      <StepScreen title="Testing connection" intro="This may take a few minutes." onSkip={onNext} skipLabel={skipLabel} actions={letGo}>
         <Checks checks={agent.checks} />
       </StepScreen>
     );
@@ -112,6 +124,7 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
           <>
             <Button label="Test again" onPress={() => checkAgain.mutate()} loading={checkAgain.isPending} />
             <TextButton label="Create new keys" onPress={startAgain} disabled={pairing.isPending} />
+            {letGo}
           </>
         }
       >
@@ -129,7 +142,12 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
         intro={keys.data ? 'Copy these now. They won’t be shown again.' : 'Your agent should send this automatically. You can also enter it here.'}
         onSkip={onNext}
         skipLabel={skipLabel}
-        actions={<TextButton label="Create new keys" onPress={startAgain} disabled={pairing.isPending} />}
+        actions={
+          <>
+            <TextButton label="Create new keys" onPress={startAgain} disabled={pairing.isPending} />
+            {letGo}
+          </>
+        }
       >
         {keys.data ? <Keys keys={keys.data} setupUrl={pairing.data?.setupUrl} /> : null}
         <AddressField initial="" />
@@ -146,7 +164,12 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
         intro="The pairing code is valid for one hour."
         onSkip={onNext}
         skipLabel={skipLabel}
-        actions={<TextButton label="Create a new message" onPress={startAgain} disabled={pairing.isPending} />}
+        actions={
+          <>
+            <TextButton label="Create a new message" onPress={startAgain} disabled={pairing.isPending} />
+            {letGo}
+          </>
+        }
       />
     );
   }
