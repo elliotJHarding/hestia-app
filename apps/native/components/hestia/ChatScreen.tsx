@@ -149,6 +149,21 @@ function MessageView({ message }: { message: ChatMessage }) {
       ) : (
         <HMarkdown>{message.text ?? ''}</HMarkdown>
       )}
+      {rememberedIn(message).map((note) => <Step key={note} text={note} />)}
+    </View>
+  );
+}
+
+/** What Hestia learned from the member stays under the reply. The other steps show only while Hestia works. */
+function rememberedIn({ steps }: ChatMessage): string[] {
+  return (steps ?? []).filter((step) => step.startsWith('Remembered “'));
+}
+
+function Step({ text }: { text: string }) {
+  return (
+    <View style={styles.step}>
+      <CheckIcon size={14} color={hestia.colors.emberDeep} />
+      <HText style={styles.stepText}>{text}</HText>
     </View>
   );
 }
@@ -159,12 +174,7 @@ function Thinking({ steps, activity }: { steps: string[]; activity: string }) {
     <View style={styles.thinking} accessibilityLabel="Hestia is replying">
       <FlameLoader size={30} />
       <View style={styles.steps}>
-        {steps.map((step, index) => (
-          <View key={index} style={styles.step}>
-            <CheckIcon size={14} color={hestia.colors.emberDeep} />
-            <HText style={styles.stepText}>{step}</HText>
-          </View>
-        ))}
+        {steps.map((step, index) => <Step key={index} text={step} />)}
         <HText style={styles.thinkingText}>{activity}…</HText>
       </View>
     </View>

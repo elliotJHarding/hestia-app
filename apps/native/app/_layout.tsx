@@ -181,6 +181,7 @@ function Screens() {
       <Stack.Screen name="todos" />
       <Stack.Screen name="questions" />
       <Stack.Screen name="follow-ups" />
+      <Stack.Screen name="preferences" />
       <Stack.Screen name="household" />
       <Stack.Screen name="areas/[key]" />
       <Stack.Screen name="share" options={{ presentation: 'modal' }} />

@@ -5,6 +5,7 @@ import { useAuth, useHouse, useHouseholdMembers, useHouseholdStatus, useTodos } 
 import { useAreas } from '../../components/hestia/areas';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { BriefCard } from '../../components/review/BriefCard';
+import { SuggestedPreferences } from '../../components/preferences/SuggestedPreferences';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText } from '../../components/hestia/Text';
@@ -73,6 +74,7 @@ export default function HomeScreen() {
           <View style={[styles.section, wide && styles.todoColumn]}>
             <BriefCard />
             <QuestionCard />
+            <SuggestedPreferences />
             <CalendarProposals />
             {discoverySuggestion}
             <View style={styles.todos}>

@@ -196,6 +196,8 @@ export { isWebJobActive, useAskForWebJob, useStopWebJob, useWebJobs } from './us
 export type { WebJob, WebJobs, WebJobsApi, WebJobStatus } from './webJobsApi';
 export { useAnswerFollowUp, useBrief, useCloseBrief, useEndFollowUp, useFollowUps } from './useReview';
 export type { Brief, BriefLine, FollowUp, FollowUpStatus, ReviewApi } from './reviewApi';
+export { useAcceptPreference, useCorrectPreference, usePreferences, useRemovePreference } from './usePreferences';
+export type { Preference, PreferencesApi, PreferenceStatus } from './preferencesApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';
 export type { DiscoveryApi, DiscoveryStatus, DiscoveryStep, DiscoveryStepStatus } from './discoveryApi';

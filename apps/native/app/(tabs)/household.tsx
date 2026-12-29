@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@meals_client/core';
 import { ConnectionsCard } from '../../components/household/ConnectionsCard';
 import { FollowUpsCard } from '../../components/household/FollowUpsCard';
+import { PreferencesCard } from '../../components/household/PreferencesCard';
 import { OpenHouseholdCard } from '../../components/household/OpenHouseholdCard';
 import { PeopleCard } from '../../components/household/PeopleCard';
 import { QuestionsCard } from '../../components/household/QuestionsCard';
@@ -38,6 +39,7 @@ export default function HouseholdScreen() {
         <ConnectionsCard />
         <QuestionsCard />
         <FollowUpsCard />
+        <PreferencesCard />
         <OpenHouseholdCard />
         <Button label="Sign out" variant="secondary" onPress={onSignOut} loading={signingOut} />
       </ScrollView>
