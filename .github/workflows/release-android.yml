@@ -62,12 +62,21 @@ jobs:
       # The native code compiles once for each processor type, which is most of the build. Every phone in the
       # household is arm64-v8a.
       # The Expo template gives Gradle 512 MB of metaspace, which is too little for all the native modules.
+      # The build writes into node_modules, which changes the fingerprint. So the runtime is read before the build, with
+      # the command that the Update Android workflow uses.
       - name: Build the release APK
         working-directory: hestia-app/apps/native
         run: |
+          runtime=$(npx expo-updates runtimeversion:resolve --platform android | jq -er .runtimeVersion)
+          export EXPO_UPDATES_FINGERPRINT_OVERRIDE=$runtime
           npx expo prebuild --platform android --clean --no-install
           (cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
             "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g")
+          built=$(unzip -p android/app/build/outputs/apk/release/app-release.apk assets/fingerprint)
+          if [ "$built" != "$runtime" ]; then
+            echo "::error::The APK has runtime $built, but its updates have $runtime. It would never take an update."
+            exit 1
+          fi
 
       - name: Sign the APK
         run: |
