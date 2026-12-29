@@ -1,6 +1,7 @@
 /** Shows the agent's page to the member, who taps and types in it. */
 import { click } from './asks.js';
 import { openMemberLink } from './memberLink.js';
+import { readPageState } from './pageState.js';
 import { streamPictures } from './pictures.js';
 import { readView, WHOLE_PAGE } from './watchView.js';
 import { choose, clearSecrets, describeFocus, fillLogin, readOrigin } from './focusedField.js';
@@ -9,9 +10,10 @@ import { choose, clearSecrets, describeFocus, fillLogin, readOrigin } from './fo
 export const PICTURE_SCALE = 2;
 const PICTURE_QUALITY = 60;
 const LARGEST_SIDE = 1600;
+const LONGEST_PAGE_TEXT = 4_000;
 
 /**
- * Resolves with 'gave_back', or with the outcome of the member's answer in the chat, or with null when the signal ends
+ * Resolves with 'gave_back', or with { paidAt, text } when the member paid on the phone, or with the outcome of the member's answer in the chat, or with null when the signal ends
  * the view first. `answers` holds the answers that this turn permits, by the type of their message.
  */
 export async function runLiveView({ page, hide, turn, keys, openSocket, signal, answers }) {
@@ -48,6 +50,8 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal, 
       await page.run(fillLogin, origin, username, password);
     },
     choose: ({ index }) => page.runInAll(choose, index),
+    take_page: async () => link.tell({ type: 'page_state', state: await readPageState(page).catch(() => null) }),
+    paid: ({ url, text }) => end({ paidAt: String(url), text: String(text).slice(0, LONGEST_PAGE_TEXT) }),
     give_back: () => end('gave_back'),
     ...Object.fromEntries(Object.entries(answers).map(([type, enter]) =>
       [type, async (message) => end(await enter(message).catch(() => 'failed'))])),

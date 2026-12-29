@@ -1,6 +1,7 @@
 /** Stands in for the Hestia app around the viewer: it opens connections, and it answers the fields that the member taps. */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { handoverHtml } from '@meals_client/live/handover';
 import { openTurn } from '@meals_client/live/protocol';
 
 const SIZE = { width: 390, height: 780 };
@@ -18,11 +19,13 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
   let field = null;
   let turn = null;
   let look = false;
+  let pageState = null;
   await screen.exposeFunction('appGets', async (text) => {
     const message = JSON.parse(text);
     if (message.type === 'loaded') await screen.evaluate(([keys, now, small]) => window.hestia.start(keys, now, small), [pairing, turn, look]);
     if (message.type === 'needs_connection') await screen.evaluate((url) => window.hestia.connect(url), hestia.memberUrl);
     if (message.type === 'field') field = message.field;
+    if (message.type === 'page_state') pageState = message.state;
   });
   await screen.addInitScript(() => {
     window.ReactNativeWebView = { postMessage: (text) => window.appGets(text) };
@@ -89,6 +92,17 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
     },
     /** The site changes its page by itself. */
     changePage: (change) => inAgentPage((page) => page.evaluate(change)),
+    /** Opens the page in the phone's own browser, as the app does: first the handover page, at the site's address. */
+    async openRealPage() {
+      await answer({ type: 'take_page' });
+      const state = await until('page', () => pageState);
+      const own = await (await memberBrowser.newContext()).newPage();
+      const start = `${new URL(state.url).origin}/`;
+      await own.route(start, (route) => route.fulfill({ contentType: 'text/html', body: handoverHtml(state) }));
+      await own.goto(start).catch(() => {});
+      await own.waitForURL(state.url);
+      return own;
+    },
     field: () => field,
     pageIsAt: (path) => inAgentPage((page) => page.waitForURL(`**${path}`, { timeout: 5_000 })),
     giveBack: () => screen.click('#give-back'),

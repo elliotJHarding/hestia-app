@@ -44,7 +44,7 @@ export function JobAsk({ jobId, turn, answer }: { jobId: string; turn: Turn; ans
         <SiteForm origin={turn.origin} fields={CODE_FIELD} submitLabel="Send the code" onSubmit={({ value }) => send({ type: 'code', value })} />
       ) : null}
       {turn.kind === 'approve' ? <Approval turn={turn} onApprove={() => send({ type: 'approve' })} /> : null}
-      {turn.kind ? <Link label="Do it on the page instead" onPress={openPage} /> : <Button label={`Open ${siteOf(turn)}`} onPress={openPage} />}
+      {turn.kind ? <Link label="Do it on the page instead" onPress={openPage} /> : <Button label={turn.pays ? `Pay on ${siteOf(turn)}` : `Open ${siteOf(turn)}`} onPress={openPage} />}
     </View>
   );
 }

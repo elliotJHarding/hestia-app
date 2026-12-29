@@ -23,6 +23,7 @@ export const ASKED_FOR_CODE = 'Asked you for the code';
 export const ENTERED_CODE = 'Entered the code';
 export const askedToPress = (label) => `Asked you about ${quoted(label)}`;
 export const answered = (label) => `Pressed ${quoted(label)} after your OK`;
+export const PAID = 'You finished it on your phone';
 export const GOT_PAGE_BACK = 'Took the page back';
 
 /** Sends the steps in their order, and each repeated one once. A lost step must not stop the job. */

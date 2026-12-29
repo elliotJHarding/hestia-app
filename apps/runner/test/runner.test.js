@@ -332,6 +332,25 @@ test('a member can open the whole page instead, and give it back', async () => {
   assert.match(answer, /gave it back/);
 });
 
+test('the member pays on the real page on their phone, with the same basket', async () => {
+  let answer;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/shop`);
+    await page.goto(`${site.url}/checkout`);
+    answer = await askMember('Please pay £119');
+  };
+  const job = runner.next();
+  assert.equal((await phone.openInChat()).pays, true);
+  const real = await phone.openRealPage();
+  assert.equal(await real.innerText('h2'), 'Pay £119');
+  assert.equal(await real.innerText('#step'), 'pay 8 <b>&');
+  await phone.answer({ type: 'paid', url: `${site.url}/thanks`, text: 'Paid. Reference FE-9' });
+  await job;
+  assert.match(answer, /Do not pay or submit it again.*FE-9/s);
+  assert.equal(hestia.job.steps.at(-1), 'You finished it on your phone');
+  assert.ok(!hestia.seen.some((record) => record.includes('basket=')));
+});
+
 test('a phone cannot approve a turn that asks for something else', async () => {
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);

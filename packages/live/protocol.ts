@@ -26,6 +26,8 @@ export interface Turn {
   /** Only to look: the agent works on, the origin is empty, and the runner ignores every touch. */
   watch?: boolean;
   kind?: AskKind;
+  /** The member pays on this page, and can do that on the real page on their phone. */
+  pays?: boolean;
   /** For `approve`: the words on the one button that the runner will press. */
   button?: string;
   /** For `approve`: the price, the date and so on. The runner found each value on the page. */

@@ -1,5 +1,7 @@
 /** What the viewer page and the app around it say to each other. */
 
+import type { PageState } from './handover';
+
 export interface Field {
   /** `login` is a username and a password together. `choice` is a list. */
   kind: 'login' | 'text' | 'choice';
@@ -18,6 +20,7 @@ export type AppMessage =
   /** Each connection needs a new ticket from hestia-server. */
   | { type: 'needs_connection' }
   | { type: 'field'; field: Field | null }
+  | { type: 'page_state'; state: PageState | null }
   | { type: 'stop' }
   | { type: 'ended' };
 
@@ -28,4 +31,8 @@ export type MemberAnswer =
   /** These three answer a turn of their kind, and end it. */
   | { type: 'sign_in'; username: string; password: string }
   | { type: 'code'; value: string }
-  | { type: 'approve' };
+  | { type: 'approve' }
+  /** Asks for the page itself, to open it on the phone. */
+  | { type: 'take_page' }
+  /** The member paid on the phone. This is what the page showed at the end. */
+  | { type: 'paid'; url: string; text: string };

@@ -3,13 +3,15 @@
  * password manager can fill them. This page has its own JavaScript engine, which decrypts pictures fast enough.
  */
 import { startChannel, toBytes, type Channel, type Pairing, type Turn } from '../protocol';
+import type { PageState } from '../handover';
 import type { AppMessage, Field, MemberAnswer } from '../messages';
 
 type Point = { x: number; y: number };
 type FromRunner =
   | { type: 'ready' } | { type: 'ended' } | { type: 'alive' }
   | { type: 'page'; origin: string; width: number; height: number }
-  | { type: 'field'; field: Field | null };
+  | { type: 'field'; field: Field | null }
+  | { type: 'page_state'; state: PageState | null };
 
 declare global {
   interface Window {
@@ -93,7 +95,7 @@ function receive(message: FromRunner) {
     pageSize = { width: message.width, height: message.height };
     find('site').textContent = message.origin === 'null' ? '' : new URL(message.origin).host.replace(/^www\./, '');
   }
-  if (message.type === 'field') toApp(message);
+  if (message.type === 'field' || message.type === 'page_state') toApp(message);
   if (message.type === 'ended') {
     over = true;
     showStatus(start?.turn.watch ? '' : 'Hestia has the page again.');

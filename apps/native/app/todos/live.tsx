@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +6,7 @@ import { useStopWebJob, useWebJobs } from '@meals_client/core';
 import { openTurn } from '@meals_client/live';
 import { HText } from '../../components/hestia/Text';
 import { LiveView } from '../../components/live/LiveView';
+import { PayOnPhone } from '../../components/live/PayOnPhone';
 import { Button } from '../../components/ui/Button';
 import { useRunnerPairing } from '../../platform/runnerPairing';
 import { hestia } from '../../theme/hestia';
@@ -21,6 +22,7 @@ export default function LiveScreen() {
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/todos'));
 
   const request = job?.turn ?? job?.watch;
+  const [usesHestias, setUsesHestias] = useState(false);
   const isOver = !!data && !request;
   useEffect(() => { if (isOver) leave(); }, [isOver]);
 
@@ -31,7 +33,9 @@ export default function LiveScreen() {
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.screen}>
       <Stack.Screen options={{ animation: 'slide_from_bottom' }} />
       <Pressable accessibilityRole="button" hitSlop={10} onPress={leave} style={styles.close}><HText style={styles.closeLabel}>Back to the chat</HText></Pressable>
-      {turn ? (
+      {turn?.pays && !usesHestias ? (
+        <PayOnPhone jobId={job.id} pairing={pairing} turn={turn} onUseHestias={() => setUsesHestias(true)} onEnd={leave} />
+      ) : turn ? (
         <LiveView
           key={turn.id} jobId={job.id} pairing={pairing} turn={turn}
           caption={turn.watch ? job.steps.at(-1)?.text ?? 'Opening the browser…' : turn.reason}

@@ -47,6 +47,19 @@ export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
       return sessions.has(session) ? html(page(`<h2>Boiler service</h2><p>First free date: 12 January 2027</p>
         <form action="/pay"><label>Time <select name="time"><option>08:00-12:00</option><option>12:00-18:00</option></select></label><button>Choose</button></form>`)) : go('/login');
     }
+    if (route === 'GET /shop') {
+      const basket = randomUUID();
+      sessions.add(basket);
+      return html(page('<h2>Basket</h2><script>sessionStorage.setItem("step", "pay"); localStorage.setItem("name", "</script".length + " <b>&")</script>'), {
+        'set-cookie': [`basket=${basket}; HttpOnly; Path=/`, 'choice=a%20b; Path=/; Max-Age=600'],
+      });
+    }
+    if (route === 'GET /checkout') {
+      const cookies = req.headers.cookie ?? '';
+      const isKnown = sessions.has(/basket=([\w-]+)/.exec(cookies)?.[1]) && cookies.includes('choice=a%20b');
+      return html(page(`<h2>${isKnown ? 'Pay £119' : 'Your basket is empty'}</h2><p id="step"></p><label>Card <input autocomplete="cc-number"></label>
+        <script>document.getElementById('step').textContent = sessionStorage.getItem('step') + ' ' + localStorage.getItem('name')</script>`));
+    }
     if (route === 'GET /visit') {
       return html(page(`<h2>Your visit</h2><label>Day <select><option>Tue 12 January 2027</option></select></label><p>Total to pay on the day £119.00</p>
         <form method="post" action="/visit"><p>By confirming you agree to our visit terms.</p><button>Confirm booking</button></form><button onclick="document.querySelector('p').textContent='Total £219.00'">Refresh</button>`));
