@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@meals_client/core';
 import { ConnectionsCard } from '../../components/household/ConnectionsCard';
+import { FollowUpsCard } from '../../components/household/FollowUpsCard';
 import { OpenHouseholdCard } from '../../components/household/OpenHouseholdCard';
 import { PeopleCard } from '../../components/household/PeopleCard';
 import { QuestionsCard } from '../../components/household/QuestionsCard';
@@ -36,6 +37,7 @@ export default function HouseholdScreen() {
         <PeopleCard />
         <ConnectionsCard />
         <QuestionsCard />
+        <FollowUpsCard />
         <OpenHouseholdCard />
         <Button label="Sign out" variant="secondary" onPress={onSignOut} loading={signingOut} />
       </ScrollView>

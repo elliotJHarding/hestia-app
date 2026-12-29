@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth, useHouse, useHouseholdMembers, useHouseholdStatus, useTodos } from '@meals_client/core';
 import { useAreas } from '../../components/hestia/areas';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
+import { BriefCard } from '../../components/review/BriefCard';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
 import { FlameMark } from '../../components/hestia/icons';
 import { HText } from '../../components/hestia/Text';
@@ -18,7 +19,8 @@ import { contentColumn, hestia } from '../../theme/hestia';
 /**
  * Home: the household's own house, what needs the member, and the areas. The first todos of the household's one list show here: the member's
  * own and anyone's, not those that are another member's.
- * The discovery suggestion is the first suggestion. Hestia asks one question at a time, at the top. Changes to
+ * The discovery suggestion is the first suggestion. The morning brief is at the top until the
+ * member closes it. Hestia asks one question at a time, under it. Changes to
  * members' events wait here for approval. Today comes later.
  * On a wide window To do and Areas sit side by side.
  */
@@ -69,6 +71,7 @@ export default function HomeScreen() {
 
         <View style={wide ? styles.columns : styles.stack}>
           <View style={[styles.section, wide && styles.todoColumn]}>
+            <BriefCard />
             <QuestionCard />
             <CalendarProposals />
             {discoverySuggestion}

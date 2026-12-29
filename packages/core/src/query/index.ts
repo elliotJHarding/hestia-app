@@ -194,6 +194,8 @@ export { useAnswerQuestion, useEndQuestion, useQuestions } from './useQuestions'
 export type { Question, QuestionKind, QuestionsApi, QuestionStatus, QuickAnswer } from './questionsApi';
 export { isWebJobActive, useAskForWebJob, useStopWebJob, useWebJobs } from './useWebJobs';
 export type { WebJob, WebJobs, WebJobsApi, WebJobStatus } from './webJobsApi';
+export { useAnswerFollowUp, useBrief, useCloseBrief, useEndFollowUp, useFollowUps } from './useReview';
+export type { Brief, BriefLine, FollowUp, FollowUpStatus, ReviewApi } from './reviewApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';
 export type { DiscoveryApi, DiscoveryStatus, DiscoveryStep, DiscoveryStepStatus } from './discoveryApi';

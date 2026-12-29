@@ -20,7 +20,7 @@ Notifications.setNotificationHandler({
 });
 
 /** The screens that a notification can open, by the name that the server gives. */
-const SCREENS = { todos: '/todos', household: '/household' } as const;
+const SCREENS = { home: '/', todos: '/todos', household: '/household' } as const;
 
 /**
  * Registers this phone for push notifications and opens the chat or the screen of a tapped notification.

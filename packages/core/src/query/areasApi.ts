@@ -92,6 +92,8 @@ export interface Todo {
   id: string;
   title: string;
   notes: string | null;
+  /** What Hestia found or drafted for it. Members write in notes. An older server leaves it out. */
+  prepared?: string | null;
   kind: TodoKind;
   dueOn: string | null;
   amount: number | null;

@@ -66,6 +66,7 @@ function TodoDetails({ todo }: { todo: Todo }) {
         {todo.notes ? <HText selectable style={styles.notes}>{todo.notes}</HText> : null}
         {todo.basis ? <HText style={styles.quiet}>{todo.basis}</HText> : null}
       </View>
+      {open && todo.prepared ? <Prepared text={todo.prepared} /> : null}
       {open ? <WhoDoesIt todo={todo} /> : null}
       <WebJobPart todo={todo} open={open} />
       <Card label="Actions">
@@ -83,6 +84,16 @@ function TodoDetails({ todo }: { todo: Todo }) {
       {open && isMembers ? <DeleteButton label="Delete this todo" onConfirm={() => act('remove')} busy={action.isPending} /> : null}
       {action.isError ? <HText style={styles.error}>That did not save. Try again.</HText> : null}
     </>
+  );
+}
+
+/** What Hestia found or drafted, so that the member can do the todo at once. */
+function Prepared({ text }: { text: string }) {
+  return (
+    <View accessibilityLabel="From Hestia" style={styles.prepared}>
+      <View style={styles.preparedFlame}><FlameMark size={16} /></View>
+      <HText selectable style={styles.preparedText}>{text}</HText>
+    </View>
   );
 }
 
@@ -183,6 +194,17 @@ const styles = StyleSheet.create({
     borderRadius: hestia.radius.pill,
     backgroundColor: hestia.colors.surface,
   },
+  prepared: {
+    flexDirection: 'row',
+    gap: 8,
+    padding: 14,
+    backgroundColor: hestia.colors.surface,
+    borderWidth: 1,
+    borderColor: hestia.colors.rule,
+    borderRadius: hestia.radius.card,
+  },
+  preparedFlame: { width: 16, paddingTop: 3 },
+  preparedText: { flex: 1, fontSize: 15, lineHeight: 21 },
   chipSelected: { backgroundColor: hestia.colors.ink, borderColor: hestia.colors.ink },
   chipText: { fontSize: 14 },
   chipTextSelected: { fontFamily: hestia.fonts.semiBold, color: hestia.colors.surface },
