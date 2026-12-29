@@ -211,6 +211,7 @@ export {
   useWebJobs,
   type WebJob,
   type WebJobPlan,
+  type JobQuestion,
   type WebJobs,
   type WebJobsApi,
   type WebJobStatus,

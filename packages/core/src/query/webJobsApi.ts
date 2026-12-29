@@ -38,7 +38,20 @@ export interface WebJobPlan {
   state: 'PREPARING' | 'READY' | 'FAILED';
   brief: string | null;
   /** What only the member knows. */
-  questions: string[];
+  questions: JobQuestion[];
+}
+
+export type JobQuestionKind = 'ONE_OF' | 'SEVERAL_OF' | 'YES_NO' | 'DATE' | 'TIME' | 'AMOUNT' | 'TEXT';
+
+export interface JobQuestion {
+  kind: JobQuestionKind;
+  text: string;
+  /** Only for ONE_OF and SEVERAL_OF. */
+  options: string[];
+  /** Hestia's guess: options, "Yes" or "No", an ISO date, a time like 09:30, or an amount in pounds. */
+  suggested: string[];
+  /** What the guess is based on, like "last time". */
+  because: string | null;
 }
 
 export interface WebJobs {

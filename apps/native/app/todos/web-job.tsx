@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { useAskForWebJob, useAuth, useHouse, useHouseholdStatus, useTodos, useWebJobPlan, type Todo, type WebJobPlan } from '@meals_client/core';
+import { useAskForWebJob, useAuth, useHouse, useHouseholdStatus, useTodos, useWebJobPlan, type JobQuestion, type Todo } from '@meals_client/core';
 import { FormScreen } from '../../components/hestia/Form';
 import { HelpTopBar, helpStyles } from '../../components/hestia/Help';
 import { FlameMark } from '../../components/hestia/icons';
+import { answerLine, firstAnswer, isUnreadable, type JobAnswer } from '../../components/todos/jobAnswers';
+import { JobQuestionInput } from '../../components/todos/JobQuestionInput';
 import { HText } from '../../components/hestia/Text';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
@@ -64,19 +66,22 @@ function Preparing({ onWriteAlone }: { onWriteAlone: () => void }) {
   );
 }
 
-function WebJobForm({ todo, firstBrief, questions }: { todo: Todo; firstBrief: string; questions: WebJobPlan['questions'] }) {
+function WebJobForm({ todo, firstBrief, questions }: { todo: Todo; firstBrief: string; questions: JobQuestion[] }) {
   const router = useRouter();
   const ask = useAskForWebJob();
   const [brief, setBrief] = useState(firstBrief);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<JobAnswer[]>(() => questions.map(firstAnswer));
   const [error, setError] = useState<string | null>(null);
 
   const onAsk = async () => {
     if (!brief.trim()) return setError('Say what Hestia should do.');
+    const unread = questions.find((question, index) => isUnreadable(question, answers[index]));
+    if (unread) return setError(`Hestia can’t read your answer to “${unread.text}”`);
+    const words = [brief.trim(), ...questions.map((question, index) => answerLine(question, answers[index]))].join('\n');
+    if (words.length > LONGEST_JOB) return setError('That’s more than Hestia can take. Please make it shorter.');
     setError(null);
-    const answered = questions.filter((question) => answers[question]?.trim()).map((question) => `${question} ${answers[question].trim()}`);
     try {
-      await ask.mutateAsync({ todoId: todo.id, brief: [brief.trim(), ...answered].join('\n') });
+      await ask.mutateAsync({ todoId: todo.id, brief: words });
       if (router.canGoBack()) router.back();
       else router.replace({ pathname: '/todos/[id]', params: { id: todo.id } });
     } catch {
@@ -86,10 +91,13 @@ function WebJobForm({ todo, firstBrief, questions }: { todo: Todo; firstBrief: s
 
   return (
     <FormScreen backLabel="Back" backHref="/todos" title="Do it for me" onSave={onAsk} saveLabel="Start" saving={ask.isPending} error={error}>
-      {questions.map((question) => (
-        <TextField
-          key={question} label={question} maxLength={100} value={answers[question] ?? ''}
-          onChangeText={(text) => setAnswers((given) => ({ ...given, [question]: text }))}
+      {questions.map((question, index) => (
+        <JobQuestionInput
+          key={question.text} question={question} answer={answers[index]}
+          onChange={(answer) => {
+            setError(null);
+            setAnswers((given) => given.map((old, at) => (at === index ? answer : old)));
+          }}
         />
       ))}
       <TextField label="What Hestia will do" value={brief} onChangeText={setBrief} multiline maxLength={1500} style={styles.brief} />
@@ -98,6 +106,9 @@ function WebJobForm({ todo, firstBrief, questions }: { todo: Todo; firstBrief: s
     </FormScreen>
   );
 }
+
+/** The server takes no more. */
+const LONGEST_JOB = 2000;
 
 const styles = StyleSheet.create({
   brief: { minHeight: 200 },

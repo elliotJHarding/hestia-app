@@ -60,19 +60,30 @@ export function Choices<T extends string>({
         {options.map((option) => {
           const selected = option.value === value;
           return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
+            <ChoicePill
+              key={option.value} label={option.label} selected={selected}
               onPress={() => onChange(selected && optional ? null : option.value)}
-              style={[styles.choice, selected && styles.choiceSelected]}
-            >
-              <HText style={[styles.choiceText, selected && styles.choiceTextSelected]}>{option.label}</HText>
-            </Pressable>
+            />
           );
         })}
       </View>
     </View>
+  );
+}
+
+/** One of the choices. A checkbox when the member can select several. */
+export function ChoicePill({ label, selected, role = 'radio', onPress }: {
+  label: string; selected: boolean; role?: 'radio' | 'checkbox'; onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={role}
+      accessibilityState={role === 'radio' ? { selected } : { checked: selected }}
+      onPress={onPress}
+      style={[styles.choice, selected && styles.choiceSelected]}
+    >
+      <HText style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</HText>
+    </Pressable>
   );
 }
 
