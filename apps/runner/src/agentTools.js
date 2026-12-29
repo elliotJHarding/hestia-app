@@ -13,7 +13,7 @@ const TOOLS = [
     name: 'ask_member',
     description: 'Gives the open page to the member, for example to sign in, to pay, to enter a code or to press a final '
       + 'button. You cannot see or use the page until they give it back. Prepare the page first, so that they do the least.',
-    inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('One short sentence for the member: what they must do on this page, with the price and the date if there is one.') } },
+    inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('Two short sentences for the member, in plain words. First what you did, then the one thing that they must do on this page and why. Example: I’ve filled in the booking for Tue 12 January at £119. Please check it and tap “Confirm booking”.') } },
   },
   { name: 'wait_for_member', description: 'Waits for the member after ask_member said that they are not finished.', inputSchema: { type: 'object', properties: {} } },
   {

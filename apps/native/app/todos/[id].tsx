@@ -18,7 +18,7 @@ import { HelpTopBar, helpStyles } from '../../components/hestia/Help';
 import { FlameMark } from '../../components/hestia/icons';
 import { Card, LinkRow } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
-import { WebJobPart } from '../../components/todos/WebJobPart';
+import { ActiveWebJob, useActiveWebJob, WebJobPart } from '../../components/todos/WebJobPart';
 import { closedText, doneLabel, dueSentence, isOpen } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
 import { Button } from '../../components/ui/Button';
@@ -29,6 +29,7 @@ export default function TodoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: todos, isLoading } = useTodos();
   const todo = todos?.find((candidate) => candidate.id === id);
+  const job = useActiveWebJob(id);
   return (
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={helpStyles.screen}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -36,15 +37,29 @@ export default function TodoScreen() {
           <HelpTopBar backLabel="Back" fallback="/todos" saved={false} />
           {isLoading ? <ActivityIndicator color={hestia.colors.ember} /> : null}
           {!isLoading && !todo ? <HText style={styles.quiet}>This todo is gone.</HText> : null}
-          {todo ? <TodoDetails todo={todo} /> : null}
+          {todo ? <TodoFacts todo={todo} /> : null}
+          {todo?.prepared && isOpen(todo) ? <Prepared text={todo.prepared} /> : null}
+          {todo ? job ? <ActiveWebJob job={job} /> : <TodoActions todo={todo} /> : null}
         </ScrollView>
-        {todo ? <AskHestia todo={todo} /> : null}
+        {todo && !job ? <AskHestia todo={todo} /> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-function TodoDetails({ todo }: { todo: Todo }) {
+function TodoFacts({ todo }: { todo: Todo }) {
+  const facts = isOpen(todo) ? [dueSentence(todo), todo.amount === null ? null : pounds(todo.amount)] : [closedText(todo)];
+  return (
+    <View style={styles.facts}>
+      <HText accessibilityRole="header" style={helpStyles.title}>{todo.title}</HText>
+      {facts.filter(Boolean).map((fact) => <HText key={fact} style={styles.fact}>{fact}</HText>)}
+      {todo.notes ? <HText selectable style={styles.notes}>{todo.notes}</HText> : null}
+      {todo.basis ? <HText style={styles.quiet}>{todo.basis}</HText> : null}
+    </View>
+  );
+}
+
+function TodoActions({ todo }: { todo: Todo }) {
   const router = useRouter();
   const { aboutOf, openOf } = useTodoLinks();
   const action = useTodoAction();
@@ -57,16 +72,8 @@ function TodoDetails({ todo }: { todo: Todo }) {
   const act = (name: 'done' | 'reopen' | 'remove') =>
     action.mutate({ id: todo.id, action: name }, { onSuccess: name === 'reopen' ? undefined : leave });
 
-  const facts = open ? [dueSentence(todo), todo.amount === null ? null : pounds(todo.amount)] : [closedText(todo)];
   return (
     <>
-      <View style={styles.facts}>
-        <HText accessibilityRole="header" style={helpStyles.title}>{todo.title}</HText>
-        {facts.filter(Boolean).map((fact) => <HText key={fact} style={styles.fact}>{fact}</HText>)}
-        {todo.notes ? <HText selectable style={styles.notes}>{todo.notes}</HText> : null}
-        {todo.basis ? <HText style={styles.quiet}>{todo.basis}</HText> : null}
-      </View>
-      {open && todo.prepared ? <Prepared text={todo.prepared} /> : null}
       {open ? <WhoDoesIt todo={todo} /> : null}
       <WebJobPart todo={todo} open={open} />
       <Card label="Actions">
