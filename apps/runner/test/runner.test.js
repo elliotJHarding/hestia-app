@@ -90,6 +90,22 @@ test('a member signs in, the agent chooses a time, and the member pays and enter
   }
 });
 
+test('an unsteady tap still taps, also directly after a long scroll', async () => {
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    await askMember('Sign in');
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  await phone.touch('h1, p, label', Array.from({ length: 150 }, (_, step) => [0, step < 75 ? -3 : 3]));
+  const start = Date.now();
+  await phone.touch('label:has-text("Email") input', [[4, 2], [5, 2], [5, 3]]);
+  await until('form for the field', () => phone.field());
+  assert.ok(Date.now() - start < 1_000, `The form came after ${Date.now() - start} ms`);
+  await phone.giveBack();
+  await job;
+});
+
 test('a second connection of the agent works, and also waits during the turn', async () => {
   const outcomes = [];
   agentScript = async (page) => {

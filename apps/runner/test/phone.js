@@ -51,6 +51,16 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
       const stage = await screen.locator('#picture').boundingBox();
       await screen.mouse.click(stage.x + box.x + box.width / 2, stage.y + box.y + box.height / 2);
     },
+    /** A real finger: it comes down, moves by these steps, and goes up. */
+    async touch(selector, moves) {
+      const box = await inAgentPage((page) => page.locator(selector).first().boundingBox());
+      const stage = await screen.locator('#picture').boundingBox();
+      let [x, y] = [stage.x + box.x + box.width / 2, stage.y + box.y + box.height / 2];
+      await screen.mouse.move(x, y);
+      await screen.mouse.down();
+      for (const [dx, dy] of moves) await screen.mouse.move(x += dx, y += dy);
+      await screen.mouse.up();
+    },
     async tapField(label, frame) {
       field = null;
       await phone.tap(`label:has-text("${label}") input`, frame);
@@ -65,6 +75,7 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
       if (kind !== 'login') throw new Error('The form is not a login form');
       await answer({ type: 'login', origin, username, password });
     },
+    field: () => field,
     pageIsAt: (path) => inAgentPage((page) => page.waitForURL(`**${path}`, { timeout: 5_000 })),
     giveBack: () => screen.click('#give-back'),
     close: () => screen.close(),

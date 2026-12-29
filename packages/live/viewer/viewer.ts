@@ -27,7 +27,8 @@ const FRAME = 1;
 const RETRY_MS = 2_000;
 /** A quiet connection longer than a minute is closed on the way. */
 const ALIVE_MS = 20_000;
-const TAP_DISTANCE = 8;
+/** A finger rolls a little during a tap. Below this distance it is not a scroll. */
+const TAP_DISTANCE = 24;
 
 const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const picture = find<HTMLCanvasElement>('picture');
@@ -129,7 +130,11 @@ picture.addEventListener('pointermove', (event) => {
   press = { ...now, moved: true };
 });
 picture.addEventListener('pointerup', (event) => {
-  if (press && !press.moved) send({ type: 'tap', ...inPage(event) });
+  if (press && !press.moved) {
+    showTap(event);
+    // Where the finger came down, because it can roll off a small button.
+    send({ type: 'tap', x: press.x, y: press.y });
+  }
   press = null;
 });
 picture.addEventListener('pointercancel', () => { press = null; });
@@ -137,6 +142,15 @@ picture.addEventListener('wheel', (event) => {
   event.preventDefault();
   send({ type: 'scroll', ...inPage(event), deltaY: event.deltaY });
 }, { passive: false });
+
+/** The page itself answers later, so this shows at once that the tap arrived. */
+function showTap({ clientX, clientY }: MouseEvent) {
+  const mark = document.createElement('i');
+  mark.className = 'tap';
+  Object.assign(mark.style, { left: `${clientX}px`, top: `${clientY}px` });
+  mark.onanimationend = () => mark.remove();
+  document.body.append(mark);
+}
 
 const showStatus = (text: string) => { find('status').textContent = text; };
 find('give-back').onclick = () => send({ type: 'give_back' });

@@ -12,6 +12,8 @@ const JSON_MESSAGE = 0;
 export const PICTURE_SCALE = 2;
 const PICTURE_QUALITY = 60;
 const LARGEST_SIDE = 1600;
+/** Pictures on the way to the phone. More than one hides the travel time. Too many show the past on a slow connection. */
+const MOST_UNSEEN = 3;
 const RECONNECT_MS = 2_000;
 /** A quiet connection longer than a minute is closed on the way. */
 const ALIVE_MS = 20_000;
@@ -43,10 +45,21 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
   };
   const tell = (message) => send(JSON_MESSAGE, toBytes(JSON.stringify(message)));
 
-  let frameSession = 0;
+  // The browser makes the next picture only after the answer to the last one.
+  let unseen = 0;
+  let unansweredFrame = null;
+  const answerFrame = (sessionId) => page.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   function showFrame({ data, sessionId }) {
-    frameSession = sessionId;
     send(FRAME, Buffer.from(data, 'base64'));
+    unseen += 1;
+    if (unseen < MOST_UNSEEN) void answerFrame(sessionId);
+    else unansweredFrame = sessionId;
+  }
+  function frameSeen() {
+    unseen = Math.max(0, unseen - 1);
+    if (unansweredFrame === null) return;
+    void answerFrame(unansweredFrame);
+    unansweredFrame = null;
   }
 
   async function tellPage() {
@@ -62,6 +75,8 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
   /** Starts the pictures again, so that a member who comes back gets one at once. */
   async function showFromStart() {
     await page.send('Page.stopScreencast');
+    unseen = 0;
+    unansweredFrame = null;
     await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 0, mobile: false });
     await page.send('Page.startScreencast', {
       format: 'jpeg', quality: PICTURE_QUALITY, maxWidth: size.width * PICTURE_SCALE, maxHeight: size.height * PICTURE_SCALE,
@@ -77,15 +92,16 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
       size = { width: within(width), height: within(height) };
       return showFromStart();
     },
-    // The browser sends the next picture only after this, so a slow connection gets fewer pictures, not old ones.
-    seen: () => page.send('Page.screencastFrameAck', { sessionId: frameSession }),
     tap: async (point) => {
       await mouse('mouseMoved', point);
       await mouse('mousePressed', point, { button: 'left', clickCount: 1 });
       await mouse('mouseReleased', point, { button: 'left', clickCount: 1 });
       await tellFocus();
     },
-    scroll: ({ x, y, deltaY }) => mouse('mouseWheel', { x, y }, { deltaX: 0, deltaY }),
+    scroll: (way) => {
+      if (waitingScroll === way) waitingScroll = null;
+      return mouse('mouseWheel', way, { deltaX: 0, deltaY: way.deltaY });
+    },
     text: async ({ value, secret }) => {
       if (secret) hide(value);
       await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', commands: ['selectAll'] });
@@ -101,7 +117,19 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
     alive: () => {},
   };
 
+  // The page may change under any action. The member sees that in the next picture.
   let queue = Promise.resolve();
+  let waitingScroll = null;
+  function act(type, message) {
+    // A finger scrolls faster than a heavy page can follow. Scrolls that wait become one, so a tap never waits long.
+    if (type === 'scroll' && waitingScroll) {
+      waitingScroll.deltaY += message.deltaY;
+      return;
+    }
+    waitingScroll = type === 'scroll' ? message : null;
+    queue = queue.then(() => actions[type](message)).catch(() => {});
+  }
+
   function connect() {
     if (signal.aborted) return;
     socket = openSocket();
@@ -112,10 +140,8 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
       const opened = channel?.open(new Uint8Array(data));
       if (!opened) return;
       const { type, ...message } = JSON.parse(new TextDecoder().decode(opened));
-      if (!Object.hasOwn(actions, type)) return;
-      // The page may change under any action. The member sees that in the next picture.
-      if (type === 'seen') void actions.seen().catch(() => {});
-      else queue = queue.then(() => actions[type](message)).catch(() => {});
+      if (type === 'seen') frameSeen();
+      else if (Object.hasOwn(actions, type)) act(type, message);
     });
   }
   function acceptMember(hello) {
