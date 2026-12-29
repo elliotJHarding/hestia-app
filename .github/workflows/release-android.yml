@@ -26,6 +26,8 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Gradle can hang after it runs out of memory. A normal build takes about 15 minutes.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,11 +61,13 @@ jobs:
       # The API address and the web client id go into the APK at both steps, so both get the env.
       # The native code compiles once for each processor type, which is most of the build. Every phone in the
       # household is arm64-v8a.
+      # The Expo template gives Gradle 512 MB of metaspace, which is too little for all the native modules.
       - name: Build the release APK
         working-directory: hestia-app/apps/native
         run: |
           npx expo prebuild --platform android --clean --no-install
-          (cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a)
+          (cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=2g")
 
       - name: Sign the APK
         run: |
