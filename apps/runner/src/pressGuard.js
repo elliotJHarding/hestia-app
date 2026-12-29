@@ -3,9 +3,13 @@
  * It reads the words on the button, so a site with unusual words can pass. The agent's own rules are the second guard.
  */
 const FINAL_WORDS = /\b(pay|buy|book|confirm|order|purchase|place|reserve|subscribe|submit|agree|complete|donate|register|sign up|send)\b/i;
+/** The member does these on the page itself: they cost money, or accept something in the member's name. */
+const MEMBER_ONLY_WORDS = /\b(pay|buy|order|purchase|subscribe|donate|checkout|agree|accept|declare|register|sign up|create)\b/i;
 const PAYMENT_FRAME = /pay|checkout|card|stripe|adyen|3ds|braintree/i;
 
 export const isFinal = ({ label, frame }) => FINAL_WORDS.test(label ?? '') || PAYMENT_FRAME.test(frame ?? '');
+
+export const isForMemberOnly = (label) => MEMBER_ONLY_WORDS.test(label);
 
 /** True for the messages of the agent's client that press something. */
 export function isPress({ method, params }) {
@@ -58,11 +62,11 @@ export function describePress(point) {
 const REFUSAL_ID = 'hestia-refusal';
 
 /** Runs in the page: tells the agent, which reads the page after each press. It covers nothing that can be pressed. */
-export const showRefusal = `(label) => {
+export const showRefusal = `(label, tool) => {
   const note = document.getElementById('${REFUSAL_ID}') ?? document.body.appendChild(document.createElement('div'));
   note.id = '${REFUSAL_ID}';
   note.setAttribute('role', 'alert');
-  note.textContent = 'Hestia did not press "' + label + '". Only the member can press it. Call ask_member.';
+  note.textContent = 'Hestia did not press "' + label + '". Only the member can decide that. Call ' + tool + '.';
   note.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:8px;background:#fff;color:#000;pointer-events:none;z-index:2147483647';
 }`;
 

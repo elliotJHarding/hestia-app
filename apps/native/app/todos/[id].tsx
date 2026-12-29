@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  isWebJobActive,
   useAskAboutTodo,
   useAssignTodo,
   useChatConversations,
@@ -18,7 +19,8 @@ import { HelpTopBar, helpStyles } from '../../components/hestia/Help';
 import { FlameMark } from '../../components/hestia/icons';
 import { Card, LinkRow } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
-import { ActiveWebJob, useActiveWebJob, WebJobPart } from '../../components/todos/WebJobPart';
+import { useTodoJob } from '../../components/todos/TodoJob';
+import { WebJobPart } from '../../components/todos/WebJobPart';
 import { closedText, doneLabel, dueSentence, isOpen } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
 import { Button } from '../../components/ui/Button';
@@ -29,7 +31,8 @@ export default function TodoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: todos, isLoading } = useTodos();
   const todo = todos?.find((candidate) => candidate.id === id);
-  const job = useActiveWebJob(id);
+  const job = useTodoJob(id);
+  const isWorking = !!job && isWebJobActive(job);
   return (
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={helpStyles.screen}>
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -39,9 +42,9 @@ export default function TodoScreen() {
           {!isLoading && !todo ? <HText style={styles.quiet}>This todo is gone.</HText> : null}
           {todo ? <TodoFacts todo={todo} /> : null}
           {todo?.prepared && isOpen(todo) ? <Prepared text={todo.prepared} /> : null}
-          {todo ? job ? <ActiveWebJob job={job} /> : <TodoActions todo={todo} /> : null}
+          {todo ? isWorking ? <WebJobPart todo={todo} open /> : <TodoActions todo={todo} /> : null}
         </ScrollView>
-        {todo && !job ? <AskHestia todo={todo} /> : null}
+        {todo && !isWorking ? <AskHestia todo={todo} /> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

@@ -3,7 +3,7 @@ import { queryKeys } from './keys';
 import { useMealsApi } from './provider';
 import type { WebJob, WebJobPlan, WebJobs, WebJobsApi, WebJobStatus } from './webJobsApi';
 
-const LOOK_EVERY_MS = 4_000;
+const LOOK_EVERY_MS = 2_500;
 const LOOK_AT_PLAN_EVERY_MS = 2_000;
 const ACTIVE: WebJobStatus[] = ['WAITING', 'WORKING', 'NEEDS_MEMBER'];
 

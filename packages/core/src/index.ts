@@ -83,6 +83,7 @@ export {
   useChatConversation,
   useStartChat,
   useAskAboutTodo,
+  useTodoChat,
   useSendChatMessage,
   type ChatApi,
   type ChatAuthor,

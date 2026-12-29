@@ -10,6 +10,7 @@ export async function startFalseHestia() {
   const job = { id: 'job-1', brief: 'Book a boiler service.', status: 'WAITING', turn: null, watch: null, steps: [], result: null };
   const seen = [];
   const sides = {};
+  let runnerConnections = 0;
   const server = createServer(async (req, res) => {
     const text = await readBody(req);
     seen.push(text);
@@ -37,6 +38,7 @@ export async function startFalseHestia() {
   });
   new WebSocketServer({ server }).on('connection', (socket, req) => {
     const [side, other] = req.url.startsWith('/runner/') ? ['runner', 'member'] : ['member', 'runner'];
+    if (side === 'runner') runnerConnections += 1;
     sides[side]?.close();
     sides[side] = socket;
     socket.on('message', (data, isBinary) => { seen.push(data.toString('latin1')); sides[other]?.send(data, { binary: isBinary }); });
@@ -45,6 +47,8 @@ export async function startFalseHestia() {
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
     url, job, seen,
+    /** How many connections the runner opened. */
+    runnerConnections: () => runnerConnections,
     memberUrl: `${url.replace('http', 'ws')}/live/${job.id}`,
     dropConnections: () => Object.values(sides).forEach((socket) => socket.close()),
     close: () => {

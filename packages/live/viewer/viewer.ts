@@ -15,7 +15,8 @@ declare global {
   interface Window {
     ReactNativeWebView?: { postMessage(text: string): void };
     hestia: {
-      start(pairing: Pairing, turn: Turn): void;
+      /** look: the page is small in the chat, and the member does not touch it there. */
+      start(pairing: Pairing, turn: Turn, look?: boolean): void;
       connect(url: string): void;
       retryLater(): void;
       answer(message: MemberAnswer): void;
@@ -34,7 +35,9 @@ const find = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 const picture = find<HTMLCanvasElement>('picture');
 const toApp = (message: AppMessage) => window.ReactNativeWebView?.postMessage(JSON.stringify(message));
 
-let start: { pairing: Pairing; turn: Turn } | null = null;
+let start: { pairing: Pairing; turn: Turn; look: boolean } | null = null;
+/** Answers from before the runner was there. */
+let unsent: MemberAnswer[] = [];
 let socket: WebSocket | null = null;
 let channel: Channel | null = null;
 let ready = false;
@@ -83,7 +86,8 @@ function receive(message: FromRunner) {
   if (message.type === 'ready') {
     ready = true;
     const { clientWidth: width, clientHeight: height } = find('stage');
-    send({ type: 'size', width, height });
+    send({ type: 'size', width, height, look: start?.look });
+    unsent.splice(0).forEach(send);
   }
   if (message.type === 'page') {
     pageSize = { width: message.width, height: message.height };
@@ -120,7 +124,7 @@ function inPage(event: MouseEvent): Point {
 let press: (Point & { moved: boolean }) | null = null;
 picture.addEventListener('pointerdown', (event) => {
   // The member can zoom and move a page that they only watch, like any picture.
-  if (start?.turn.watch) return;
+  if (start?.turn.watch || start?.look) return;
   picture.setPointerCapture(event.pointerId);
   press = { ...inPage(event), moved: false };
 });
@@ -141,7 +145,7 @@ picture.addEventListener('pointerup', (event) => {
 });
 picture.addEventListener('pointercancel', () => { press = null; });
 picture.addEventListener('wheel', (event) => {
-  if (start?.turn.watch) return;
+  if (start?.turn.watch || start?.look) return;
   event.preventDefault();
   send({ type: 'scroll', ...inPage(event), deltaY: event.deltaY });
 }, { passive: false });
@@ -160,9 +164,10 @@ find('give-back').onclick = () => send({ type: 'give_back' });
 find('stop').onclick = () => toApp({ type: 'stop' });
 setInterval(() => send({ type: 'alive' }), ALIVE_MS);
 window.hestia = {
-  start(pairing, turn) {
-    start = { pairing, turn };
-    if (turn.watch) {
+  start(pairing, turn, look = false) {
+    start = { pairing, turn, look };
+    if (look) document.body.className = 'look';
+    else if (turn.watch) {
       document.body.className = 'watch';
       find('stop').textContent = 'Stop this job';
     }
@@ -170,6 +175,6 @@ window.hestia = {
   },
   connect,
   retryLater,
-  answer: send,
+  answer: (message) => { if (ready) send(message); else unsent.push(message); },
 };
 toApp({ type: 'loaded' });

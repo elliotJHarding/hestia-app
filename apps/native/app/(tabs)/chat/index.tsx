@@ -21,7 +21,8 @@ export default function ChatsScreen() {
   const { data: chats, isLoading, isError, refetch } = useChatConversations();
   const [search, setSearch] = useState('');
 
-  const shown = useMemo(() => (area ? (chats ?? []).filter((chat) => chat.area === area) : chats ?? []), [chats, area]);
+  // A chat about a todo has no title until the member writes in it. It opens from the todo.
+  const shown = useMemo(() => chats?.filter((chat) => chat.title && (!area || chat.area === area)) ?? [], [chats, area]);
   const found = useMemo(() => matching(shown, search), [shown, search]);
 
   return (

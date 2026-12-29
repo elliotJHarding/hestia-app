@@ -1,7 +1,7 @@
 /** Takes the household's web jobs, one at a time. Each job gets a new browser and a new agent session. */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { giveTurn } from './memberTurn.js';
-import { ASKED_MEMBER, createStepLog, GOT_PAGE_BACK, opened } from './steps.js';
+import { createStepLog, opened } from './steps.js';
 import { openWatchView, watchRequest } from './watchView.js';
 
 const LOOK_EVERY_MS = 5_000;
@@ -27,14 +27,11 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
     const browser = await startBrowser(tellStep);
     const watching = await letMemberWatch(job, browser.gate, tellStep);
     current = {
-      giveTurn: async (reason) => {
-        let handed = false;
-        const onHanded = () => { handed = true; tellStep(ASKED_MEMBER); };
+      giveTurn: async (ask) => {
         await watching.pause();
         try {
-          return await giveTurn({ job, reason, gate: browser.gate, hestia, keys, lookEveryMs, onHanded, ...turnOptions });
+          return await giveTurn({ job, ask, gate: browser.gate, hestia, keys, lookEveryMs, tellStep, ...turnOptions });
         } finally {
-          if (handed) tellStep(GOT_PAGE_BACK);
           watching.goOn();
         }
       },
@@ -61,6 +58,7 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
     const open = () => openWatchView({ request, keys, openSocket: () => hestia.openLive(job.id), attach: gate.attach });
     let view = open();
     let before = null;
+    let ended = false;
 
     const follow = setInterval(async () => {
       const page = (await gate.openPages().catch(() => []))[0];
@@ -77,8 +75,9 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
     const pause = async () => { const old = view; view = null; await old?.close(); };
     return {
       pause,
-      goOn: () => { view ??= open(); },
-      end: async () => { clearInterval(follow); await pause(); view = null; },
+      // A stopped job can end before the member's turn does.
+      goOn: () => { if (!ended) view ??= open(); },
+      end: async () => { ended = true; clearInterval(follow); await pause(); },
     };
   }
 

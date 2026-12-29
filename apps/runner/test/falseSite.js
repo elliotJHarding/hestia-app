@@ -1,6 +1,7 @@
 /** A false energy company: two kinds of sign-in page, a booking, a card form in a frame from another address, and a code. */
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { closeServer, readBody } from './http.js';
 
 export const LOGIN = { username: 'alex@example.test', password: 'k&7 "Ember"/+tëst' };
@@ -46,6 +47,23 @@ export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
       return sessions.has(session) ? html(page(`<h2>Boiler service</h2><p>First free date: 12 January 2027</p>
         <form action="/pay"><label>Time <select name="time"><option>08:00-12:00</option><option>12:00-18:00</option></select></label><button>Choose</button></form>`)) : go('/login');
     }
+    if (route === 'GET /visit') {
+      return html(page(`<h2>Your visit</h2><label>Day <select><option>Tue 12 January 2027</option></select></label><p>Total to pay on the day £119.00</p>
+        <form method="post" action="/visit"><p>By confirming you agree to our visit terms.</p><button>Confirm booking</button></form><button onclick="document.querySelector('p').textContent='Total £219.00'">Refresh</button>`));
+    }
+    if (route === 'POST /visit') {
+      // A real site takes a moment.
+      await sleep(400);
+      if (req.socket.destroyed) return;
+      bookings.push({ visit: true });
+      return html(page('<h2>Booked</h2><p>Reference FE-7</p>'));
+    }
+    if (route === 'GET /digits') {
+      const next = "if(this.value)(this.nextElementSibling??document.querySelector('button')).focus()";
+      return html(page(`<h2>Enter the code we sent you</h2><form method="post" action="/digits">${['one-time-code', '', '', '', '', ''].map((auto) =>
+        `<input name="code" aria-label="Digit" maxlength="1" autocomplete="${auto}" oninput="${next}">`).join('')}<button>Verify</button></form>`));
+    }
+    if (route === 'POST /digits') return html(page(form.getAll('code').join('') === CODE ? '<h2>Welcome</h2>' : '<h2>Wrong code</h2>'));
     const address = new URL(req.url, 'http://site');
     if (address.pathname === '/pay') {
       return html(page(`<h2>Pay £119</h2><p>12 January 2027, ${escape(address.searchParams.get('time') ?? '')}</p>

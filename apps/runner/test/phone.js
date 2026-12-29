@@ -17,9 +17,10 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
   const screen = await memberBrowser.newPage({ viewport: SIZE });
   let field = null;
   let turn = null;
+  let look = false;
   await screen.exposeFunction('appGets', async (text) => {
     const message = JSON.parse(text);
-    if (message.type === 'loaded') await screen.evaluate(([keys, now]) => window.hestia.start(keys, now), [pairing, turn]);
+    if (message.type === 'loaded') await screen.evaluate(([keys, now, small]) => window.hestia.start(keys, now, small), [pairing, turn, look]);
     if (message.type === 'needs_connection') await screen.evaluate((url) => window.hestia.connect(url), hestia.memberUrl);
     if (message.type === 'field') field = message.field;
   });
@@ -45,13 +46,17 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
     screen,
     openTurn: () => phone.open('turn'),
     /** What the runner signed for this phone: its turn, or its watch. */
-    async open(kind) {
+    async open(kind, { inChat = false } = {}) {
+      look = inChat;
       const signed = await until(kind, () => hestia.job[kind]);
       turn = openTurn(signed, pairing);
       await screen.goto(`${hestia.url}/view`);
       await phone.seesPage();
       return turn;
     },
+    /** The small page in the chat, where the member answers without a touch on it. */
+    openInChat: () => phone.open('turn', { inChat: true }),
+    answer,
     seesPage: () => screen.waitForFunction(() => document.getElementById('picture').width > 300 && document.getElementById('status').textContent === '', null, { timeout: 8_000 }),
     async tap(selector, frame) {
       const box = await inAgentPage((page) => (frame ? page.frameLocator(frame).locator(selector) : page.locator(selector)).first().boundingBox());
@@ -82,6 +87,8 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
       if (kind !== 'login') throw new Error('The form is not a login form');
       await answer({ type: 'login', origin, username, password });
     },
+    /** The site changes its page by itself. */
+    changePage: (change) => inAgentPage((page) => page.evaluate(change)),
     field: () => field,
     pageIsAt: (path) => inAgentPage((page) => page.waitForURL(`**${path}`, { timeout: 5_000 })),
     giveBack: () => screen.click('#give-back'),

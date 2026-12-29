@@ -49,7 +49,9 @@ export function usePushNotifications() {
       router.push({ pathname: '/chat/[id]', params: { id } });
     } else if (typeof data?.todoId === 'string') {
       Notifications.clearLastNotificationResponse();
-      router.push({ pathname: '/todos/[id]', params: { id: data.todoId } });
+      // Hestia's work on a website is in the chat about the todo.
+      const isWebJob = typeof data.tag === 'string' && data.tag.startsWith('web-job-');
+      router.push({ pathname: isWebJob ? '/todos/web-job' : '/todos/[id]', params: { id: data.todoId } });
     } else if (screen) {
       Notifications.clearLastNotificationResponse();
       router.push(screen);

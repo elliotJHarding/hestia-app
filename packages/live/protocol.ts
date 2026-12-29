@@ -14,7 +14,10 @@ export interface Pairing {
   secret: string;
 }
 
-/** The runner asks the member to take over its page. origin comes from its browser, reason from its agent. */
+/** What the member can answer in the chat, without the page. */
+export type AskKind = 'sign_in' | 'code' | 'approve';
+
+/** The runner asks for the member. Without a kind they take over its page. origin comes from its browser, reason from its agent. */
 export interface Turn {
   id: string;
   origin: string;
@@ -22,6 +25,13 @@ export interface Turn {
   expiresAt: number;
   /** Only to look: the agent works on, the origin is empty, and the runner ignores every touch. */
   watch?: boolean;
+  kind?: AskKind;
+  /** For `approve`: the words on the one button that the runner will press. */
+  button?: string;
+  /** For `approve`: the price, the date and so on. The runner found each value on the page. */
+  facts?: { label: string; value: string }[];
+  /** For `approve`: what the page says that the press accepts. */
+  terms?: string;
 }
 export interface SignedTurn {
   id: string;

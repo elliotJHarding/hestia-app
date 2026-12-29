@@ -2,6 +2,7 @@ export {
   openTurn,
   readPairingLink,
   useRandomSource,
+  type AskKind,
   type Pairing,
   type SignedTurn,
   type Turn,

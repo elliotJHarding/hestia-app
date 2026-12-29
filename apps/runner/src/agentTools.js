@@ -1,5 +1,5 @@
 /**
- * The runner agent's two tools besides its browser, as a small MCP server (JSON answers, no sessions).
+ * The runner agent's tools besides its browser, as a small MCP server (JSON answers, no sessions).
  * A member can need many minutes, and a tool call cannot wait that long. So the agent asks once and then waits in steps.
  */
 import { createServer } from 'node:http';
@@ -10,12 +10,38 @@ const text = (description) => ({ type: 'string', description });
 
 const TOOLS = [
   {
-    name: 'ask_member',
-    description: 'Gives the open page to the member, for example to sign in, to pay, to enter a code or to press a final '
-      + 'button. You cannot see or use the page until they give it back. Prepare the page first, so that they do the least.',
-    inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('Two short sentences for the member, in plain words. First what you did, then the one thing that they must do on this page and why. Example: I’ve filled in the booking for Tue 12 January at £119. Please check it and tap “Confirm booking”.') } },
+    name: 'ask_sign_in',
+    description: 'Asks the member for their login. They answer in the chat, and Hestia enters it and sends the form. Open the sign-in form first.',
+    inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('One short sentence for the member: why the job needs the account. Example: British Gas needs you to sign in before it shows the free dates.') } },
   },
-  { name: 'wait_for_member', description: 'Waits for the member after ask_member said that they are not finished.', inputSchema: { type: 'object', properties: {} } },
+  {
+    name: 'ask_code',
+    description: 'Asks the member for a code that the site sent to them, for example by text. Hestia enters it and sends the form. Not for a code that pays.',
+    inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('One short sentence for the member: who sent the code, and where. Example: British Gas sent a code to the phone that ends in 41.') } },
+  },
+  {
+    name: 'ask_approval',
+    description: 'Asks the member to approve one press of a final button that costs nothing now, such as "Confirm booking". Hestia presses it when they agree. '
+      + 'Fill in the page first, so that only this press is left. Not for a button that pays, orders, or creates an account: use ask_member.',
+    inputSchema: {
+      type: 'object', required: ['reason', 'button', 'facts'],
+      properties: {
+        reason: text('One short question for the member. Example: Shall I book the boiler service?'),
+        button: text('The words on the button, exactly as the page shows them.'),
+        facts: {
+          type: 'array', maxItems: 4, description: 'What the member decides from: always the total price and the date when the page shows them.',
+          items: { type: 'object', required: ['label', 'value'], properties: { label: text('One word, such as Date or Price.'), value: text('Copied exactly from the page.') } },
+        },
+      },
+    },
+  },
+  {
+    name: 'ask_member',
+    description: 'Gives the open page to the member, to pay, to pass a check for robots, to create an account, or when another ask tool said so. '
+      + 'It is the most work for them. You cannot see or use the page until they give it back. Prepare the page first, so that they do the least.',
+    inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('Two short sentences for the member, in plain words. First what you did, then the one thing that they must do on this page and why. Example: I’ve booked Tue 12 January at £119. Please pay to finish.') } },
+  },
+  { name: 'wait_for_member', description: 'Waits for the member after an ask tool said that they are not finished.', inputSchema: { type: 'object', properties: {} } },
   {
     name: 'report_result',
     description: 'Ends the job. Call it once, as your last step.',
@@ -29,7 +55,9 @@ const TOOLS = [
   },
 ];
 
-/** currentJob gives { giveTurn(reason), report({done, text}) }, or null when no job runs. */
+const KIND_OF = { ask_sign_in: 'sign_in', ask_code: 'code', ask_approval: 'approve', ask_member: 'page' };
+
+/** currentJob gives { giveTurn({kind, reason, ...}), report({done, text}) }, or null when no job runs. */
 export async function startAgentTools({ currentJob, token, port = 0, host = '127.0.0.1', waitStepMs = WAIT_STEP_MS }) {
   let turn = null;
 
@@ -48,8 +76,8 @@ export async function startAgentTools({ currentJob, token, port = 0, host = '127
       job.report({ done: input.done === true, text: String(input.text ?? '').slice(0, 2_000) });
       return 'The member has the result. The job is over.';
     }
-    if (name === 'ask_member') {
-      turn ??= job.giveTurn(String(input.reason ?? '')).catch((error) => `The page could not be given to the member: ${error.message}`);
+    if (Object.hasOwn(KIND_OF, name)) {
+      turn ??= job.giveTurn({ ...input, kind: KIND_OF[name] }).catch((error) => `The page could not be given to the member: ${error.message}`);
       return waitStep();
     }
     if (name === 'wait_for_member') return turn ? waitStep() : 'You did not ask the member for anything.';

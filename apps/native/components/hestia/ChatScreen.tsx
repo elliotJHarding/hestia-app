@@ -12,14 +12,16 @@ import {
   useChatConversation,
   useSendChatMessage,
   useStartChat,
+  useTodos,
   type ChatMessage,
 } from '@meals_client/core';
 import { useAreaName } from './areas';
 import { Composer } from './Composer';
-import { FlameLoader } from './FlameLoader';
-import { BackIcon, CheckIcon, FlameMark } from './icons';
+import { BackIcon, FlameMark } from './icons';
 import { HMarkdown } from './Markdown';
 import { HText } from './Text';
+import { Step, Thinking } from './Thinking';
+import { TodoJob, useTodoJob } from '../todos/TodoJob';
 import { useSeenReplies } from '../../platform/useSeenReplies';
 import { contentColumn, hestia } from '../../theme/hestia';
 
@@ -34,7 +36,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   edges: Edge[];
 }) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id: string; area?: string }>();
+  const params = useLocalSearchParams<{ id: string; area?: string; start?: string }>();
   const isNew = params.id === 'new';
   const areaName = useAreaName();
   const area = params.area ?? null;
@@ -49,7 +51,14 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   const [sendError, setSendError] = useState<string | null>(null);
   const scroll = useRef<ScrollView>(null);
 
+  const { data: todos } = useTodos();
+  const todo = todos?.find((candidate) => candidate.id === chat?.todoId);
+  const job = useTodoJob(chat?.todoId);
+
   const messages = chat?.messages ?? [];
+  // A result keeps its place in the chat. What Hestia does now, or offers, is at the end.
+  const endedAt = job?.endedAt ? Date.parse(job.endedAt) : Infinity;
+  const isBeforeJob = ({ createdAt }: ChatMessage) => Date.parse(createdAt) <= endedAt;
   const busy = startChat.isPending || sendMessage.isPending || Boolean(chat?.awaitingReply);
 
   const send = async () => {
@@ -87,7 +96,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
               <HText style={styles.backLabel}>{backLabel}</HText>
             </Pressable>
             <HText accessibilityRole="header" style={styles.title} numberOfLines={1}>
-              {chat?.title ?? 'New chat'}
+              {todo?.title ?? chat?.title ?? 'New chat'}
             </HText>
             <HText style={styles.meta}>{chat?.todoId ? 'About a todo' : areaName(chat?.area ?? area)} · only you</HText>
           </View>
@@ -109,9 +118,9 @@ export function ChatScreen({ backLabel, backHref, edges }: {
             </View>
           )}
           {isError && <HText style={styles.failed}>Could not load this chat.</HText>}
-          {messages.map((message) => (
-            <MessageView key={message.id} message={message} />
-          ))}
+          {messages.filter(isBeforeJob).map((message) => <MessageView key={message.id} message={message} />)}
+          {todo ? <TodoJob todo={todo} job={job} startsNow={params.start === '1'} /> : null}
+          {messages.filter((message) => !isBeforeJob(message)).map((message) => <MessageView key={message.id} message={message} />)}
           {sending && !chat?.awaitingReply && (
             <>
               <MemberBubble text={sending} />
@@ -159,28 +168,6 @@ function rememberedIn({ steps }: ChatMessage): string[] {
   return (steps ?? []).filter((step) => step.startsWith('Remembered “'));
 }
 
-function Step({ text }: { text: string }) {
-  return (
-    <View style={styles.step}>
-      <CheckIcon size={14} color={hestia.colors.emberDeep} />
-      <HText style={styles.stepText}>{text}</HText>
-    </View>
-  );
-}
-
-/** The flame burns while Hestia works on a reply, beside the steps it took and what it does now. */
-function Thinking({ steps, activity }: { steps: string[]; activity: string }) {
-  return (
-    <View style={styles.thinking} accessibilityLabel="Hestia is replying">
-      <FlameLoader size={30} />
-      <View style={styles.steps}>
-        {steps.map((step, index) => <Step key={index} text={step} />)}
-        <HText style={styles.thinkingText}>{activity}…</HText>
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: hestia.colors.paper },
   flex: { flex: 1 },
@@ -208,9 +195,4 @@ const styles = StyleSheet.create({
   agent: { alignSelf: 'flex-start', maxWidth: '88%' },
   failed: { fontSize: 14, lineHeight: 20, color: hestia.colors.emberInk },
   sendError: { ...contentColumn, paddingHorizontal: hestia.gutter, paddingBottom: 6 },
-  thinking: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, alignSelf: 'flex-start', maxWidth: '100%' },
-  steps: { flexShrink: 1, gap: 8, paddingTop: 5 },
-  step: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  stepText: { flexShrink: 1, fontSize: 14, lineHeight: 19, color: hestia.colors.inkSoft },
-  thinkingText: { fontSize: 14, lineHeight: 19, color: hestia.colors.muted },
 });

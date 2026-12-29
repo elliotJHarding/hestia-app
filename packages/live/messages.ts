@@ -24,4 +24,8 @@ export type AppMessage =
 export type MemberAnswer =
   | { type: 'login'; origin: string; username: string; password: string }
   | { type: 'text'; value: string; secret: boolean }
-  | { type: 'choose'; index: number };
+  | { type: 'choose'; index: number }
+  /** These three answer a turn of their kind, and end it. */
+  | { type: 'sign_in'; username: string; password: string }
+  | { type: 'code'; value: string }
+  | { type: 'approve' };

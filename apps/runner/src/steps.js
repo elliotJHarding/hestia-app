@@ -17,6 +17,12 @@ export const pressed = (label) => `Pressed ${quoted(label)}`;
 export const leftForMember = (label) => (label ? `Left ${quoted(label)} for you to press` : 'Left the payment form for you');
 export const filledIn = (label) => (label ? `Filled in ${quoted(label)}` : 'Filled in a field');
 export const ASKED_MEMBER = 'Handed the page to you';
+export const ASKED_FOR_LOGIN = 'Asked you to sign in';
+export const ENTERED_LOGIN = 'Entered your login';
+export const ASKED_FOR_CODE = 'Asked you for the code';
+export const ENTERED_CODE = 'Entered the code';
+export const askedToPress = (label) => `Asked you about ${quoted(label)}`;
+export const answered = (label) => `Pressed ${quoted(label)} after your OK`;
 export const GOT_PAGE_BACK = 'Took the page back';
 
 /** Sends the steps in their order, and each repeated one once. A lost step must not stop the job. */

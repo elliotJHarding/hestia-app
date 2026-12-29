@@ -62,6 +62,16 @@ export function useStartChat() {
   });
 }
 
+/** The member's chat about a todo. The first time, it starts, with no message. */
+export function useTodoChat() {
+  const { chatApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<ChatConversation, unknown, string>({
+    mutationFn: (todoId) => chatApi.todoConversation(todoId),
+    onSuccess: (conversation) => queryClient.setQueryData(queryKeys.chat.conversation(conversation.id), conversation),
+  });
+}
+
 /** Sends a message in the member's chat about a todo. Resolves with the chat, which holds the pending reply. */
 export function useAskAboutTodo(todoId: string) {
   const { chatApi } = useMealsApi();

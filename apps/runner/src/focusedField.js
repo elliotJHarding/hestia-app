@@ -1,6 +1,7 @@
 /** Functions that run inside the page or one of its frames. Each one is sent as text, so each must be complete alone. */
 
 export const readOrigin = () => location.origin;
+export const isLoaded = () => document.readyState === 'complete';
 
 /** What the member's keyboard must know about the field that has the focus, or null. */
 export function describeFocus() {

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStopWebJob, useWebJobs } from '@meals_client/core';
 import { openTurn } from '@meals_client/live';
@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/Button';
 import { useRunnerPairing } from '../../platform/runnerPairing';
 import { hestia } from '../../theme/hestia';
 
-/** Hestia's browser (?id= of the job): the member's turn, or a look while Hestia works. It closes by itself at the end. */
+/** Hestia's browser, large (?id= of the job): the member's turn, or a look while Hestia works. It slides over the chat, and closes by itself at the end. */
 export default function LiveScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -29,6 +29,8 @@ export default function LiveScreen() {
   const turn = openTurn(request, pairing);
   return (
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.screen}>
+      <Stack.Screen options={{ animation: 'slide_from_bottom' }} />
+      <Pressable accessibilityRole="button" hitSlop={10} onPress={leave} style={styles.close}><HText style={styles.closeLabel}>Back to the chat</HText></Pressable>
       {turn ? (
         <LiveView
           key={turn.id} jobId={job.id} pairing={pairing} turn={turn}
@@ -48,6 +50,8 @@ export default function LiveScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, gap: 14, backgroundColor: hestia.colors.paper },
+  screen: { flex: 1, gap: 4, backgroundColor: hestia.colors.paper },
+  close: { alignSelf: 'flex-end', paddingHorizontal: hestia.gutter, paddingTop: 10 },
+  closeLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14, color: hestia.colors.emberInk },
   words: { padding: hestia.gutter, fontSize: 16, lineHeight: 24 },
 });

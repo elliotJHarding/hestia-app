@@ -7,12 +7,11 @@ import { signTurn } from '@meals_client/live/protocol';
 import { openMemberLink } from './memberLink.js';
 import { streamPictures } from './pictures.js';
 
-const QUALITY = 50;
-const LARGEST = { maxWidth: 1280, maxHeight: 1600 };
+export const WHOLE_PAGE = { quality: 50, maxWidth: 1280, maxHeight: 1600 };
 /** The phone says every 20 seconds that it is there. */
 const GONE_AFTER_MS = 45_000;
 
-const readView = () => ({ origin: location.origin, width: innerWidth, height: innerHeight });
+export const readView = () => ({ origin: location.origin, width: innerWidth, height: innerHeight });
 
 /** The request that lets the member's phone watch this job. */
 export function watchRequest(keys, lastsMs) {
@@ -57,7 +56,7 @@ export function openWatchView({ request, keys, openSocket, attach }) {
     };
     await page.send('Page.enable');
     await tellPage();
-    await pictures.start({ quality: QUALITY, ...LARGEST });
+    await pictures.start(WHOLE_PAGE);
   }
 
   return {

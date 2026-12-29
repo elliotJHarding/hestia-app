@@ -7,7 +7,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { BrowserConnection } from './browserConnection.js';
-import { describePress, isFinal, isPress, pressedPoint, showRefusal } from './pressGuard.js';
+import { describePress, isFinal, isForMemberOnly, isPress, pressedPoint, showRefusal } from './pressGuard.js';
 import { describeFocus } from './focusedField.js';
 import { filledIn, leftForMember, pressed } from './steps.js';
 import { canHide, secretPattern, withoutSecrets } from './secretFilter.js';
@@ -165,7 +165,8 @@ class AgentConnection {
       const target = await this.#browser.run(sessionId, describePress, pressedPoint(message));
       if (isFinal(target)) {
         // The agent's client repeats a press that gives an error, and the agent never sees the reason. The page tells it.
-        await this.#browser.run(sessionId, showRefusal, target.label || 'this payment form');
+        await this.#browser.run(sessionId, showRefusal, target.label || 'this payment form',
+          target.label && !isForMemberOnly(target.label) ? 'ask_approval' : 'ask_member');
         this.#rules.onStep(leftForMember(target.label));
         answer({ result: {} });
       } else {

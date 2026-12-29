@@ -157,11 +157,11 @@ test('the gate refuses final presses by mouse and by keyboard, and permits the o
       <form onsubmit="pressed('form'); return false"><input name="email"><input type="submit" value="Confirm booking"></form>
       <iframe srcdoc="<button onclick=&quot;parent.pressed('frame')&quot;>Place order</button>"></iframe>`);
     await page.click('text=Show dates');
-    const isRefused = async (label) => assert.match(await page.getByRole('alert').innerText(), new RegExp(`"${label}".*Call ask_member`));
+    const isRefused = async (label, tool = 'ask_member') => assert.match(await page.getByRole('alert').innerText(), new RegExp(`"${label}".*Call ${tool}`));
     await page.click('text=Pay');
     await isRefused('Pay £119');
     await page.press('[name=email]', 'Enter');
-    await isRefused('Confirm booking');
+    await isRefused('Confirm booking', 'ask_approval');
     await page.frameLocator('iframe').locator('button').click();
     await isRefused('Place order');
   };
@@ -197,6 +197,127 @@ test('a job that a member stops ends the turn and the agent', async () => {
   // The job can end before the agent asks again.
   assert.match(await until('outcome', () => outcome), /stopped the job|job is over/);
   assert.equal(hestia.job.result, null);
+  const connections = hestia.runnerConnections();
+  await sleep(2_500);
+  assert.equal(hestia.runnerConnections(), connections, 'The runner still connects for a job that is over');
+});
+
+for (const [what, path] of [['on one page', '/login'], ['on two pages', '/two-step']]) {
+  test(`the member signs in from the chat, ${what}, and the agent never gets the password`, async () => {
+    let answer, text;
+    agentScript = async (page) => {
+      await page.goto(`${site.url}${path}`);
+      answer = await ask('ask_sign_in', { reason: 'Sign in to see the free dates' });
+      text = await page.innerText('body');
+    };
+    const job = runner.next();
+    const turn = await phone.openInChat();
+    assert.deepEqual([turn.kind, turn.origin], ['sign_in', site.url]);
+    await phone.answer({ type: 'sign_in', ...LOGIN });
+    await job;
+    assert.match(answer, /login was entered/);
+    assert.match(text, /First free date/);
+    assert.deepEqual(hestia.job.steps.slice(-2), ['Asked you to sign in', 'Entered your login']);
+    assert.ok(!hestia.seen.some((record) => record.includes(LOGIN.password)));
+  });
+}
+
+test('the member gives a code in the chat, and a site with a field for each digit gets it', async () => {
+  let text;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/digits`);
+    await ask('ask_code', { reason: 'False Energy sent you a code' });
+    text = await page.innerText('body');
+  };
+  const job = runner.next();
+  assert.equal((await phone.openInChat()).kind, 'code');
+  await phone.answer({ type: 'code', value: CODE });
+  await job;
+  assert.match(text, /Welcome/);
+});
+
+const VISIT = [{ label: 'Date', value: 'Tue 12 January 2027' }, { label: 'Price', value: '£119.00' }];
+const askToBook = (facts = VISIT, button = 'Confirm booking') => ask('ask_approval', { reason: 'Shall I book it?', button, facts });
+
+test('the runner presses the final button once, after the member approves what the page shows', async () => {
+  let answer;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answer = await askToBook();
+    // An agent that moves on at once must not cancel the press.
+    await page.goto(`${site.url}/visit`);
+    await page.click('text=Confirm booking');
+  };
+  const job = runner.next();
+  const turn = await phone.openInChat();
+  assert.deepEqual([turn.kind, turn.button, turn.facts, turn.terms], ['approve', 'Confirm booking', VISIT, 'By confirming you agree to our visit terms.']);
+  await phone.answer({ type: 'approve' });
+  await job;
+  assert.match(answer, /pressed the button/);
+  assert.equal(site.bookings.length, 1, 'Not exactly one booking');
+});
+
+test('the member is not asked to approve what the page does not show, or what takes money', async () => {
+  const answers = [];
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answers.push(await askToBook([VISIT[0], { label: 'Price', value: '£99.00' }]));
+    answers.push(await askToBook([VISIT[0]]));
+    answers.push(await askToBook([VISIT[1]]));
+    answers.push(await askToBook(VISIT, 'Confirm'));
+    await page.goto(`${site.url}/pay?time=noon`);
+    answers.push(await askToBook([], 'Pay £119'));
+    await page.goto(`${site.url}/account`);
+    answers.push(await ask('ask_code', { reason: 'A code' }));
+  };
+  await runner.next();
+  const expected = [/not on this page/, /not in your facts/, /not in your facts/, /exactly one button/, /take money/, /field for a code/];
+  // The page goes to the sign-in form, which has no field for a code.
+  answers.forEach((answer, index) => assert.match(answer, expected[index]));
+  assert.equal(hestia.job.turn, null);
+});
+
+test('a page that changed after the question is not pressed', async () => {
+  let answer;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answer = await askToBook();
+  };
+  const job = runner.next();
+  await phone.openInChat();
+  await phone.changePage(() => { document.querySelector('p').textContent = 'Total £219.00'; });
+  await phone.answer({ type: 'approve' });
+  await job;
+  assert.match(answer, /did nothing/);
+  assert.equal(site.bookings.length, 0);
+});
+
+test('a member can open the whole page instead, and give it back', async () => {
+  let answer;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answer = await askToBook();
+  };
+  const job = runner.next();
+  await phone.openInChat();
+  await phone.openTurn();
+  await phone.giveBack();
+  await job;
+  assert.match(answer, /gave it back/);
+});
+
+test('a phone cannot approve a turn that asks for something else', async () => {
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    await ask('ask_sign_in', { reason: 'Sign in' });
+  };
+  const job = runner.next();
+  await phone.openInChat();
+  await phone.answer({ type: 'approve' });
+  await sleep(500);
+  assert.equal(hestia.job.status, 'NEEDS_MEMBER');
+  hestia.job.status = 'STOPPED';
+  await job;
 });
 
 test('the next job waits until the agent of a stopped job ends', async () => {
@@ -360,8 +481,10 @@ async function use(name, input = {}) {
   return (await response.json()).result.content[0].text;
 }
 
-async function askMember(reason) {
-  let answer = await use('ask_member', { reason });
+const askMember = (reason) => ask('ask_member', { reason });
+
+async function ask(tool, input) {
+  let answer = await use(tool, input);
   while (answer.includes('not finished yet')) answer = await use('wait_for_member');
   return answer;
 }

@@ -1,51 +1,26 @@
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { WebView } from 'react-native-webview';
-import { useMealsApi } from '@meals_client/core';
-import { viewerHtml, type AppMessage, type Field, type MemberAnswer, type Pairing, type Turn } from '@meals_client/live';
-import { apiBaseUrl } from '../../platform/config';
+import type { Field, MemberAnswer, Pairing, Turn } from '@meals_client/live';
 import { hestia } from '../../theme/hestia';
 import { HText } from '../hestia/Text';
-import { SiteForm } from './SiteForm';
+import { LivePage, type LivePageHandle } from './LivePage';
+import { LOGIN_FIELDS, SiteForm } from './SiteForm';
 
-/** Hestia's browser page, live. The viewer page draws it. The app shows the forms, so that the password manager can fill them. */
+/** The whole page, which the member uses. The app shows the forms, so that the password manager can fill them. */
 export function LiveView({ jobId, pairing, turn, caption, onEnd, onStop }: {
   jobId: string; pairing: Pairing; turn: Turn; caption: string; onEnd: () => void; onStop: () => void;
 }) {
-  const { webJobsApi } = useMealsApi();
-  const viewer = useRef<WebView>(null);
+  const page = useRef<LivePageHandle>(null);
   const [field, setField] = useState<Field | null>(null);
-  const call = (name: string, ...given: unknown[]) =>
-    viewer.current?.injectJavaScript(`hestia.${name}(${given.map((value) => JSON.stringify(value)).join(',')}); true;`);
-
-  const connect = () => webJobsApi.liveUrl(jobId).then((url) => call('connect', url), () => call('retryLater'));
-
-  const onMessage = (message: AppMessage) => {
-    switch (message.type) {
-      case 'loaded': return call('start', pairing, turn);
-      case 'needs_connection': return void connect();
-      case 'field': return setField(message.field);
-      case 'stop': return onStop();
-      case 'ended': return onEnd();
-    }
-  };
   const answer = (message: MemberAnswer) => {
-    call('answer', message);
+    page.current?.answer(message);
     setField(null);
   };
 
   return (
     <View style={styles.screen}>
       <HText style={styles.reason}>{caption}</HText>
-      <WebView
-        ref={viewer}
-        // The server's own address: a page with no address cannot open the live connection.
-        source={{ html: viewerHtml, baseUrl: `${new URL(apiBaseUrl()).origin}/` }}
-        onMessage={({ nativeEvent }) => onMessage(JSON.parse(nativeEvent.data))}
-        overScrollMode="never"
-        bounces={false}
-        incognito
-      />
+      <LivePage ref={page} jobId={jobId} pairing={pairing} turn={turn} onField={setField} onEnded={onEnd} onStop={onStop} />
       {field ? (
         <KeyboardAvoidingView behavior="padding" style={styles.sheet}>
           <HText style={styles.site}>{new URL(field.origin).host}</HText>
@@ -73,10 +48,7 @@ function FieldForm({ field, answer }: { field: Field; answer: (message: MemberAn
     return (
       <SiteForm
         origin={field.origin}
-        fields={[
-          { name: 'username', label: 'Email or username', type: 'text', autocomplete: 'username' },
-          { name: 'password', label: 'Password', type: 'password', autocomplete: 'current-password' },
-        ]}
+        fields={LOGIN_FIELDS}
         onSubmit={({ username, password }) => answer({ type: 'login', origin: field.origin, username, password })}
       />
     );

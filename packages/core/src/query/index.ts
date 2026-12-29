@@ -53,6 +53,7 @@ export {
   useChatConversation,
   useStartChat,
   useAskAboutTodo,
+  useTodoChat,
   useSendChatMessage,
 } from './useChat';
 export type {

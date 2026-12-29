@@ -1,6 +1,8 @@
 /** Shows the agent's page to the member, who taps and types in it. */
+import { click } from './asks.js';
 import { openMemberLink } from './memberLink.js';
 import { streamPictures } from './pictures.js';
+import { readView, WHOLE_PAGE } from './watchView.js';
 import { choose, clearSecrets, describeFocus, fillLogin, readOrigin } from './focusedField.js';
 
 /** The browser itself must start with this scale. Set on the page alone, Chromium draws card frames at the wrong size. */
@@ -8,8 +10,11 @@ export const PICTURE_SCALE = 2;
 const PICTURE_QUALITY = 60;
 const LARGEST_SIDE = 1600;
 
-/** Resolves with true when the member gives the page back, and with false when the signal ends the view first. */
-export async function runLiveView({ page, hide, turn, keys, openSocket, signal }) {
+/**
+ * Resolves with 'gave_back', or with the outcome of the member's answer in the chat, or with null when the signal ends
+ * the view first. `answers` holds the answers that this turn permits, by the type of their message.
+ */
+export async function runLiveView({ page, hide, turn, keys, openSocket, signal, answers }) {
   let size = { width: 390, height: 640 };
   let end;
   const ended = new Promise((resolve) => { end = resolve; });
@@ -17,15 +22,15 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
   const mouse = (type, { x, y }, more = {}) => page.send('Input.dispatchMouseEvent', { type, x, y, ...more });
 
   const actions = {
-    size: ({ width, height }) => {
+    size: ({ width, height, look }) => {
+      // The chat shows the page small, and the member does not touch it there. It keeps its own size.
+      if (look) return showAsItIs();
       const within = (side) => Math.min(Math.max(Math.round(side), 200), LARGEST_SIDE);
       size = { width: within(width), height: within(height) };
       return showFromStart();
     },
     tap: async (point) => {
-      await mouse('mouseMoved', point);
-      await mouse('mousePressed', point, { button: 'left', clickCount: 1 });
-      await mouse('mouseReleased', point, { button: 'left', clickCount: 1 });
+      await click(page, point);
       await tellFocus();
     },
     scroll: (way) => {
@@ -43,7 +48,9 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
       await page.run(fillLogin, origin, username, password);
     },
     choose: ({ index }) => page.runInAll(choose, index),
-    give_back: () => end(true),
+    give_back: () => end('gave_back'),
+    ...Object.fromEntries(Object.entries(answers).map(([type, enter]) =>
+      [type, async (message) => end(await enter(message).catch(() => 'failed'))])),
     alive: () => {},
   };
 
@@ -82,19 +89,25 @@ export async function runLiveView({ page, hide, turn, keys, openSocket, signal }
     link.tell({ type: 'field', field: fields.find(Boolean) ?? null });
   }
 
+  async function showAsItIs() {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+    await pictures.start(WHOLE_PAGE);
+    link.tell({ type: 'page', ...await page.run(readView) });
+  }
+
   async function showFromStart() {
     await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 0, mobile: false });
     await pictures.start({ quality: PICTURE_QUALITY, maxWidth: size.width * PICTURE_SCALE, maxHeight: size.height * PICTURE_SCALE });
     await tellPage();
   }
 
-  signal.addEventListener('abort', () => end(false));
-  if (signal.aborted) end(false);
+  signal.addEventListener('abort', () => end(null));
+  if (signal.aborted) end(null);
 
-  const gaveBack = await ended;
+  const outcome = await ended;
   link.close();
   await pictures.stop();
   await page.send('Emulation.clearDeviceMetricsOverride').catch(() => {});
   await page.runInAll(clearSecrets);
-  return gaveBack;
+  return outcome;
 }

@@ -2,22 +2,38 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { signTurn } from '@meals_client/live/protocol';
+import { ASKS } from './asks.js';
 import { readOrigin } from './focusedField.js';
 import { runLiveView } from './liveView.js';
 import { hideRefusal } from './pressGuard.js';
+import { ASKED_MEMBER, GOT_PAGE_BACK } from './steps.js';
 
 const LONGEST_REASON = 200;
 const TURN_MS = 20 * 60_000;
 
 export const OUTCOMES = {
   gave_back: 'The member used the page and gave it back. Read the page again: it can be a different page now.',
+  signed_in: 'The login was entered and sent. Read the page. It can want a code (ask_code), or say that the login was wrong (ask_sign_in once more).',
+  entered_code: 'The code was entered and sent. Read the page.',
+  pressed: 'The member approved, and Hestia pressed the button. Do not press it again. Read the page, and wait for its confirmation.',
+  changed: 'The page changed before the answer, so Hestia did nothing. Read the page and ask again.',
+  other_site: 'The site moved to another address to sign in. Read the page, then call ask_sign_in again.',
+  failed: 'The page did not take the answer. Read the page. If it still asks, call ask_member.',
+  no_login: 'This page has no sign-in form. Open it first. If the form is unusual, call ask_member.',
+  no_code_field: 'This page has no field for a code that Hestia can find. Call ask_member.',
+  no_button: 'This page does not have exactly one button with these words. Give the words exactly as on the button, or call ask_member.',
+  not_on_page: 'A fact is not on this page. Copy each value exactly as the page shows it.',
+  fact_missing: 'The page shows a price or a date that is not in your facts. Add the total price and the date, exactly as the page shows them.',
+  takes_money: 'The member must do this on the page itself: it can take money, or it accepts something in their name. Call ask_member.',
   no_answer: 'The member did not answer. End the job, and report how far you came.',
   stopped: 'The member stopped the job. Do nothing more.',
   no_page: 'Open exactly one page first, the one that the member must use. Close the other tabs.',
   not_secure: 'This page has no secure address (https). Do not use this site.',
 };
 
-export async function giveTurn({ job, reason, gate, hestia, keys, allowHttp = false, lookEveryMs, turnMs = TURN_MS, onHanded = () => {} }) {
+export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false, lookEveryMs, turnMs = TURN_MS, tellStep }) {
+  /** Without one, the member uses the page itself. */
+  const kind = ASKS[ask.kind];
   gate.hold();
   let page = null;
   try {
@@ -32,18 +48,28 @@ export async function giveTurn({ job, reason, gate, hestia, keys, allowHttp = fa
     // The site comes from the browser, not from the agent.
     const origin = await page.run(readOrigin);
     if (!origin.startsWith('https://') && !allowHttp) return 'not_secure';
-    const turn = { id: randomUUID(), origin, reason: String(reason).slice(0, LONGEST_REASON), expiresAt: Date.now() + turnMs };
+    const { refuse, ...shown } = (await kind?.prepare({ page, ask })) ?? {};
+    if (refuse) return refuse;
+    const turn = {
+      id: randomUUID(), origin, reason: String(ask.reason ?? '').slice(0, LONGEST_REASON), expiresAt: Date.now() + turnMs,
+      ...(kind && { kind: ask.kind }), ...shown,
+    };
     const stop = new AbortController();
     const timeout = AbortSignal.timeout(turnMs);
     try {
       await page.run(hideRefusal);
       if ((await hestia.needMember(job.id, signTurn(turn, keys.signSecretKey))) !== 'NEEDS_MEMBER') return 'stopped';
-      onHanded();
+      tellStep(kind?.asked(turn) ?? ASKED_MEMBER);
       void stopWhenTheJobStops(hestia, job.id, stop, lookEveryMs);
-      const gaveBack = await runLiveView({
+      const outcome = await runLiveView({
         page, hide: gate.hide, turn, keys, openSocket: () => hestia.openLive(job.id), signal: AbortSignal.any([stop.signal, timeout]),
+        answers: kind ? { [kind.answer]: (message) => kind.enter({ page, turn, hide: gate.hide }, message) } : {},
       });
-      if (gaveBack) return (await hestia.goOn(job.id)) === 'WORKING' ? 'gave_back' : 'stopped';
+      if (outcome) {
+        const step = outcome === 'gave_back' ? GOT_PAGE_BACK : kind.ended[outcome];
+        if (step) tellStep(typeof step === 'function' ? step(turn) : step);
+        return (await hestia.goOn(job.id)) === 'WORKING' ? outcome : 'stopped';
+      }
       if (timeout.aborted) await hestia.goOn(job.id);
       return timeout.aborted ? 'no_answer' : 'stopped';
     } finally {
