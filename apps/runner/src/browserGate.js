@@ -17,6 +17,13 @@ import { canHide, secretPattern, withoutSecrets } from './secretFilter.js';
  * and without them a new frame, such as a card form, stays stopped.
  */
 const ALLOWED_WHILE_HELD = /^(Runtime\.runIfWaitingForDebugger|Target\.setAutoAttach|Page\.setLifecycleEventsEnabled|Browser\.getVersion|\w+\.enable)$/;
+/**
+ * The agent's client stops each new page until it checked the address. Held, the member's press would open nothing.
+ * It may let the request go or refuse it, but not change it.
+ */
+const isAnswerToRequest = ({ method, params }) =>
+  method === 'Fetch.failRequest' || (method === 'Fetch.continueRequest' && Object.keys(params).join() === 'requestId');
+const canPassWhileHeld = (message) => ALLOWED_WHILE_HELD.test(message.method) || isAnswerToRequest(message);
 /** An agent can type a word in many key presses. This long after the last one, the field counts as filled in. */
 const TYPING_ENDS_MS = 300;
 /**
@@ -135,7 +142,7 @@ class AgentConnection {
 
   #fromAgent(text) {
     const message = JSON.parse(text);
-    const mustWait = !this.#browser.isOpen || this.#checkingPress || (this.#rules.holding && !ALLOWED_WHILE_HELD.test(message.method));
+    const mustWait = !this.#browser.isOpen || this.#checkingPress || (this.#rules.holding && !canPassWhileHeld(message));
     if (mustWait) this.#held.push(text);
     else if (isPress(message)) void this.#press(message, text);
     else {

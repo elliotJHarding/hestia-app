@@ -26,11 +26,13 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
     const tellStep = createStepLog((text) => hestia.addStep(job.id, text));
     const browser = await startBrowser(tellStep);
     const watching = await letMemberWatch(job, browser.gate, tellStep);
+    /** The kinds of request that the agent already tried in this job. */
+    const askedBefore = new Set();
     current = {
       giveTurn: async (ask) => {
         await watching.pause();
         try {
-          return await giveTurn({ job, ask, gate: browser.gate, hestia, keys, lookEveryMs, tellStep, ...turnOptions });
+          return await giveTurn({ job, ask, gate: browser.gate, hestia, keys, lookEveryMs, tellStep, askedBefore, ...turnOptions });
         } finally {
           watching.goOn();
         }

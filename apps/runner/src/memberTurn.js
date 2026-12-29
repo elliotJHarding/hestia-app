@@ -5,6 +5,7 @@ import { signTurn } from '@meals_client/live/protocol';
 import { ASKS } from './asks.js';
 import { readOrigin } from './focusedField.js';
 import { runLiveView } from './liveView.js';
+import { loginStep } from './pageAsks.js';
 import { hideRefusal } from './pressGuard.js';
 import { ASKED_MEMBER, GOT_PAGE_BACK } from './steps.js';
 
@@ -19,6 +20,7 @@ export const OUTCOMES = {
   changed: 'The page changed before the answer, so Hestia did nothing. Read the page and ask again.',
   other_site: 'The site moved to another address to sign in. Read the page, then call ask_sign_in again.',
   failed: 'The page did not take the answer. Read the page. If it still asks, call ask_member.',
+  try_sign_in: 'This page has a sign-in form. Call ask_sign_in: that is much easier for the member. Call ask_member only if it does not work.',
   no_login: 'This page has no sign-in form. Open it first. If the form is unusual, call ask_member.',
   no_code_field: 'This page has no field for a code that Hestia can find. Call ask_member.',
   no_button: 'This page does not have exactly one button with these words. Give the words exactly as on the button, or call ask_member.',
@@ -31,7 +33,7 @@ export const OUTCOMES = {
   not_secure: 'This page has no secure address (https). Do not use this site.',
 };
 
-export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false, lookEveryMs, turnMs = TURN_MS, tellStep }) {
+export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false, lookEveryMs, turnMs = TURN_MS, tellStep, askedBefore }) {
   /** Without one, the member uses the page itself. */
   const kind = ASKS[ask.kind];
   gate.hold();
@@ -48,6 +50,9 @@ export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false
     // The site comes from the browser, not from the agent.
     const origin = await page.run(readOrigin);
     if (!origin.startsWith('https://') && !allowHttp) return 'not_secure';
+    const hasEasierWay = !kind && !askedBefore.has('sign_in') && (await page.run(loginStep));
+    askedBefore.add(hasEasierWay ? 'sign_in' : ask.kind);
+    if (hasEasierWay) return 'try_sign_in';
     const { refuse, ...shown } = (await kind?.prepare({ page, ask })) ?? {};
     if (refuse) return refuse;
     const turn = {

@@ -169,6 +169,21 @@ test('the gate refuses final presses by mouse and by keyboard, and permits the o
   assert.deepEqual(pressed, ['dates']);
 });
 
+test('a press opens the next page in the member’s turn, also when the agent’s client checks each address', async () => {
+  agentScript = async (page) => {
+    await page.route('**/*', (route) => route.continue());
+    await page.goto(`${site.url}/login`);
+    await askMember('Sign in');
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  await phone.signIn(LOGIN);
+  await phone.tap('button');
+  await phone.pageIsAt('/account');
+  await phone.giveBack();
+  await job;
+});
+
 test('the member comes back to the same page after the connection is lost', async () => {
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
@@ -221,6 +236,17 @@ for (const [what, path] of [['on one page', '/login'], ['on two pages', '/two-st
     assert.ok(!hestia.seen.some((record) => record.includes(LOGIN.password)));
   });
 }
+
+test('the agent must try the sign-in form in the chat before it hands over the page', async () => {
+  let answer;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    answer = await callTool('ask_member', { reason: 'Sign in' });
+  };
+  await runner.next();
+  assert.match(answer, /Call ask_sign_in/);
+  assert.equal(hestia.job.turn, null);
+});
 
 test('the member gives a code in the chat, and a site with a field for each digit gets it', async () => {
   let text;
@@ -473,7 +499,13 @@ async function closePages() {
   await direct.close();
 }
 
-async function use(name, input = {}) {
+/** On a page with a sign-in form, the runner first sends the agent to the easier tool. Most tests want the page. */
+async function use(name, input) {
+  const answer = await callTool(name, input);
+  return name === 'ask_member' && /Call ask_sign_in/.test(answer) ? callTool(name, input) : answer;
+}
+
+async function callTool(name, input = {}) {
   const response = await fetch(tools.url, {
     method: 'POST', headers: { authorization: `Bearer ${TOOLS_TOKEN}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
