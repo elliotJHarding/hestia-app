@@ -4,13 +4,15 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-// While the app is open, only a chat reply shows: the server sends it when the member is not looking at that chat.
+// While the app is open, two kinds show: a chat reply, which the server sends when the member is not looking at that chat,
+// and Hestia's work on a website, which can wait for the member.
 Notifications.setNotificationHandler({
   handleNotification: async ({ request }) => {
-    const isChatReply = typeof request.content.data?.conversationId === 'string';
+    const { conversationId, tag } = request.content.data ?? {};
+    const shows = typeof conversationId === 'string' || (typeof tag === 'string' && tag.startsWith('web-job-'));
     return {
-      shouldShowBanner: isChatReply,
-      shouldShowList: isChatReply,
+      shouldShowBanner: shows,
+      shouldShowList: shows,
       shouldPlaySound: false,
       shouldSetBadge: false,
     };

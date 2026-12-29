@@ -1,0 +1,2 @@
+# The live view needs sharp pictures. Set on the page alone, Chromium draws card frames at the wrong size.
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --force-device-scale-factor=2"

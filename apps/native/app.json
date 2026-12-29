@@ -2,7 +2,7 @@
   "expo": {
     "name": "Hestia",
     "slug": "grub",
-    "version": "0.7.1",
+    "version": "0.8.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "grub",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.harding.meals_android_client",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#f6f3ee"
@@ -37,6 +37,13 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Hestia uses the camera to pair this phone with your Hestia browser.",
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "expo-notifications",
         {

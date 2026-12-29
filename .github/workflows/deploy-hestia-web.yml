@@ -9,6 +9,7 @@ on:
     paths:
       - 'apps/native/**'
       - 'packages/core/**'
+      - 'packages/live/**'
       - 'package-lock.json'
       - '.github/workflows/deploy-hestia-web.yml'
   workflow_dispatch:

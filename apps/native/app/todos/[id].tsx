@@ -18,6 +18,7 @@ import { HelpTopBar, helpStyles } from '../../components/hestia/Help';
 import { FlameMark } from '../../components/hestia/icons';
 import { Card, LinkRow } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
+import { WebJobPart } from '../../components/todos/WebJobPart';
 import { closedText, doneLabel, dueSentence, isOpen } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
 import { Button } from '../../components/ui/Button';
@@ -66,6 +67,7 @@ function TodoDetails({ todo }: { todo: Todo }) {
         {todo.basis ? <HText style={styles.quiet}>{todo.basis}</HText> : null}
       </View>
       {open ? <WhoDoesIt todo={todo} /> : null}
+      <WebJobPart todo={todo} open={open} />
       <Card label="Actions">
         {openItem ? <LinkRow label={about ? `Open ${about}` : 'Open what it is about'} onPress={openItem} /> : null}
         {open ? (

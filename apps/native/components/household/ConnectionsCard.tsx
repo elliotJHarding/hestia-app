@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
 import { useRouter, type Href } from 'expo-router';
+import { Platform } from 'react-native';
 import {
   useAgentConnection,
   useCalendarAuthorized,
   useMailConnection,
   useMailWatch,
+  useWebJobs,
   type AgentState,
 } from '@meals_client/core';
+import type { Pairing } from '@meals_client/live';
+import { useRunnerPairing } from '../../platform/runnerPairing';
 import { CalendarIcon, FlameMark, MailIcon } from '../hestia/icons';
 import { Card, Mark, Row } from '../hestia/Row';
 import type { StatusTone } from '../hestia/Status';
@@ -35,6 +39,9 @@ export function ConnectionsCard() {
   const { data: mail } = useMailConnection();
   const { data: watch } = useMailWatch(mail?.connected === true);
 
+  const { data: webJobs } = useWebJobs();
+  const { data: pairing } = useRunnerPairing();
+
   const mailName = mail?.connected ? (mail.provider === 'OUTLOOK' ? 'Outlook' : 'Gmail') : 'Email';
   return (
     <Card label="Connections">
@@ -45,6 +52,15 @@ export function ConnectionsCard() {
         state={agent && AGENT_STATE[agent.state]}
         href="/agent"
       />
+      {webJobs?.available ? (
+        <Connection
+          icon={<FlameMark size={22} />}
+          title="Hestia’s browser"
+          detail="Does todos on websites"
+          state={browserState(pairing)}
+          href="/household/browser"
+        />
+      ) : null}
       <Connection
         icon={<CalendarIcon />}
         title="Google Calendar"
@@ -61,6 +77,12 @@ export function ConnectionsCard() {
       />
     </Card>
   );
+}
+
+/** Only a phone pairs, so on the web the row has no state. */
+function browserState(pairing: Pairing | null | undefined): ConnectionState | undefined {
+  if (Platform.OS === 'web' || pairing === undefined) return undefined;
+  return pairing ? CONNECTED : { label: 'Pair this phone', tone: 'soon' };
 }
 
 function mailState(connected: boolean, accessLost: boolean): ConnectionState {

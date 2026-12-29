@@ -12,6 +12,9 @@ client architecture and the reasoning; `../SPEC.md` for product direction.
   `apps/web/e2e`.
 - `apps/native` — Expo / React Native app (`expo-router`), Android + iOS. See
   `apps/native/CLAUDE.md` for the device run/update/debug workflow.
+- `apps/runner`: Hestia's browser for web jobs, a Node service on the household's computer. See its `README.md`.
+- `packages/live`: the encryption and the viewer page of the live view, for `apps/native` and `apps/runner`. After a change
+  in `viewer/`, run `npm run build` there: it writes `viewerHtml.ts`.
 - `packages/core` — shared and view-agnostic: design tokens (from web's
   `theme.css`), TanStack Query hooks (`useWeekPlans` and the other API-backed
   reads/mutations), and auth orchestration with per-platform adapters. Both apps

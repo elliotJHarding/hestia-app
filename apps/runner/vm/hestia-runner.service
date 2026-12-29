@@ -1,0 +1,12 @@
+[Unit]
+Description=Hestia's browser for web jobs
+After=docker.service network-online.target
+
+[Service]
+ExecStartPre=%h/.hestia-runner/network.sh
+ExecStart=%h/.hestia-runner/node/bin/node %h/.hestia-runner/hestia-runner.mjs
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

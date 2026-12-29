@@ -10,6 +10,7 @@ WORKDIR /workspace
 COPY meals_model/build/typescript-package ./meals_model/build/typescript-package
 COPY hestia-app/package.json hestia-app/package-lock.json ./hestia-app/
 COPY hestia-app/packages/core ./hestia-app/packages/core
+COPY hestia-app/packages/live ./hestia-app/packages/live
 COPY hestia-app/apps/native ./hestia-app/apps/native
 
 WORKDIR /workspace/hestia-app

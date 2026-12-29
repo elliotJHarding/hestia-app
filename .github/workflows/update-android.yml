@@ -10,6 +10,7 @@ on:
     paths:
       - 'apps/native/**'
       - 'packages/core/**'
+      - 'packages/live/**'
       - 'package-lock.json'
       - '.github/actions/prepare-native/**'
       - '.github/workflows/update-android.yml'

@@ -1,0 +1,14 @@
+{
+  "apiUrl": "https://hestia.elliotharding.dev/api",
+  "hestiaToken": "the RUNNER token of the household",
+  "browser": {
+    "url": "http://127.0.0.1:19222",
+    "token": "the text of browser.token",
+    "start": ["/home/hestia/.hestia-runner/start-browser.sh"],
+    "stop": ["docker", "rm", "-f", "runner-browser"]
+  },
+  "gate": { "host": "172.18.0.1", "port": 19224, "agentToken": "a new random text" },
+  "tools": { "host": "172.18.0.1", "port": 19225, "token": "a new random text" },
+  "agentCommand": ["docker", "exec", "-i", "openclaw-openclaw-gateway-1", "openclaw", "agent", "--agent", "runner",
+    "--session-key", "{session}", "--timeout", "2400", "--json", "--message-file", "-"]
+}

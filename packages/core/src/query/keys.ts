@@ -44,6 +44,7 @@ export const queryKeys = {
   },
   discovery: ['discovery'] as const,
   questions: ['questions'] as const,
+  webJobs: ['web-jobs'] as const,
   mail: {
     connection: ['mail', 'connection'] as const,
     access: ['mail', 'access'] as const,
