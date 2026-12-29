@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from './keys';
 import { useMealsApi } from './provider';
-import type { WebJob, WebJobs, WebJobsApi, WebJobStatus } from './webJobsApi';
+import type { WebJob, WebJobPlan, WebJobs, WebJobsApi, WebJobStatus } from './webJobsApi';
 
 const LOOK_EVERY_MS = 4_000;
+const LOOK_AT_PLAN_EVERY_MS = 2_000;
 const ACTIVE: WebJobStatus[] = ['WAITING', 'WORKING', 'NEEDS_MEMBER'];
 
 export const isWebJobActive = ({ status }: WebJob) => ACTIVE.includes(status);
@@ -15,6 +16,22 @@ export function useWebJobs() {
     queryKey: queryKeys.webJobs,
     queryFn: () => webJobsApi.list(),
     refetchInterval: ({ state }) => (state.data?.jobs.some(isWebJobActive) ? LOOK_EVERY_MS : false),
+  });
+}
+
+/** Hestia writes the job while the member waits on the form. Each visit to the form starts with a new look. */
+export function useWebJobPlan(todoId: string) {
+  const { webJobsApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.webJobPlan(todoId);
+  return useQuery<WebJobPlan>({
+    queryKey,
+    queryFn: () => (queryClient.getQueryData(queryKey) ? webJobsApi.plan(todoId) : webJobsApi.startPlan(todoId)),
+    refetchInterval: ({ state }) => (state.data?.state === 'PREPARING' ? LOOK_AT_PLAN_EVERY_MS : false),
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
   });
 }
 

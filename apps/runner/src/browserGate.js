@@ -8,6 +8,8 @@ import { createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { BrowserConnection } from './browserConnection.js';
 import { describePress, isFinal, isPress, pressedPoint, showRefusal } from './pressGuard.js';
+import { describeFocus } from './focusedField.js';
+import { filledIn, leftForMember, pressed } from './steps.js';
 import { canHide, secretPattern, withoutSecrets } from './secretFilter.js';
 
 /**
@@ -15,14 +17,16 @@ import { canHide, secretPattern, withoutSecrets } from './secretFilter.js';
  * and without them a new frame, such as a card form, stays stopped.
  */
 const ALLOWED_WHILE_HELD = /^(Runtime\.runIfWaitingForDebugger|Target\.setAutoAttach|Page\.setLifecycleEventsEnabled|Browser\.getVersion|\w+\.enable)$/;
+/** An agent can type a word in many key presses. This long after the last one, the field counts as filled in. */
+const TYPING_ENDS_MS = 300;
 /**
  * agentToken: what the agent's client must send, as a password. browserToken: what the browser itself wants.
- * The agent never learns the browser's own address.
+ * The agent never learns the browser's own address. onStep gets the words for each thing that the agent does.
  */
-export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1', agentToken, browserToken }) {
+export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1', agentToken, browserToken, onStep = () => {} }) {
   /** The agent's client opens a second connection when it checks the browser. The same rules hold for all of them. */
   const agents = new Set();
-  const rules = { holding: false, hidden: [] };
+  const rules = { holding: false, hidden: [], onStep };
   const browserHeaders = browserToken ? { authorization: basic(browserToken) } : {};
   const isAgent = (req) => !agentToken || [basic(agentToken), `Bearer ${agentToken}`].some((good) => sameText(req.headers.authorization ?? '', good));
   const connect = (path) => new WebSocket(new URL(path, browserUrl.replace('http', 'ws')), { headers: browserHeaders });
@@ -55,15 +59,23 @@ export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1
     return own;
   }
 
+  /** Each has { targetId, url, title }. */
+  async function openPages() {
+    const { targetInfos } = await (await ownConnection()).send(undefined, 'Target.getTargets');
+    return targetInfos.filter(({ type, url }) => type === 'page' && /^https?:/.test(url));
+  }
+  const attach = async (targetId) => (await ownConnection()).attach(targetId);
+
   return {
     url: `http://${host}:${server.address().port}`,
     /** The one page that the agent has open, or null. With more, the gate cannot know which one the member needs. */
     async openPage() {
-      const connection = await ownConnection();
-      const { targetInfos } = await connection.send(undefined, 'Target.getTargets');
-      const pages = targetInfos.filter(({ type, url }) => type === 'page' && url !== 'about:blank');
-      return pages.length === 1 ? connection.attach(pages[0].targetId) : null;
+      const pages = await openPages();
+      return pages.length === 1 ? attach(pages[0].targetId) : null;
     },
+    openPages,
+    attach,
+    isHeld: () => rules.holding,
     /** From now on, what the agent sends waits. */
     hold() { rules.holding = true; },
     release() {
@@ -81,6 +93,9 @@ export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1
   };
 }
 
+const isKeyTyped = ({ method, params }) =>
+  method === 'Input.dispatchKeyEvent' && params.type !== 'keyUp' && !!params.text && params.key !== 'Enter';
+
 const basic = (token) => `Basic ${Buffer.from(`openclaw:${token}`).toString('base64')}`;
 
 function sameText(a, b) {
@@ -95,6 +110,7 @@ class AgentConnection {
   #rules;
   #held = [];
   #checkingPress = false;
+  #typing = null;
 
   constructor(client, browserSocket, rules, onEnd) {
     this.#client = client;
@@ -122,7 +138,22 @@ class AgentConnection {
     const mustWait = !this.#browser.isOpen || this.#checkingPress || (this.#rules.holding && !ALLOWED_WHILE_HELD.test(message.method));
     if (mustWait) this.#held.push(text);
     else if (isPress(message)) void this.#press(message, text);
-    else this.#browser.pass(text);
+    else {
+      this.#browser.pass(text);
+      // The question follows the text on the same connection, so the field still has the focus.
+      if (message.method === 'Input.insertText') void this.#tellFilledIn(message.sessionId);
+      if (isKeyTyped(message)) this.#tellWhenTypingEnds(message.sessionId);
+    }
+  }
+
+  #tellWhenTypingEnds(sessionId) {
+    clearTimeout(this.#typing);
+    this.#typing = setTimeout(() => { if (!this.#rules.holding) void this.#tellFilledIn(sessionId); }, TYPING_ENDS_MS);
+  }
+
+  async #tellFilledIn(sessionId) {
+    const field = await this.#browser.run(sessionId, describeFocus).catch(() => null);
+    if (field) this.#rules.onStep(filledIn(field.label));
   }
 
   /** Looks at what the agent presses first. The agent's later commands wait, so that they keep their order. */
@@ -135,8 +166,12 @@ class AgentConnection {
       if (isFinal(target)) {
         // The agent's client repeats a press that gives an error, and the agent never sees the reason. The page tells it.
         await this.#browser.run(sessionId, showRefusal, target.label || 'this payment form');
+        this.#rules.onStep(leftForMember(target.label));
         answer({ result: {} });
-      } else this.#browser.pass(text);
+      } else {
+        this.#browser.pass(text);
+        if (target.label) this.#rules.onStep(pressed(target.label));
+      }
     } catch {
       answer({ error: { code: -32000, message: 'The page changed before the press' } });
     }

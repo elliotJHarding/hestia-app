@@ -19,7 +19,26 @@ export interface WebJob {
   endedAt: string | null;
   result: string | null;
   /** The runner's signed request for this member's turn. Null for every other member. */
-  turn: { id: string; body: string; signature: string } | null;
+  turn: SignedRequest | null;
+  /** Lets this member look at the page while Hestia works. Null for every other member. */
+  watch: SignedRequest | null;
+  /** What the browser did, the oldest first. */
+  steps: { at: string; text: string }[];
+}
+
+/** Written by the runner for the member's phone. The phone checks the signature. */
+export interface SignedRequest {
+  id: string;
+  body: string;
+  signature: string;
+}
+
+/** The job as Hestia would write it. FAILED: the member writes it. */
+export interface WebJobPlan {
+  state: 'PREPARING' | 'READY' | 'FAILED';
+  brief: string | null;
+  /** What only the member knows. */
+  questions: string[];
 }
 
 export interface WebJobs {
@@ -31,6 +50,9 @@ export interface WebJobs {
 
 export interface WebJobsApi {
   list(): Promise<WebJobs>;
+  /** Hestia looks up what the job needs. Gives the plan that it has already, if it is new. */
+  startPlan(todoId: string): Promise<WebJobPlan>;
+  plan(todoId: string): Promise<WebJobPlan>;
   ask(todoId: string, brief: string): Promise<WebJob>;
   stop(id: string): Promise<WebJob>;
   /** Where the live connection opens. The address works once, and soon stops. */
@@ -40,6 +62,8 @@ export interface WebJobsApi {
 export function createWebJobsApi(axios: AxiosInstance, baseUrl: string): WebJobsApi {
   return {
     list: async () => (await axios.get<WebJobs>(`${baseUrl}/web-jobs`)).data,
+    startPlan: async (todoId) => (await axios.post<WebJobPlan>(`${baseUrl}/todos/${todoId}/web-job-plan`)).data,
+    plan: async (todoId) => (await axios.get<WebJobPlan>(`${baseUrl}/todos/${todoId}/web-job-plan`)).data,
     ask: async (todoId, brief) => (await axios.post<WebJob>(`${baseUrl}/todos/${todoId}/web-job`, { brief })).data,
     stop: async (id) => (await axios.post<WebJob>(`${baseUrl}/web-jobs/${id}/stop`)).data,
     liveUrl: async (id) => {

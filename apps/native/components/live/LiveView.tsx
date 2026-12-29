@@ -9,8 +9,8 @@ import { HText } from '../hestia/Text';
 import { SiteForm } from './SiteForm';
 
 /** Hestia's browser page, live. The viewer page draws it. The app shows the forms, so that the password manager can fill them. */
-export function LiveView({ jobId, pairing, turn, onEnd, onStop }: {
-  jobId: string; pairing: Pairing; turn: Turn; onEnd: () => void; onStop: () => void;
+export function LiveView({ jobId, pairing, turn, caption, onEnd, onStop }: {
+  jobId: string; pairing: Pairing; turn: Turn; caption: string; onEnd: () => void; onStop: () => void;
 }) {
   const { webJobsApi } = useMealsApi();
   const viewer = useRef<WebView>(null);
@@ -36,7 +36,7 @@ export function LiveView({ jobId, pairing, turn, onEnd, onStop }: {
 
   return (
     <View style={styles.screen}>
-      <HText style={styles.reason}>{turn.reason}</HText>
+      <HText style={styles.reason}>{caption}</HText>
       <WebView
         ref={viewer}
         // The server's own address: a page with no address cannot open the live connection.

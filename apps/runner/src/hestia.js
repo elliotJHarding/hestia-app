@@ -18,6 +18,8 @@ export function connectHestia({ apiUrl, token }) {
     statusOf: async (id) => (await call('GET', `/${id}`)).status,
     needMember: async (id, turn) => (await call('PUT', `/${id}/turn`, { turn })).status,
     goOn: async (id) => (await call('DELETE', `/${id}/turn`)).status,
+    letWatch: (id, turn) => call('PUT', `/${id}/watch`, { turn }),
+    addStep: (id, text) => call('POST', `/${id}/steps`, { text }),
     finish: (id, { done, text }) => call('POST', `/${id}/result`, { done, text }),
     openLive: (id) => new WebSocket(`${apiUrl.replace(/^http/, 'ws')}/runner/live/${id}`, { headers: { authorization: headers.authorization } }),
   };

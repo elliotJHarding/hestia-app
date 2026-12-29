@@ -87,12 +87,12 @@ function receive(message: FromRunner) {
   }
   if (message.type === 'page') {
     pageSize = { width: message.width, height: message.height };
-    find('site').textContent = new URL(message.origin).host.replace(/^www\./, '');
+    find('site').textContent = message.origin === 'null' ? '' : new URL(message.origin).host.replace(/^www\./, '');
   }
   if (message.type === 'field') toApp(message);
   if (message.type === 'ended') {
     over = true;
-    showStatus('Hestia has the page again.');
+    showStatus(start?.turn.watch ? '' : 'Hestia has the page again.');
     toApp({ type: 'ended' });
   }
 }
@@ -119,6 +119,8 @@ function inPage(event: MouseEvent): Point {
 
 let press: (Point & { moved: boolean }) | null = null;
 picture.addEventListener('pointerdown', (event) => {
+  // The member can zoom and move a page that they only watch, like any picture.
+  if (start?.turn.watch) return;
   picture.setPointerCapture(event.pointerId);
   press = { ...inPage(event), moved: false };
 });
@@ -139,6 +141,7 @@ picture.addEventListener('pointerup', (event) => {
 });
 picture.addEventListener('pointercancel', () => { press = null; });
 picture.addEventListener('wheel', (event) => {
+  if (start?.turn.watch) return;
   event.preventDefault();
   send({ type: 'scroll', ...inPage(event), deltaY: event.deltaY });
 }, { passive: false });
@@ -159,6 +162,10 @@ setInterval(() => send({ type: 'alive' }), ALIVE_MS);
 window.hestia = {
   start(pairing, turn) {
     start = { pairing, turn };
+    if (turn.watch) {
+      document.body.className = 'watch';
+      find('stop').textContent = 'Stop this job';
+    }
     toApp({ type: 'needs_connection' });
   },
   connect,

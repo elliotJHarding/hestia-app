@@ -24,12 +24,12 @@ if (process.argv[2] === 'pair') {
 
 const hestia = connectHestia({ apiUrl: config.apiUrl, token: config.hestiaToken });
 
-async function startBrowser() {
+async function startBrowser(onStep) {
   await run(config.browser.start[0], config.browser.start.slice(1));
   await until(() => fetch(`${config.browser.url}/json/version`, {
     headers: { authorization: `Basic ${Buffer.from(`openclaw:${config.browser.token}`).toString('base64')}` },
   }).then((response) => response.ok, () => false));
-  const gate = await startBrowserGate({ browserUrl: config.browser.url, browserToken: config.browser.token, ...config.gate });
+  const gate = await startBrowserGate({ browserUrl: config.browser.url, browserToken: config.browser.token, onStep, ...config.gate });
   return {
     gate,
     close: async () => {

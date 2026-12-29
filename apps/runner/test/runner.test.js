@@ -39,8 +39,8 @@ beforeEach(async () => {
   hestia = await startFalseHestia();
   runner = createRunner({
     hestia: connectHestia({ apiUrl: hestia.url, token: TOKEN }), keys, runAgent, log: () => {}, allowHttp: true, lookEveryMs: 100, turnMs: 20_000,
-    startBrowser: async () => {
-      gate = await startBrowserGate({ browserUrl: agentChrome.url, agentToken: GATE_TOKEN });
+    startBrowser: async (onStep) => {
+      gate = await startBrowserGate({ browserUrl: agentChrome.url, agentToken: GATE_TOKEN, onStep });
       return { gate, close: async () => { await gate.close(); await closePages(); } };
     },
   });
@@ -221,6 +221,79 @@ test('the next job waits until the agent of a stopped job ends', async () => {
   endAgent();
   await nextJob;
   assert.equal(hestia.job.result.text, 'The next job');
+});
+
+test('the member sees each step, in words that hold no typed value', async () => {
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    await sleep(2_300);
+    await page.fill('[name=email]', 'alex@example.com');
+    await sleep(500);
+    await askMember('Sign in');
+    await page.setContent('<label>Name: <input name=a></label><label>Postcode * <input name=b></label><button>Show dates</button><button>Pay £119</button>');
+    await page.fill('[name=a]', 'Alex');
+    await page.fill('[name=b]', 'EX1 2AB');
+    await page.click('text=Show dates');
+    await page.click('text=Pay');
+    await use('report_result', { done: false, text: 'Not paid' });
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  await phone.signIn(LOGIN);
+  await phone.giveBack();
+  await job;
+  assert.deepEqual(hestia.job.steps, [
+    `Opened “False Energy” on ${new URL(site.url).host}`, 'Filled in “Email”', 'Handed the page to you', 'Took the page back',
+    'Filled in “Name”', 'Filled in “Postcode”', 'Pressed “Show dates”', 'Left “Pay £119” for you to press',
+  ]);
+});
+
+test('the member can watch the agent work, on each page, but cannot touch it', async () => {
+  let email;
+  let size;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    size = await page.evaluate(() => innerWidth);
+    await until('member who watches', () => watches);
+    await phone.tap('button');
+    await phone.screen.evaluate(() => window.hestia.answer({ type: 'text', value: 'mallory@example.com', secret: false }));
+    await sleep(500);
+    email = await page.inputValue('[name=email]');
+    assert.equal(await page.evaluate(() => innerWidth), size);
+    onFirstPage = await pictures();
+    await page.goto(`${site.url}/two-step`);
+    await sleep(2_500);
+  };
+  let watches = false;
+  let onFirstPage;
+  const pictures = () => phone.screen.evaluate(() => window.pictures);
+  const job = runner.next();
+  const { watch, origin } = await phone.open('watch');
+  assert.deepEqual([watch, origin], [true, '']);
+  watches = true;
+  await job;
+  assert.equal(email, '');
+  assert.ok(await pictures() > onFirstPage, 'The second page gave no picture');
+});
+
+test('a member who watches gets their turn, and can watch again after it', async () => {
+  let goOn;
+  let watched = false;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    await until('member who watches', () => watched);
+    await askMember('Sign in');
+    await new Promise((resolve) => { goOn = resolve; });
+  };
+  const job = runner.next();
+  await phone.open('watch');
+  watched = true;
+  await phone.openTurn();
+  await phone.giveBack();
+  await until('end of the turn', () => goOn);
+  await phone.open('watch');
+  goOn();
+  await job;
 });
 
 test('a phone that is not paired gets no picture', async () => {

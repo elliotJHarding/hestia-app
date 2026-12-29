@@ -17,7 +17,7 @@ export const OUTCOMES = {
   not_secure: 'This page has no secure address (https). Do not use this site.',
 };
 
-export async function giveTurn({ job, reason, gate, hestia, keys, allowHttp = false, lookEveryMs, turnMs = TURN_MS }) {
+export async function giveTurn({ job, reason, gate, hestia, keys, allowHttp = false, lookEveryMs, turnMs = TURN_MS, onHanded = () => {} }) {
   gate.hold();
   let page = null;
   try {
@@ -38,6 +38,7 @@ export async function giveTurn({ job, reason, gate, hestia, keys, allowHttp = fa
     try {
       await page.run(hideRefusal);
       if ((await hestia.needMember(job.id, signTurn(turn, keys.signSecretKey))) !== 'NEEDS_MEMBER') return 'stopped';
+      onHanded();
       void stopWhenTheJobStops(hestia, job.id, stop, lookEveryMs);
       const gaveBack = await runLiveView({
         page, hide: gate.hide, turn, keys, openSocket: () => hestia.openLive(job.id), signal: AbortSignal.any([stop.signal, timeout]),

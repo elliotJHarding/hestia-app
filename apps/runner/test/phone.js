@@ -23,7 +23,12 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
     if (message.type === 'needs_connection') await screen.evaluate((url) => window.hestia.connect(url), hestia.memberUrl);
     if (message.type === 'field') field = message.field;
   });
-  await screen.addInitScript(() => { window.ReactNativeWebView = { postMessage: (text) => window.appGets(text) }; });
+  await screen.addInitScript(() => {
+    window.ReactNativeWebView = { postMessage: (text) => window.appGets(text) };
+    window.pictures = 0;
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function drawAndCount(...given) { window.pictures += 1; return draw.apply(this, given); };
+  });
 
   /** The test asks the browser directly where something is, because the agent's own connection is held. */
   async function inAgentPage(act) {
@@ -38,8 +43,10 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
 
   const phone = {
     screen,
-    async openTurn() {
-      const signed = await until('turn', () => hestia.job.turn);
+    openTurn: () => phone.open('turn'),
+    /** What the runner signed for this phone: its turn, or its watch. */
+    async open(kind) {
+      const signed = await until(kind, () => hestia.job[kind]);
       turn = openTurn(signed, pairing);
       await screen.goto(`${hestia.url}/view`);
       await phone.seesPage();

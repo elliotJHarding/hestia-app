@@ -7,7 +7,7 @@ import { closeServer, readBody } from './http.js';
 export const TOKEN = 'runner-token';
 
 export async function startFalseHestia() {
-  const job = { id: 'job-1', brief: 'Book a boiler service.', status: 'WAITING', turn: null, result: null };
+  const job = { id: 'job-1', brief: 'Book a boiler service.', status: 'WAITING', turn: null, watch: null, steps: [], result: null };
   const seen = [];
   const sides = {};
   const server = createServer(async (req, res) => {
@@ -24,6 +24,11 @@ export async function startFalseHestia() {
     }
     if (route === 'PUT /:id/turn' && job.status === 'WORKING') Object.assign(job, { status: 'NEEDS_MEMBER', turn: JSON.parse(text).turn });
     if (route === 'DELETE /:id/turn' && job.status === 'NEEDS_MEMBER') Object.assign(job, { status: 'WORKING', turn: null });
+    if (route === 'PUT /:id/watch') job.watch = JSON.parse(text).turn;
+    if (route === 'POST /:id/steps') {
+      job.steps.push(JSON.parse(text).text);
+      return answer(null);
+    }
     if (route === 'POST /:id/result') {
       if (job.status !== 'STOPPED') Object.assign(job, { status: 'ENDED', result: JSON.parse(text) });
       return answer(null);

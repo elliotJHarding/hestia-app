@@ -20,6 +20,8 @@ export interface Turn {
   origin: string;
   reason: string;
   expiresAt: number;
+  /** Only to look: the agent works on, the origin is empty, and the runner ignores every touch. */
+  watch?: boolean;
 }
 export interface SignedTurn {
   id: string;

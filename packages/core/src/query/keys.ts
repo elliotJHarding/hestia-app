@@ -45,6 +45,7 @@ export const queryKeys = {
   discovery: ['discovery'] as const,
   questions: ['questions'] as const,
   webJobs: ['web-jobs'] as const,
+  webJobPlan: (todoId: string) => ['web-job-plan', todoId] as const,
   brief: ['brief'] as const,
   followUps: ['followUps'] as const,
   preferences: ['preferences'] as const,
