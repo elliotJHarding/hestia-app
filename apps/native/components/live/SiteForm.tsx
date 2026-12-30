@@ -12,7 +12,7 @@ const FIELD_HEIGHT = 92;
 const BUTTON_HEIGHT = 56;
 
 /**
- * A form that belongs to the site's address, so that the password manager offers what it saved for the site.
+ * A form that belongs to the site's address, so that a password manager can see which site it is for.
  * The page is this app's own text. It loads nothing from the site, and it cannot reach the network.
  */
 export function SiteForm({ origin, fields, submitLabel = 'Enter', onSubmit }: {
@@ -25,7 +25,8 @@ export function SiteForm({ origin, fields, submitLabel = 'Enter', onSubmit }: {
       source={{ html: formPage(fields, submitLabel), baseUrl: origin }}
       onShouldStartLoadWithRequest={({ url }) => url === 'about:blank' || new URL(url).origin === origin}
       onMessage={({ nativeEvent }) => onSubmit(JSON.parse(nativeEvent.data))}
-      incognito
+      // Not incognito: that empties the cookies of every web view, also of the site's real page.
+      cacheEnabled={false}
     />
   );
 }

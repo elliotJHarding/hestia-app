@@ -1,19 +1,31 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsFocused, useRouter } from 'expo-router';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { isWebJobActive, useStopWebJob, useTodoAction, useWebJobs, type Todo, type WebJob } from '@meals_client/core';
-import { openTurn, type Pairing, type Turn } from '@meals_client/live';
+import { openTurn, type MemberAnswer, type PageState, type Pairing, type Turn } from '@meals_client/live';
 import { useRunnerPairing } from '../../platform/runnerPairing';
+import { saveLogin, saveSessions, type Login } from '../../platform/siteVault';
 import { hestia } from '../../theme/hestia';
 import { HText } from '../hestia/Text';
 import { Step, Thinking } from '../hestia/Thinking';
-import { LivePage, type LivePageHandle } from '../live/LivePage';
+import { LivePage, type LivePageHandle, type RunnerMessage } from '../live/LivePage';
+import { RealPage } from '../live/RealPage';
 import { Button } from '../ui/Button';
-import { JobAsk } from './JobAsk';
+import { Overlay } from '../ui/Overlay';
+import { sessionsForJob } from './approvedJobs';
+import { JobAsk, useSentMark, type PageReadiness } from './JobAsk';
 import { JobProposal, Link } from './JobProposal';
 import { isOpen } from './todos';
 
 const LATEST_STEPS = 3;
+
+/** What a part needs that talks with Hestia's browser. */
+interface OnThePage {
+  job: WebJob;
+  turn: Turn;
+  pairing: Pairing;
+  receive: (message: RunnerMessage) => void;
+}
 
 /** The newest job of a todo. An old one that the member stopped says nothing. */
 export function useTodoJob(todoId: string | null | undefined): WebJob | undefined {
@@ -38,16 +50,23 @@ export function TodoJob({ todo, job, startsNow }: { todo: Todo; job: WebJob | un
 
 function ActiveJob({ job }: { job: WebJob }) {
   const stop = useStopWebJob();
+  const { refetch } = useWebJobs();
   const { data: pairing } = useRunnerPairing();
+  // The runner talks with one screen at a time, so this one lets go while another is over it.
+  const isShown = useIsFocused();
   const request = job.turn ?? job.watch;
   // The runner signs each request, so hestia-server cannot show this phone another question or another site.
   const turn = useMemo(() => (request && pairing ? openTurn(request, pairing) : null), [request?.id, pairing]);
+  const receive = (message: RunnerMessage) => {
+    if (message.type === 'sessions') void saveSessions(message.sessions).catch(() => {});
+    if (message.type === 'ended') void refetch();
+  };
+  const Part = turn?.watch ? Watching : MembersTurn;
   return (
     <View style={styles.card}>
       <Progress job={job} />
-      {turn && pairing && Platform.OS !== 'web'
-        ? <OnThePage key={turn.id} job={job} turn={turn} pairing={pairing} />
-        : <NoPage job={job} pairing={pairing} />}
+      {!turn || !pairing || Platform.OS === 'web' ? <NoPage job={job} pairing={pairing} />
+        : isShown ? <Part key={turn.id} job={job} turn={turn} pairing={pairing} receive={receive} /> : null}
       {stop.isError ? <HText style={styles.quiet}>That didn’t stop it. Try again.</HText> : null}
       <Link label={stop.isPending ? 'Stopping…' : 'Stop this job'} onPress={() => stop.mutate(job.id)} />
     </View>
@@ -61,22 +80,64 @@ function Progress({ job }: { job: WebJob }) {
   return <Thinking steps={steps.slice(-LATEST_STEPS)} activity={activity} />;
 }
 
-/** The small page. A tap opens it large. What Hestia asks is under it. */
-function OnThePage({ job, turn, pairing }: { job: WebJob; turn: Turn; pairing: Pairing }) {
-  const router = useRouter();
-  const { refetch } = useWebJobs();
-  const page = useRef<LivePageHandle>(null);
-  // The runner talks with one screen at a time, so this one lets go while the large page is open.
-  const isShown = useIsFocused();
+/** A small picture of what Hestia does. It is only to look at, so a tap on it does nothing. */
+function Watching({ job, turn, pairing, receive }: OnThePage) {
+  const runner = useRef<LivePageHandle>(null);
+  useEffect(() => { void sessionsForJob(job.id).then((message) => runner.current?.answer(message)); }, []);
+  return (
+    <View pointerEvents="none" accessible accessibilityLabel="What Hestia sees now" style={styles.window}>
+      <LivePage ref={runner} jobId={job.id} pairing={pairing} turn={turn} onMessage={receive} />
+    </View>
+  );
+}
+
+/** Hestia needs the member. The runner sends no picture now: they answer in the chat, or on the site's real page. */
+function MembersTurn({ job, turn, pairing, receive }: OnThePage) {
+  const runner = useRef<LivePageHandle>(null);
+  const typed = useRef<Login | null>(null);
+  const [state, setState] = useState<PageState | null>(null);
+  const [readiness, setReadiness] = useState<PageReadiness>('loading');
+  const [isOpen, setIsOpen] = useState(false);
+  const [isDone, markDone] = useSentMark();
+  const [attempt, setAttempt] = useState(0);
+  const answer = (message: MemberAnswer) => runner.current?.answer(message);
+  useEffect(() => { if (!turn.kind) answer({ type: 'take_page' }); }, []);
+
+  const onMessage = (message: RunnerMessage) => {
+    if (message.type === 'page_state') setState(message.state);
+    // Only a login that worked is worth a fingerprint. The member can close that window, and then nothing is saved.
+    if (message.type === 'login_worked' && typed.current && message.origin === turn.origin) void saveLogin(turn.origin, typed.current).catch(() => {});
+    receive(message);
+  };
+  const loadAgain = () => {
+    setReadiness('loading');
+    setAttempt(attempt + 1);
+  };
+
   return (
     <>
-      <View style={[styles.window, !turn.watch && styles.windowWithQuestion]}>
-        {isShown ? <LivePage ref={page} look jobId={job.id} pairing={pairing} turn={turn} onEnded={() => void refetch()} /> : null}
-        <Pressable
-          accessibilityRole="button" accessibilityLabel="Open the page" style={StyleSheet.absoluteFill}
-          onPress={() => router.push({ pathname: '/todos/live', params: { id: job.id } })} />
+      <View style={styles.connection} pointerEvents="none">
+        <LivePage ref={runner} jobId={job.id} pairing={pairing} turn={turn} onMessage={onMessage} />
       </View>
-      {turn.watch ? null : <JobAsk jobId={job.id} turn={turn} answer={(message) => page.current?.answer(message)} />}
+      <JobAsk
+        turn={turn} answer={answer} page={{ readiness, isDone, open: () => setIsOpen(true), loadAgain }}
+        onSignIn={(login, isTyped) => {
+          typed.current = isTyped ? login : null;
+          answer({ type: 'sign_in', ...login });
+        }} />
+      {state ? (
+        <Overlay>
+          <RealPage
+            key={attempt} turn={turn} state={state} isOpen={isOpen}
+            onLoaded={() => setReadiness('ready')} onFailed={() => { setReadiness('failed'); setIsOpen(false); }}
+            onHide={() => setIsOpen(false)}
+            onDone={(message) => {
+              answer(message);
+              markDone();
+              setIsOpen(false);
+            }} />
+        </Overlay>
+      ) : null}
     </>
   );
 }
@@ -97,14 +158,22 @@ function NoPage({ job, pairing }: { job: WebJob; pairing: Pairing | null | undef
   );
 }
 
+/** When a site does not open in the app, the runner ends its result with the address of the page. */
+function readResult(result: string): { words: string; link: string | null } {
+  const [, words, link] = /^([\s\S]*?)\s*Carry on here: (https?:\/\/\S+)$/.exec(result) ?? [null, result, null];
+  return { words, link };
+}
+
 function EndedJob({ todo, job }: { todo: Todo; job: WebJob }) {
   const action = useTodoAction();
   const [showsSteps, setShowsSteps] = useState(false);
   const isDone = job.status === 'DONE';
+  const { words, link } = readResult(job.result ?? '');
   return (
     <View style={styles.card}>
       <HText style={styles.title}>{isDone ? 'Done' : 'I couldn’t do this'}</HText>
-      {job.result ? <HText selectable style={styles.words}>{job.result}</HText> : null}
+      {words ? <HText selectable style={styles.words}>{words}</HText> : null}
+      {link && !isDone ? <Button label={`Carry on at ${new URL(link).host.replace(/^www\./, '')}`} onPress={() => void Linking.openURL(link)} /> : null}
       {showsSteps ? job.steps.map(({ at, text }) => <Step key={`${at} ${text}`} text={text} />) : null}
       {job.steps.length > 0 ? <Link label={showsSteps ? 'Hide what I did' : 'See what I did'} onPress={() => setShowsSteps(!showsSteps)} /> : null}
       {isDone && isOpen(todo) ? <Button label="Mark this todo as done" onPress={() => action.mutate({ id: todo.id, action: 'done' })} loading={action.isPending} /> : null}
@@ -122,8 +191,8 @@ const styles = StyleSheet.create({
     aspectRatio: 1.5, overflow: 'hidden', backgroundColor: hestia.colors.paper,
     borderWidth: 1, borderColor: hestia.colors.rule, borderRadius: hestia.radius.field,
   },
-  /** The question and its button must fit on the screen too. */
-  windowWithQuestion: { aspectRatio: 3 },
+  /** Its web view must be on the screen to run, but there is nothing to see. */
+  connection: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   title: { fontFamily: hestia.fonts.semiBold, fontSize: 16, lineHeight: 22 },
   words: { fontSize: 15, lineHeight: 22 },
   quiet: { fontSize: 14, lineHeight: 20, color: hestia.colors.muted },

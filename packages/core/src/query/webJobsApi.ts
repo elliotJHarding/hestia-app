@@ -5,7 +5,7 @@ import type { AxiosInstance } from 'axios';
  * meals_model contract yet.
  */
 
-/** NEEDS_MEMBER: the member must take over the page, for example to sign in or to pay. STOPPED: a member stopped it. */
+/** NEEDS_MEMBER: the member must do something, for example sign in or pay. STOPPED: a member stopped it. */
 export type WebJobStatus = 'WAITING' | 'WORKING' | 'NEEDS_MEMBER' | 'DONE' | 'FAILED' | 'STOPPED';
 
 export interface WebJob {

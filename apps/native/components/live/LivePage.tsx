@@ -1,18 +1,20 @@
 import { useImperativeHandle, useRef, type Ref } from 'react';
 import { WebView } from 'react-native-webview';
 import { useMealsApi } from '@meals_client/core';
-import { viewerHtml, type AppMessage, type Field, type MemberAnswer, type PageState, type Pairing, type Turn } from '@meals_client/live';
+import { viewerHtml, type AppMessage, type MemberAnswer, type Pairing, type Turn } from '@meals_client/live';
 import { apiBaseUrl } from '../../platform/config';
 
 export interface LivePageHandle {
-  /** What the member typed or approved. It goes to the runner, encrypted, as soon as the connection is there. */
+  /** What the member gave or approved. It goes to the runner, encrypted, as soon as the connection is there. */
   answer: (message: MemberAnswer) => void;
 }
 
-/** Hestia's browser page, live. `look`: small in the chat, where the member does not touch the page itself. */
-export function LivePage({ jobId, pairing, turn, look = false, onField, onPageState, onEnded, onStop, ref }: {
-  jobId: string; pairing: Pairing; turn: Turn; look?: boolean;
-  onField?: (field: Field | null) => void; onPageState?: (state: PageState | null) => void; onEnded: () => void; onStop?: () => void; ref?: Ref<LivePageHandle>;
+/** What the runner says. This component handles the messages about the connection itself. */
+export type RunnerMessage = Exclude<AppMessage, { type: 'loaded' | 'needs_connection' }>;
+
+/** The connection to Hestia's browser. While Hestia works, it shows a small picture of the page. */
+export function LivePage({ jobId, pairing, turn, onMessage, ref }: {
+  jobId: string; pairing: Pairing; turn: Turn; onMessage: (message: RunnerMessage) => void; ref?: Ref<LivePageHandle>;
 }) {
   const { webJobsApi } = useMealsApi();
   const viewer = useRef<WebView>(null);
@@ -22,22 +24,17 @@ export function LivePage({ jobId, pairing, turn, look = false, onField, onPageSt
   const early = useRef<MemberAnswer[] | null>([]);
   useImperativeHandle(ref, () => ({ answer: (message) => (early.current ? early.current.push(message) : call('answer', message)) }));
   const start = () => {
-    call('start', pairing, turn, look);
+    call('start', pairing, turn);
     early.current?.forEach((message) => call('answer', message));
     early.current = null;
   };
 
   const connect = () => webJobsApi.liveUrl(jobId).then((url) => call('connect', url), () => call('retryLater'));
 
-  const onMessage = (message: AppMessage) => {
-    switch (message.type) {
-      case 'loaded': return start();
-      case 'needs_connection': return void connect();
-      case 'field': return onField?.(message.field);
-      case 'page_state': return onPageState?.(message.state);
-      case 'stop': return onStop?.();
-      case 'ended': return onEnded();
-    }
+  const receive = (message: AppMessage) => {
+    if (message.type === 'loaded') start();
+    else if (message.type === 'needs_connection') void connect();
+    else onMessage(message);
   };
 
   return (
@@ -45,10 +42,11 @@ export function LivePage({ jobId, pairing, turn, look = false, onField, onPageSt
       ref={viewer}
       // The server's own address: a page with no address cannot open the live connection.
       source={{ html: viewerHtml, baseUrl: `${new URL(apiBaseUrl()).origin}/` }}
-      onMessage={({ nativeEvent }) => onMessage(JSON.parse(nativeEvent.data))}
+      onMessage={({ nativeEvent }) => receive(JSON.parse(nativeEvent.data))}
       overScrollMode="never"
       bounces={false}
-      incognito
+      // Not incognito: that empties the cookies of every web view, also of the site's real page.
+      cacheEnabled={false}
     />
   );
 }

@@ -9,6 +9,7 @@ import { HText } from '../hestia/Text';
 import { Thinking } from '../hestia/Thinking';
 import { Button } from '../ui/Button';
 import { TextField } from '../ui/TextField';
+import { rememberApproval } from './approvedJobs';
 import { answerLine, firstAnswer, isUnreadable, type JobAnswer } from './jobAnswers';
 import { readBrief, sharedLine } from './jobBrief';
 import { JobQuestionInput } from './JobQuestionInput';
@@ -65,7 +66,8 @@ function Proposal({ todo, firstBrief, questions, startsOpen = false, onStarted }
     if (words.length > LONGEST_JOB) return setError('That’s more than Hestia can take. Please make it shorter.');
     setError(null);
     try {
-      await ask.mutateAsync({ todoId: todo.id, brief: words });
+      const job = await ask.mutateAsync({ todoId: todo.id, brief: words });
+      rememberApproval(job.id, words);
       onStarted();
     } catch {
       setError('Hestia couldn’t start. Please try again.');

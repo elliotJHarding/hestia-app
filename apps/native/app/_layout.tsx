@@ -16,7 +16,9 @@ import { ShareIntentProvider } from 'expo-share-intent';
 import { apiClientConfig, authAdapters } from '../platform/nativePlatform';
 import { forgetHelpOnPhone, keepHelpOnPhone } from '../platform/offlineCopy';
 import { onReauthRequired } from '../platform/reauth';
+import { forgetAllSites } from '../platform/siteVault';
 import { SideNav } from '../components/hestia/SideNav';
+import { OverlayHost } from '../components/ui/Overlay';
 import { useIsWide } from '../components/ui/useIsWide';
 
 // The Hestia typefaces (theme/hestia.ts). Each import name is also the React
@@ -124,6 +126,7 @@ function AuthGate() {
     if (hadUser.current && !authUser) {
       queryClient.clear();
       forgetHelpOnPhone();
+      void forgetAllSites();
     }
     hadUser.current = !!authUser;
   }, [authUser]);
@@ -161,7 +164,7 @@ function AuthGate() {
     <View style={styles.shell}>
       {showSideNav ? <SideNav /> : null}
       <View style={styles.main}>
-        <Screens />
+        <OverlayHost><Screens /></OverlayHost>
       </View>
     </View>
   );
