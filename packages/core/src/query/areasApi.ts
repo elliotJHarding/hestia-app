@@ -1,4 +1,5 @@
 import type { AxiosInstance } from 'axios';
+import { dataUriOf } from './dataUri';
 
 /**
  * The area dashboards: Cars, Insurance, House, Bills, the Calendar summary and the areas the agent makes.
@@ -619,13 +620,4 @@ export function createAreasApi(axios: AxiosInstance, baseUrl: string): AreasApi 
       (await axios.get<UpcomingDate[]>(url('/areas/upcoming'), { params: { days } })).data,
     calendarWeek: async () => (await axios.get<CalendarWeek>(url('/areas/calendar/week'))).data,
   };
-}
-
-function dataUriOf(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error('Could not read the picture'));
-    reader.readAsDataURL(blob);
-  });
 }

@@ -10,11 +10,12 @@ import {
   useHouseholdMembers,
   useTodoAction,
   useTodos,
+  type OutgoingMessage,
   type Todo,
 } from '@meals_client/core';
 import { pounds } from '../../components/cars/carStatus';
 import { DeleteButton } from '../../components/hestia/AreaCard';
-import { Composer } from '../../components/hestia/Composer';
+import { Composer, EMPTY_MESSAGE, isEmptyMessage } from '../../components/hestia/Composer';
 import { HelpTopBar, helpStyles } from '../../components/hestia/Help';
 import { FlameMark } from '../../components/hestia/icons';
 import { Card, LinkRow } from '../../components/hestia/Row';
@@ -144,17 +145,16 @@ function AskHestia({ todo }: { todo: Todo }) {
   const router = useRouter();
   const { data: chats } = useChatConversations();
   const ask = useAskAboutTodo(todo.id);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(EMPTY_MESSAGE);
   const chat = chats?.find((candidate) => candidate.todoId === todo.id);
   const busy = ask.isPending || Boolean(chat?.awaitingReply);
   const openChat = (id: string) => router.push({ pathname: '/todos/chat/[id]', params: { id } });
 
-  const send = (message: string) => {
-    const text = message.trim();
-    if (!text || busy) return;
-    ask.mutate(text, {
+  const send = (message: OutgoingMessage) => {
+    if (isEmptyMessage(message) || busy) return;
+    ask.mutate({ ...message, text: message.text.trim() }, {
       onSuccess: ({ id }) => {
-        setDraft('');
+        setDraft(EMPTY_MESSAGE);
         openChat(id);
       },
     });
@@ -175,14 +175,14 @@ function AskHestia({ todo }: { todo: Todo }) {
             </Pressable>
           ) : (
             SHORTCUTS.map((shortcut) => (
-              <Pressable key={shortcut} accessibilityRole="button" disabled={busy} onPress={() => send(shortcut)} style={styles.chip}>
+              <Pressable key={shortcut} accessibilityRole="button" disabled={busy} onPress={() => send({ text: shortcut, pictures: [] })} style={styles.chip}>
                 <HText style={styles.chipText}>{shortcut}</HText>
               </Pressable>
             ))
           )}
         </View>
       </View>
-      <Composer placeholder="Tell or ask Hestia" value={draft} onChange={setDraft} onSend={() => send(draft)} busy={busy} />
+      <Composer placeholder="Tell or ask Hestia" message={draft} onChange={setDraft} onSend={() => send(draft)} busy={busy} />
     </View>
   );
 }

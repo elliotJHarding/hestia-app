@@ -55,6 +55,7 @@ export {
   useAskAboutTodo,
   useTodoChat,
   useSendChatMessage,
+  useChatPicture,
 } from './useChat';
 export type {
   ChatApi,
@@ -63,6 +64,8 @@ export type {
   ChatMessage,
   ChatConversation,
   ChatConversationSummary,
+  OutgoingMessage,
+  OutgoingPicture,
 } from './chatApi';
 export {
   useVehicles,

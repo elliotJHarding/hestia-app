@@ -14,9 +14,11 @@ import {
   useStartChat,
   useTodos,
   type ChatMessage,
+  type OutgoingMessage,
 } from '@meals_client/core';
 import { useAreaName } from './areas';
-import { Composer } from './Composer';
+import { PictureGrid, PictureTile, SentPicture } from './ChatPictures';
+import { Composer, EMPTY_MESSAGE, isEmptyMessage } from './Composer';
 import { BackIcon, FlameMark } from './icons';
 import { HMarkdown } from './Markdown';
 import { HText } from './Text';
@@ -45,9 +47,9 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   useSeenReplies(chat);
   const startChat = useStartChat();
   const sendMessage = useSendChatMessage(params.id);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(EMPTY_MESSAGE);
   /** The message on its way to the server, which the chat does not hold yet. */
-  const [sending, setSending] = useState<string | null>(null);
+  const [sending, setSending] = useState<OutgoingMessage | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const scroll = useRef<ScrollView>(null);
 
@@ -62,20 +64,20 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   const busy = startChat.isPending || sendMessage.isPending || Boolean(chat?.awaitingReply);
 
   const send = async () => {
-    const text = draft.trim();
-    if (!text || busy) return;
+    if (isEmptyMessage(draft) || busy) return;
+    const message = { ...draft, text: draft.text.trim() };
     setSendError(null);
-    setDraft('');
-    setSending(text);
+    setDraft(EMPTY_MESSAGE);
+    setSending(message);
     try {
       if (isNew) {
-        const created = await startChat.mutateAsync({ area, firstMessage: text });
+        const created = await startChat.mutateAsync({ area, firstMessage: message });
         router.setParams({ id: created.id, area: undefined });
       } else {
-        await sendMessage.mutateAsync(text);
+        await sendMessage.mutateAsync(message);
       }
     } catch {
-      setDraft(text);
+      setDraft(message);
       setSendError('Your message was not sent. Try again.');
     } finally {
       setSending(null);
@@ -107,6 +109,8 @@ export function ChatScreen({ backLabel, backHref, edges }: {
           style={styles.flex}
           contentContainerStyle={styles.messages}
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+          // The message bar grows with pictures, and the keyboard opens: keep the newest message in view.
+          onLayout={() => scroll.current?.scrollToEnd({ animated: false })}
           keyboardShouldPersistTaps="handled"
         >
           {isNew && messages.length === 0 && !sending && (
@@ -118,25 +122,32 @@ export function ChatScreen({ backLabel, backHref, edges }: {
             </View>
           )}
           {isError && <HText style={styles.failed}>Could not load this chat.</HText>}
-          {messages.filter(isBeforeJob).map((message) => <MessageView key={message.id} message={message} />)}
+          {messages.filter(isBeforeJob).map((message) => <MessageView key={message.id} chatId={params.id} message={message} />)}
           {todo ? <TodoJob todo={todo} job={job} startsNow={params.start === '1'} /> : null}
-          {messages.filter((message) => !isBeforeJob(message)).map((message) => <MessageView key={message.id} message={message} />)}
+          {messages.filter((message) => !isBeforeJob(message)).map((message) => <MessageView key={message.id} chatId={params.id} message={message} />)}
           {sending && !chat?.awaitingReply && (
             <>
-              <MemberBubble text={sending} />
+              {sending.pictures.length ? (
+                <PictureGrid>
+                  {sending.pictures.map(({ uri }) => <PictureTile key={uri} uri={uri} alone={sending.pictures.length === 1} />)}
+                </PictureGrid>
+              ) : null}
+              <MemberBubble text={sending.text} />
               <Thinking steps={[]} activity="Sending your message" />
             </>
           )}
         </ScrollView>
 
         {sendError && <HText style={[styles.failed, styles.sendError]}>{sendError}</HText>}
-        <Composer placeholder="Message Hestia" value={draft} onChange={setDraft} onSend={send} busy={busy} />
+        <Composer placeholder="Message Hestia" message={draft} onChange={setDraft} onSend={send} busy={busy} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
+/** Nothing when the member sent pictures with no words. */
 function MemberBubble({ text }: { text: string | null }) {
+  if (!text) return null;
   return (
     <View style={styles.memberBubble}>
       <HText selectable style={styles.memberText}>{text}</HText>
@@ -144,9 +155,19 @@ function MemberBubble({ text }: { text: string | null }) {
   );
 }
 
-function MessageView({ message }: { message: ChatMessage }) {
+function MessageView({ chatId, message }: { chatId: string; message: ChatMessage }) {
   if (message.author === 'MEMBER') {
-    return <MemberBubble text={message.text} />;
+    const pictures = message.pictures ?? [];
+    return (
+      <>
+        {pictures.length ? (
+          <PictureGrid>
+            {pictures.map((id) => <SentPicture key={id} chatId={chatId} id={id} alone={pictures.length === 1} />)}
+          </PictureGrid>
+        ) : null}
+        <MemberBubble text={message.text} />
+      </>
+    );
   }
   if (message.status === 'PENDING') {
     return <Thinking steps={message.steps ?? []} activity={message.activity ?? 'Hestia is thinking'} />;

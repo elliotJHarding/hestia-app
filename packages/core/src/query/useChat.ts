@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ChatConversation, ChatConversationSummary } from './chatApi';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { ChatConversation, ChatConversationSummary, OutgoingMessage } from './chatApi';
 import { queryKeys } from './keys';
 import { useMealsApi } from './provider';
 
@@ -43,6 +43,27 @@ function useRefreshAfterReply(awaitingReply: boolean | undefined) {
   }, [awaitingReply, queryClient]);
 }
 
+/** A picture in a chat. It never changes. */
+export function useChatPicture(conversationId: string, pictureId: string) {
+  const { chatApi } = useMealsApi();
+  return useQuery<string>({
+    queryKey: queryKeys.chat.picture(pictureId),
+    queryFn: () => chatApi.picture(conversationId, pictureId),
+    staleTime: Infinity,
+  });
+}
+
+/**
+ * The server's answer to a sent message holds the message and the pending reply, so writing it to the cache starts
+ * the reply polling at once. The device has the sent pictures already, so the chat shows those and loads nothing.
+ */
+function showSent(queryClient: QueryClient, conversation: ChatConversation, { pictures }: OutgoingMessage) {
+  const sent = conversation.messages.filter(({ author }) => author === 'MEMBER').at(-1);
+  sent?.pictures?.forEach((id, index) => queryClient.setQueryData(queryKeys.chat.picture(id), pictures[index]?.uri));
+  queryClient.setQueryData(queryKeys.chat.conversation(conversation.id), conversation);
+  void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations });
+}
+
 /**
  * Starts a chat with its first message, so the server never holds an empty chat.
  * Resolves with the chat, which holds the pending reply.
@@ -50,15 +71,12 @@ function useRefreshAfterReply(awaitingReply: boolean | undefined) {
 export function useStartChat() {
   const { chatApi } = useMealsApi();
   const queryClient = useQueryClient();
-  return useMutation<ChatConversation, unknown, { area: string | null; firstMessage: string }>({
+  return useMutation<ChatConversation, unknown, { area: string | null; firstMessage: OutgoingMessage }>({
     mutationFn: async ({ area, firstMessage }) => {
       const conversation = await chatApi.startConversation(area);
       return chatApi.sendMessage(conversation.id, firstMessage);
     },
-    onSuccess: (conversation) => {
-      queryClient.setQueryData(queryKeys.chat.conversation(conversation.id), conversation);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations });
-    },
+    onSuccess: (conversation, { firstMessage }) => showSent(queryClient, conversation, firstMessage),
   });
 }
 
@@ -76,28 +94,20 @@ export function useTodoChat() {
 export function useAskAboutTodo(todoId: string) {
   const { chatApi } = useMealsApi();
   const queryClient = useQueryClient();
-  return useMutation<ChatConversation, unknown, string>({
-    mutationFn: async (text) => {
+  return useMutation<ChatConversation, unknown, OutgoingMessage>({
+    mutationFn: async (message) => {
       const conversation = await chatApi.todoConversation(todoId);
-      return chatApi.sendMessage(conversation.id, text);
+      return chatApi.sendMessage(conversation.id, message);
     },
-    onSuccess: (conversation) => {
-      queryClient.setQueryData(queryKeys.chat.conversation(conversation.id), conversation);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations });
-    },
+    onSuccess: (conversation, message) => showSent(queryClient, conversation, message),
   });
 }
 
 export function useSendChatMessage(id: string) {
   const { chatApi } = useMealsApi();
   const queryClient = useQueryClient();
-  return useMutation<ChatConversation, unknown, string>({
-    mutationFn: (text) => chatApi.sendMessage(id, text),
-    // The response holds the member's message and the pending reply; writing it
-    // to the cache starts the reply polling at once.
-    onSuccess: (conversation) => {
-      queryClient.setQueryData(queryKeys.chat.conversation(id), conversation);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations });
-    },
+  return useMutation<ChatConversation, unknown, OutgoingMessage>({
+    mutationFn: (message) => chatApi.sendMessage(id, message),
+    onSuccess: (conversation, message) => showSent(queryClient, conversation, message),
   });
 }

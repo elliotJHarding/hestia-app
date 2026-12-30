@@ -24,6 +24,7 @@ export const queryKeys = {
   chat: {
     conversations: ['chat', 'conversations'] as const,
     conversation: (id: string) => ['chat', 'conversation', id] as const,
+    picture: (id: string) => ['chat', 'picture', id] as const,
   },
   areas: {
     all: ['areas'] as const,

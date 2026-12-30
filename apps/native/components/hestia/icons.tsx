@@ -74,6 +74,24 @@ export function SendIcon({ size = 18, color = hestiaColors.surface }: IconProps)
   );
 }
 
+export function PhotoIcon({ size = 22, color = hestiaColors.inkSoft }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={3.5} y={5} width={17} height={14} rx={2} stroke={color} {...line} />
+      <Circle cx={8.5} cy={9.8} r={1.5} stroke={color} {...line} />
+      <Path d="M4 17l5-4 3 2.2 4-3.7 4.2 3.7" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
+export function CloseIcon({ size = 16, color = hestiaColors.surface }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M6 6l12 12M18 6L6 18" stroke={color} {...line} strokeWidth={2.4} />
+    </Svg>
+  );
+}
+
 export function CalendarIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
