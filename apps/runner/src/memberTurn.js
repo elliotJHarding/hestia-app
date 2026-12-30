@@ -14,7 +14,6 @@ const TURN_MS = 20 * 60_000;
 const KINDS = { ...ASKS, page: REAL_PAGE };
 
 export const OUTCOMES = {
-  page_done: 'The member finished on their phone, and this browser opened the page again with their progress. Read it. If it still wants the same thing, ask once more.',
   cannot_move: 'The member cannot do this step on their phone, and you cannot do it either. Do not ask again. Call report_result with done false: say what you found and how far you came. Hestia adds the link.',
   signed_in: 'The login was entered and sent, and the sign-in form is gone. Read the page. It can want a code (ask_code).',
   wrong_login: 'The login was entered and sent, but the page still has a sign-in form. Read the page. If it says that the login was wrong, call ask_sign_in once more.',
@@ -23,7 +22,6 @@ export const OUTCOMES = {
   changed: 'The page changed before the answer, so Hestia did nothing. Read the page and ask again.',
   other_site: 'The site moved to another address to sign in. Read the page, then call ask_sign_in again.',
   failed: 'The page did not take the answer. Read the page. If it still asks, call ask_member.',
-  try_sign_in: 'This page has a sign-in form. Call ask_sign_in: that is much easier for the member. Call ask_member only if it does not work.',
   no_login: 'This page has no sign-in form. Open it first. If the form is unusual, call ask_member.',
   no_code_field: 'This page has no field for a code that Hestia can find. Call ask_member.',
   no_button: 'This page does not have exactly one button with these words. Give the words exactly as on the button, or call ask_member.',
@@ -48,9 +46,7 @@ export const newMemory = () => ({
 });
 
 export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false, lookEveryMs, turnMs = TURN_MS, tellStep, memory, sessions }) {
-  const kind = KINDS[ask.kind];
-  const isPage = kind === REAL_PAGE;
-  if (isPage && memory.link) return 'cannot_move';
+  if (KINDS[ask.kind] === REAL_PAGE && memory.link) return 'cannot_move';
   gate.hold();
   let page = null;
   try {
@@ -65,14 +61,16 @@ export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false
     // The site comes from the browser, not from the agent.
     const origin = await page.run(readOrigin);
     if (!origin.startsWith('https://') && !allowHttp) return 'not_secure';
-    const hasEasierWay = isPage && !memory.askedBefore.has('sign_in') && (await page.run(loginStep));
-    memory.askedBefore.add(hasEasierWay ? 'sign_in' : ask.kind);
-    if (hasEasierWay) return 'try_sign_in';
+    // A fingerprint is easier than the page. The agent does not always choose it, so the runner does.
+    const canSignIn = ask.kind === 'page' && !memory.askedBefore.has('sign_in') && (await page.run(loginStep));
+    const name = canSignIn ? 'sign_in' : ask.kind;
+    const kind = KINDS[name];
+    memory.askedBefore.add(name);
     const { refuse, ...shown } = await kind.prepare({ page, ask, origin, memory });
     if (refuse) return refuse;
     const turn = {
       id: randomUUID(), origin, reason: String(ask.reason ?? '').slice(0, LONGEST_REASON), expiresAt: Date.now() + turnMs,
-      ...(!isPage && { kind: ask.kind }), ...shown,
+      ...(kind !== REAL_PAGE && { kind: name }), ...shown,
     };
     const stop = new AbortController();
     const timeout = AbortSignal.timeout(turnMs);
@@ -81,7 +79,7 @@ export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false
       if ((await hestia.needMember(job.id, signTurn(turn, keys.signSecretKey))) !== 'NEEDS_MEMBER') return 'stopped';
       tellStep(kind.asked(turn));
       void stopWhenTheJobStops(hestia, job.id, stop, lookEveryMs);
-      const answered = await hearAnswer(turn, AbortSignal.any([stop.signal, timeout]));
+      const answered = await hearAnswer(kind, turn, AbortSignal.any([stop.signal, timeout]));
       if (!answered) {
         if (timeout.aborted) await hestia.goOn(job.id);
         return timeout.aborted ? 'no_answer' : 'stopped';
@@ -96,7 +94,7 @@ export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false
   }
 
   /** The outcome of the member's answer, or null when the signal comes first. */
-  async function hearAnswer(turn, signal) {
+  async function hearAnswer(kind, turn, signal) {
     let isOver = false;
     let end;
     const ended = new Promise((resolve) => { end = (outcome) => { isOver = true; resolve(outcome); }; });

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isNamedIn, mayKeep, ownPartOf, readCookie, siteOf, writeCookie } from '@meals_client/live/sites';
 import { lock, newVaultKey, unlock } from '@meals_client/live/vault';
+import { plainAddress } from '../src/realPage.js';
 
 test('a site is all that one owner has', () => {
   assert.deepEqual(['https://id.britishgas.co.uk/login', 'https://alex.github.io', 'http://127.0.0.1:80'].map(siteOf), ['britishgas.co.uk', 'alex.github.io', '127.0.0.1']);
@@ -31,6 +32,14 @@ test('a cookie goes through Android’s cookie store and stays the same', () => 
   assert.deepEqual(readCookie(line, url), cookie);
   assert.match(writeCookie({ ...cookie, domain: '.shop.example' }).line, /domain=shop\.example/);
   assert.equal(readCookie('id=1; domain=.shop.example; path=/', url).domain, '.shop.example');
+});
+
+test('an address keeps the name of a product, and loses what can open an account', () => {
+  const plain = (path) => plainAddress(`https://www.shop.example${path}`);
+  assert.equal(plain('/smeg-klf03-electric-kettle-1-7l-black/p2087?token=abc#top'), 'https://www.shop.example/smeg-klf03-electric-kettle-1-7l-black/p2087');
+  for (const secret of ['3f2b8c1e-9d4a-4b7e-8a21-5c6d7e8f9a0b', 'Zk3-a9Xq_7LmP2-vT8rQw5nB', 'a8f3k2m9q7x1z5w4b6n8c2v3']) {
+    assert.equal(plain(`/order/${secret}`), 'https://www.shop.example');
+  }
 });
 
 test('only the right key opens the locked file, and only when nobody changed it', () => {

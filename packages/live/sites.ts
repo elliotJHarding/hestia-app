@@ -48,7 +48,8 @@ export function ownPartOf({ site, cookies, storage }: SiteSession): SiteSession 
 }
 
 const MONEY = ['barclays', 'barclaycard', 'hsbc', 'halifax', 'halifax-online', 'natwest', 'rbs', 'santander', 'nationwide', 'monzo', 'tsb',
-  'firstdirect', 'virginmoney', 'revolut', 'chase', 'wise', 'americanexpress', 'paypal', 'klarna', 'clearpay', 'stripe'];
+  'firstdirect', 'virginmoney', 'revolut', 'chase', 'wise', 'americanexpress', 'capitalone', 'mbna', 'coinbase', 'paypal', 'klarna',
+  'clearpay', 'stripe'];
 const MAIL = ['google', 'gmail', 'googlemail', 'outlook', 'live', 'hotmail', 'microsoft', 'microsoftonline', 'office', 'yahoo', 'icloud', 'apple',
   'proton', 'protonmail', 'fastmail', 'zoho', 'aol', 'gmx', 'mail', 'tuta', 'tutanota'];
 

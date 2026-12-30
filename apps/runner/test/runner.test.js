@@ -104,6 +104,19 @@ test('a second connection of the agent works, and also waits during the turn', a
   assert.deepEqual(outcomes, ['False Energy', 503, 'waits', 'False Energy', 'False Energy']);
 });
 
+test('an agent that asks for the page at a sign-in form gets the easier sign-in', async () => {
+  let answer;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    answer = await askMember('Please sign in');
+  };
+  const job = runner.next();
+  assert.equal((await phone.openTurn()).kind, 'sign_in');
+  await phone.answer({ type: 'sign_in', ...LOGIN });
+  await job;
+  assert.match(answer, /sign-in form is gone/);
+});
+
 test('the agent finds no wrong login that the page still holds', async () => {
   let read, answer;
   agentScript = async (page) => {
@@ -210,19 +223,17 @@ for (const [what, path] of [['on one page', '/login'], ['on two pages', '/two-st
   });
 }
 
-test('the agent must try the sign-in form in the chat before it hands over the page', async () => {
+test('an order form and a new account do not count as a sign-in form', async () => {
   const answers = [];
   agentScript = async (page) => {
-    await page.goto(`${site.url}/login`);
-    answers.push(await use('ask_member', { reason: 'Sign in' }));
     for (const path of ['/order', '/new-account']) {
       await page.goto(`${site.url}${path}`);
       answers.push(await askToSignIn());
     }
   };
   await runner.next();
-  assert.match(answers[0], /Call ask_sign_in/);
-  for (const answer of answers.slice(1)) assert.match(answer, /no sign-in form/);
+  assert.equal(answers.length, 2);
+  for (const answer of answers) assert.match(answer, /no sign-in form/);
   assert.equal(hestia.job.turn, null);
 });
 
@@ -328,6 +339,27 @@ test('the real page on the phone has the same basket', async () => {
   assert.ok(!hestia.seen.some((record) => record.includes('basket=')));
 });
 
+test('the real page on the phone has what the agent filled in, but no password', async () => {
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/late-order`);
+    await page.fill('[name=name]', 'Alex <b> "Ember"');
+    await page.selectOption('[name=day]', 'Tue');
+    await page.check('[value=medium]');
+    await page.uncheck('[name=offers]');
+    await page.fill('[name=note]', 'Ring twice');
+    await page.fill('[name=secret]', 'never sent');
+    await askMember('Please press Order');
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  const real = await phone.openRealPage();
+  const readForm = () => real.evaluate(() => Object.fromEntries(new FormData(document.querySelector('form'))));
+  await until('filled form', async () => (await readForm()).note);
+  assert.deepEqual(await readForm(), { name: 'Alex <b> "Ember"', day: 'Tue', size: 'medium', note: 'Ring twice', secret: '' });
+  await phone.finish(real);
+  await job;
+});
+
 test('a robot check that the member passes on their phone counts in the agent’s browser', async () => {
   let answer, text;
   agentScript = async (page) => {
@@ -342,7 +374,7 @@ test('a robot check that the member passes on their phone counts in the agent’
   await real.waitForSelector('h2');
   await phone.finish(real);
   await job;
-  assert.match(answer, /finished on their phone/);
+  assert.match(answer, /finished on their phone[^]*First free date/, 'the agent learns what the member saw');
   assert.match(text, /First free date/);
 });
 

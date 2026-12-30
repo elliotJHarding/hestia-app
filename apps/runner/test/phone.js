@@ -1,7 +1,7 @@
 /** Stands in for the Hestia app around the viewer: it opens connections, and it answers for the member. */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
-import { handoverHtml } from '@meals_client/live/handover';
+import { handoverHtml, refillScript } from '@meals_client/live/handover';
 import { openTurn } from '@meals_client/live/protocol';
 import { readCookie, writeCookie } from '@meals_client/live/sites';
 
@@ -12,6 +12,9 @@ export async function until(what, find, ms = 6_000) {
   }
   throw new Error(`No ${what} in ${ms} ms`);
 }
+
+/** Android's cookie store takes a domain without a dot, and gives it back with one. */
+const throughAndroid = ({ url, line }) => readCookie(line.replace('; domain=', '; domain=.'), url);
 
 export async function openPhone({ memberBrowser, agentChrome, hestia, pairing }) {
   const screen = await memberBrowser.newPage();
@@ -65,12 +68,13 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
       await phone.answer({ type: 'take_page' });
       const { state } = await until('page', () => phone.received('page_state'));
       const context = await memberBrowser.newContext();
-      await context.addCookies(state.cookies.map(writeCookie).map(({ url, line }) => readCookie(line, url)));
+      await context.addCookies(state.cookies.map(writeCookie).map(throughAndroid));
       const real = await context.newPage();
       const start = `${new URL(state.url).origin}/`;
       await real.route(start, (route) => route.fulfill({ contentType: 'text/html', body: handoverHtml(state) }));
       await real.goto(start).catch(() => {});
       await real.waitForURL(state.url);
+      await real.evaluate(refillScript(state));
       return real;
     },
     /** The member's "Done": where the real page is, what it shows, and what the site keeps in the phone now. */

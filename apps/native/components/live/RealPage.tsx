@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { HANDOVER_ID, handoverHtml, readCookie, siteOf, writeCookie, type Cookie, type MemberAnswer, type PageState, type Turn } from '@meals_client/live';
+import { HANDOVER_ID, handoverHtml, readCookie, refillScript, siteOf, writeCookie, type Cookie, type MemberAnswer, type PageState, type Turn } from '@meals_client/live';
 import siteCookies from '../../modules/site-cookies';
 import { hestia } from '../../theme/hestia';
 import { HText } from '../hestia/Text';
@@ -33,6 +33,7 @@ export function RealPage({ turn, state, isOpen, onLoaded, onFailed, onHide, onDo
   onDone: (answer: MemberAnswer) => void;
 }) {
   const page = useRef<WebView>(null);
+  const isFilled = useRef(false);
   const [hasCookies, setHasCookies] = useState(false);
   const [address, setAddress] = useState(state.url);
   const [isFinishing, setIsFinishing] = useState(false);
@@ -59,7 +60,11 @@ export function RealPage({ turn, state, isOpen, onLoaded, onFailed, onHide, onDo
 
   const receive = async (url: string, data: string) => {
     const message = JSON.parse(data);
-    if (message.type === 'loaded') return onLoaded();
+    if (message.type === 'loaded') {
+      if (!isFilled.current) page.current?.injectJavaScript(refillScript(state));
+      isFilled.current = true;
+      return onLoaded();
+    }
     // The page can send messages of its own, so only the answer to the member's tap counts.
     if (!isFinishing || message.type !== 'shows') return;
     setIsFinishing(false);

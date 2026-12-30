@@ -73,6 +73,11 @@ export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
     if (route === 'GET /order') {
       return html(page('<form><label>Customer name: <input name="custname"></label><label>E-mail address: <input type="email" name="custemail"></label><button>Submit order</button></form>'));
     }
+    if (route === 'GET /late-order') {
+      return html(page(`<form></form><script>setTimeout(() => { document.querySelector('form').innerHTML = '<input name="name"><select name="day"><option>Mon</option><option>Tue</option></select>'
+        + '<input type="radio" name="size" value="small"><input type="radio" name="size" value="medium"><input type="checkbox" name="offers" checked><textarea name="note"></textarea>'
+        + '<input type="password" name="secret" autocomplete="new-password"><button>Order</button>'; }, 300)</script>`));
+    }
     if (route === 'GET /new-account') {
       return html(page('<form><label>Email <input name="email" type="email"></label><label>Password <input type="password" autocomplete="new-password"></label><button>Create account</button></form>'));
     }
