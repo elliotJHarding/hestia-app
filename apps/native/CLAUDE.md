@@ -15,6 +15,9 @@ The native client (Expo / React Native, `expo-router`) for Meals 2.0. Shares
   `app.json` / `app.config.js` plus config plugins; do not hand-edit `android/`
   expecting it to persist.
 
+- `modules/site-cookies` is this app's own native code (Android only): it reads and sets the cookies of the web views, also
+  the HttpOnly ones. A change to its Kotlin code needs a new APK.
+
 ## Running the app on a device
 
 The dev device is a physical phone on **wireless adb** (`adb devices -l` shows a

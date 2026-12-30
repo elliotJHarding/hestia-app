@@ -10,7 +10,7 @@ export {
   type Turn,
 } from './protocol';
 export { HANDOVER_ID, handoverHtml, type PageState } from './handover';
-export { isNamedIn, mayKeep, readCookie, siteOf, writeCookie, type Cookie, type SiteSession } from './sites';
+export { isNamedIn, mayKeep, ownPartOf, readCookie, siteOf, writeCookie, type Cookie, type SiteSession } from './sites';
 export { lock, newVaultKey, unlock } from './vault';
 export { viewerHtml } from './viewerHtml';
 export type { AppMessage, MemberAnswer } from './messages';

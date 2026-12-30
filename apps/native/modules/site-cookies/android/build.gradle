@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.harding.hestia'
+version = '1.0.0'
+
+android {
+  namespace 'com.harding.hestia.sitecookies'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // The same version as react-native-webview.
+  implementation 'androidx.webkit:webkit:1.14.0'
+}
