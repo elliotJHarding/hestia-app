@@ -3,10 +3,14 @@
 The runner does todos on websites. It runs beside OpenClaw, on the household's own computer.
 
 - `src/runner.js` takes one job at a time from hestia-server. Each job gets a new browser and a new agent session.
-- `src/browserGate.js` stands between the agent and the browser. It stops the agent while the member has the page. It hides
-  what the member typed in secret. It refuses the agent's press on a final button, such as "Pay".
-- `src/liveView.js` shows the page to the member's phone. Only the phone and the runner have the keys (`packages/live`).
-- `src/agentTools.js` gives the agent `ask_member`, `wait_for_member` and `report_result`.
+- `src/browserGate.js` stands between the agent and the browser. It stops the agent during the member's turn. It hides the
+  member's login, and the cookies and codes that keep them signed in. It refuses the agent's press on a final button, such as "Pay".
+- `src/watchView.js` shows the page to the member's phone, small, while the agent works. The member cannot touch it.
+- `src/memberTurn.js` asks the member. In the chat they give a login, a code or an approval (`src/asks.js`). For the rest the
+  page moves to their phone (`src/realPage.js`), and its cookies come back.
+- `src/sessions.js` puts back what the phone kept for the sites of a job, and gives it to the phone again. This computer
+  keeps nothing between jobs. Only the phone and the runner have the keys (`packages/live`).
+- `src/agentTools.js` gives the agent its tools to ask the member, and `report_result`.
 
 `npm test` runs all of it with Chrome on this computer and a false energy company. `npm run build` writes one file,
 `dist/hestia-runner.mjs`, which needs only Node 22.
@@ -15,6 +19,10 @@ The runner does todos on websites. It runs beside OpenClaw, on the household's o
 
 - The final button is found by its words (`src/pressGuard.js`). A site with unusual words can pass. The agent's own rules
   (`vm/AGENTS.md`) are the second guard.
+- The agent works in a browser that is signed in. The gate hides cookies and long codes, but an agent that runs its own
+  script in a page could still change a code into another form and read it.
+- Some sites tie a passed robot check to one connection or one browser. There it does not count on this computer, and
+  after two tries the job ends with a link.
 - A job has one tab. When a site opens a second one, the agent must close it before the member's turn.
 
 ## On the household's computer

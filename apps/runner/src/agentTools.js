@@ -6,12 +6,14 @@ import { createServer } from 'node:http';
 import { OUTCOMES } from './memberTurn.js';
 
 const WAIT_STEP_MS = 40_000;
+/** hestia-server takes 2,000 characters, and the runner can add a link. */
+const LONGEST_RESULT = 1_600;
 const text = (description) => ({ type: 'string', description });
 
 const TOOLS = [
   {
     name: 'ask_sign_in',
-    description: 'Asks the member for their login. They answer in the chat, and Hestia enters it and sends the form. Open the sign-in form first.',
+    description: 'Asks the member for their login. They answer in the chat, and Hestia enters it and sends the form. Only when the job cannot go on without an account. Open the sign-in form first.',
     inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('One short sentence for the member: why the job needs the account. Example: British Gas needs you to sign in before it shows the free dates.') } },
   },
   {
@@ -37,8 +39,8 @@ const TOOLS = [
   },
   {
     name: 'ask_member',
-    description: 'Gives the open page to the member, to pay, to pass a check for robots, to create an account, or when another ask tool said so. '
-      + 'It is the most work for them. You cannot see or use the page until they give it back. Prepare the page first, so that they do the least.',
+    description: 'Opens the page on the member\'s own phone, to pay, to pass a check for robots, to create an account, or when another ask tool said so. '
+      + 'You cannot see or use your page until they finish. Prepare the page first, so that they do the least.',
     inputSchema: { type: 'object', required: ['reason'], properties: { reason: text('Two short sentences for the member, in plain words. First what you did, then the one thing that they must do on this page and why. Example: I’ve booked Tue 12 January at £119. Please pay to finish.') } },
   },
   { name: 'wait_for_member', description: 'Waits for the member after an ask tool said that they are not finished.', inputSchema: { type: 'object', properties: {} } },
@@ -73,7 +75,7 @@ export async function startAgentTools({ currentJob, token, port = 0, host = '127
     const job = currentJob();
     if (!job) return 'The job is over. Do nothing more.';
     if (name === 'report_result') {
-      job.report({ done: input.done === true, text: String(input.text ?? '').slice(0, 2_000) });
+      job.report({ done: input.done === true, text: String(input.text ?? '').slice(0, LONGEST_RESULT) });
       return 'The member has the result. The job is over.';
     }
     if (Object.hasOwn(KIND_OF, name)) {

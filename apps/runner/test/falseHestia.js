@@ -1,6 +1,6 @@
 /** hestia-server's web jobs, as the runner and the phone see them. `seen` is all that the server could read. */
 import { createServer } from 'node:http';
-import { WebSocketServer } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import { viewerHtml } from '@meals_client/live/viewerHtml';
 import { closeServer, readBody } from './http.js';
 
@@ -50,6 +50,7 @@ export async function startFalseHestia() {
     /** How many connections the runner opened. */
     runnerConnections: () => runnerConnections,
     memberUrl: `${url.replace('http', 'ws')}/live/${job.id}`,
+    isMemberThere: () => sides.member?.readyState === WebSocket.OPEN,
     dropConnections: () => Object.values(sides).forEach((socket) => socket.close()),
     close: () => {
       Object.values(sides).forEach((socket) => socket.terminate());

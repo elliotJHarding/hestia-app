@@ -1,4 +1,4 @@
-/** A false energy company: two kinds of sign-in page, a booking, a card form in a frame from another address, and a code. */
+/** A false energy company: two kinds of sign-in page, a booking, a check for robots, a card form in a frame from another address, and a code. */
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -6,8 +6,9 @@ import { closeServer, readBody } from './http.js';
 
 export const LOGIN = { username: 'alex@example.test', password: 'k&7 "Ember"/+tëst' };
 
-export const CARD = { number: '4242424242424242', expiry: '12/29', cvc: '737' };
 export const CODE = '481516';
+/** This careless site also keeps a code that its own scripts can read. */
+export const memberCode = 'mem_7Qk2vXo94LrTz81BdWnE5s';
 
 export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
   const sessions = new Set();
@@ -40,12 +41,12 @@ export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
       if (form.get('email') !== LOGIN.username || form.get('password') !== LOGIN.password) return html(loginForm(form.get('password')));
       const session = randomUUID();
       sessions.add(session);
-      return go('/account', { 'set-cookie': `session=${session}; HttpOnly; Path=/` });
+      return go('/account', { 'set-cookie': [`session=${session}; HttpOnly; Path=/`, `member=${memberCode}; Path=/`] });
     }
     if (route === 'GET /account') {
       const session = /session=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
       return sessions.has(session) ? html(page(`<h2>Boiler service</h2><p>First free date: 12 January 2027</p>
-        <form action="/pay"><label>Time <select name="time"><option>08:00-12:00</option><option>12:00-18:00</option></select></label><button>Choose</button></form>`)) : go('/login');
+        <script>localStorage.setItem('member', '${memberCode}')</script><form action="/pay"><label>Time <select name="time"><option>08:00-12:00</option><option>12:00-18:00</option></select></label><button>Choose</button></form>`)) : go('/login');
     }
     if (route === 'GET /shop') {
       const basket = randomUUID();
@@ -59,6 +60,21 @@ export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
       const isKnown = sessions.has(/basket=([\w-]+)/.exec(cookies)?.[1]) && cookies.includes('choice=a%20b');
       return html(page(`<h2>${isKnown ? 'Pay £119' : 'Your basket is empty'}</h2><p id="step"></p><label>Card <input autocomplete="cc-number"></label>
         <script>document.getElementById('step').textContent = sessionStorage.getItem('step') + ' ' + localStorage.getItem('name')</script>`));
+    }
+    if (/^GET \/guarded\b/.test(route)) {
+      const hasPassed = sessions.has(/passed=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]);
+      return html(page(hasPassed ? '<h2>Free dates</h2><p>First free date: 12 January 2027</p>' : '<form method="post" action="/guarded"><button>I am not a robot</button></form>'));
+    }
+    if (route === 'POST /guarded') {
+      const passed = randomUUID();
+      sessions.add(passed);
+      return go('/guarded', { 'set-cookie': `passed=${passed}; HttpOnly; Path=/` });
+    }
+    if (route === 'GET /order') {
+      return html(page('<form><label>Customer name: <input name="custname"></label><label>E-mail address: <input type="email" name="custemail"></label><button>Submit order</button></form>'));
+    }
+    if (route === 'GET /new-account') {
+      return html(page('<form><label>Email <input name="email" type="email"></label><label>Password <input type="password" autocomplete="new-password"></label><button>Create account</button></form>'));
     }
     if (route === 'GET /visit') {
       return html(page(`<h2>Your visit</h2><label>Day <select><option>Tue 12 January 2027</option></select></label><p>Total to pay on the day £119.00</p>
@@ -84,17 +100,8 @@ export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
     }
     if (route === 'GET /card') {
       return html(`<!doctype html><style>body{font:16px system-ui;margin:0}input,button{display:block;box-sizing:border-box;font:inherit;padding:10px;margin:4px 0 12px;width:95%}</style>
-        <form method="post" action="http://127.0.0.1:${req.socket.localPort}/code" target="_top"><label>Card number <input name="number" autocomplete="cc-number"></label>
+        <form><label>Card number <input name="number" autocomplete="cc-number"></label>
         <label>Expiry <input name="expiry" autocomplete="cc-exp"></label><label>Security code <input name="cvc" autocomplete="cc-csc"></label><button>Pay £119</button></form>`);
-    }
-    if (route === 'POST /code') {
-      bookings.push({ card: Object.fromEntries(form) });
-      return html(page('<h2>Your bank sent a code</h2><form method="post" action="/confirm"><label>Code <input name="code" autocomplete="one-time-code"></label><button>Confirm</button></form>'));
-    }
-    if (route === 'POST /confirm') {
-      const booking = bookings.at(-1);
-      booking.code = form.get('code');
-      return html(page(booking.code === CODE ? '<h2>Booked</h2><p>Reference FE-2041, 12 January 2027</p>' : '<h2>Wrong code</h2>'));
     }
     res.writeHead(404).end();
   });

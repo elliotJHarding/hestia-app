@@ -13,7 +13,7 @@ import { loadKeys } from '../src/keys.js';
 import { createRunner } from '../src/runner.js';
 import { startChrome } from './chrome.js';
 import { startFalseHestia, TOKEN } from './falseHestia.js';
-import { CARD, CODE, LOGIN, startFalseSite } from './falseSite.js';
+import { CODE, LOGIN, memberCode, startFalseSite } from './falseSite.js';
 import { openPhone, until } from './phone.js';
 
 const GATE_TOKEN = 'gate-token';
@@ -37,83 +37,56 @@ after(async () => {
 beforeEach(async () => {
   site.bookings.length = 0;
   hestia = await startFalseHestia();
-  runner = createRunner({
-    hestia: connectHestia({ apiUrl: hestia.url, token: TOKEN }), keys, runAgent, log: () => {}, allowHttp: true, lookEveryMs: 100, turnMs: 20_000,
-    startBrowser: async (onStep) => {
-      gate = await startBrowserGate({ browserUrl: agentChrome.url, agentToken: GATE_TOKEN, onStep });
-      return { gate, close: async () => { await gate.close(); await closePages(); } };
-    },
-  });
-  tools = await startAgentTools({ currentJob: runner.currentJob, token: TOOLS_TOKEN, waitStepMs: 500 });
+  startRunner({ phoneWaitMs: 0 });
+  tools = await startAgentTools({ currentJob: () => runner.currentJob(), token: TOOLS_TOKEN, waitStepMs: 500 });
   phone = await openPhone({ memberBrowser, agentChrome, hestia, pairing: keys.pairing });
 });
 afterEach(async () => { await phone.close(); await tools.close(); await hestia.close(); });
 
-test('a member signs in, the agent chooses a time, and the member pays and enters a code', async () => {
+function startRunner({ phoneWaitMs }) {
+  runner = createRunner({
+    hestia: connectHestia({ apiUrl: hestia.url, token: TOKEN }), keys, runAgent, log: () => {}, allowHttp: true, lookEveryMs: 100, turnMs: 20_000, phoneWaitMs,
+    startBrowser: async (onStep) => {
+      gate = await startBrowserGate({ browserUrl: agentChrome.url, agentToken: GATE_TOKEN, onStep });
+      return { gate, close: async () => { await gate.close(); await emptyBrowser(); } };
+    },
+  });
+}
+
+test('a member signs in, the agent chooses a time, and the member pays on the real page', async () => {
   const agentSaw = [];
   agentScript = async (page) => {
     page.on('request', (request) => agentSaw.push(request.url(), request.postData() ?? ''));
     await page.goto(`${site.url}/login`);
-    assert.match(await askMember('Sign in to see the free dates'), /gave it back/);
+    assert.match(await askToSignIn(), /sign-in form is gone/);
     await page.selectOption('select', '12:00-18:00');
     await page.click('button');
-    assert.match(await askMember('Pay £119 for 12 January'), /gave it back/);
-    await use('report_result', { done: true, text: await page.locator('p').innerText() });
+    const answer = await askMember('Pay £119 for 12 January');
+    assert.match(answer, /Do not pay or submit it again/);
+    await use('report_result', { done: true, text: /Reference .*/.exec(answer)[0] });
   };
   const job = runner.next();
 
-  const signIn = await phone.openTurn();
-  assert.deepEqual([signIn.origin, signIn.reason], [site.url, 'Sign in to see the free dates']);
   await phone.signIn(LOGIN);
-  await phone.tap('button');
-  await phone.pageIsAt('/account');
-  await phone.giveBack();
-  await until('end of the first turn', () => hestia.job.status === 'WORKING');
-
-  await phone.openTurn();
-  await phone.type('Card number', CARD.number, 'iframe');
-  await phone.type('Expiry', CARD.expiry, 'iframe');
-  await phone.type('Security code', CARD.cvc, 'iframe');
-  if (process.env.PICTURES) await phone.screen.screenshot({ path: `${process.env.PICTURES}/payment.png` });
-  await phone.tap('button', 'iframe');
-  await phone.pageIsAt('/code');
-  await phone.type('Code', CODE);
-  await phone.tap('button');
-  await phone.pageIsAt('/confirm');
-  await phone.giveBack();
+  assert.equal((await phone.openTurn()).pays, true);
+  const real = await phone.openRealPage();
+  assert.match(await real.innerText('p'), /12:00-18:00/);
+  await real.setContent('<p>Booked. Reference FE-2041</p>');
+  await phone.finish(real);
   await job;
 
-  assert.deepEqual(hestia.job.result, { done: true, text: 'Reference FE-2041, 12 January 2027' });
-  assert.deepEqual(site.bookings, [{ card: CARD, code: CODE }]);
-  for (const secret of [LOGIN.password, CARD.number, CODE]) {
-    assert.ok(![...hestia.seen, ...agentSaw].some((record) => record.includes(secret)), `${secret} was visible`);
-  }
-});
-
-test('an unsteady tap still taps, also directly after a long scroll', async () => {
-  agentScript = async (page) => {
-    await page.goto(`${site.url}/login`);
-    await askMember('Sign in');
-  };
-  const job = runner.next();
-  await phone.openTurn();
-  await phone.touch('h1, p, label', Array.from({ length: 150 }, (_, step) => [0, step < 75 ? -3 : 3]));
-  const start = Date.now();
-  await phone.touch('label:has-text("Email") input', [[4, 2], [5, 2], [5, 3]]);
-  await until('form for the field', () => phone.field());
-  assert.ok(Date.now() - start < 1_000, `The form came after ${Date.now() - start} ms`);
-  await phone.giveBack();
-  await job;
+  assert.deepEqual(hestia.job.result, { done: true, text: 'Reference FE-2041' });
+  assert.ok(![...hestia.seen, ...agentSaw].some((record) => record.includes(LOGIN.password)), 'The password was visible');
 });
 
 test('a second connection of the agent works, and also waits during the turn', async () => {
   const outcomes = [];
   agentScript = async (page) => {
-    await page.goto(`${site.url}/login`);
+    await page.goto(`${site.url}/guarded`);
     const second = await connectAgent();
-    const title = () => second.contexts()[0].pages().find((candidate) => candidate.url().endsWith('/login')).title();
+    const title = () => second.contexts()[0].pages().find((candidate) => candidate.url().endsWith('/guarded')).title();
     outcomes.push(await title());
-    await use('ask_member', { reason: 'Sign in' });
+    await use('ask_member', { reason: 'Please pass the check' });
     outcomes.push((await fetch(`${gate.url}/json/list`, { headers: agentHeaders })).status);
     const reading = title();
     outcomes.push(await Promise.race([reading, sleep(400, 'waits')]));
@@ -123,29 +96,28 @@ test('a second connection of the agent works, and also waits during the turn', a
     outcomes.push(await page.title());
   };
   const job = runner.next();
-  await phone.openTurn();
+  await until('turn', () => hestia.job.turn);
   await sleep(1_200);
-  await phone.giveBack();
+  await phone.openTurn();
+  await phone.answer({ type: 'cannot_move' });
   await job;
   assert.deepEqual(outcomes, ['False Energy', 503, 'waits', 'False Energy', 'False Energy']);
 });
 
-test('the agent cannot read during the turn, and finds no login afterwards', async () => {
-  let read = null;
+test('the agent finds no wrong login that the page still holds', async () => {
+  let read, answer;
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
-    await use('ask_member', { reason: 'Sign in' });
-    read = await page.inputValue('[name=password]');
+    answer = await askToSignIn();
+    read = await page.content();
   };
   const job = runner.next();
-  await phone.openTurn();
-  await phone.signIn(LOGIN);
-  // Longer than the first step of ask_member, so the agent now tries to read.
-  await sleep(900);
-  assert.equal(read, null);
-  await phone.giveBack();
+  await phone.signIn({ ...LOGIN, password: 'wrong & "Ember" 77' });
   await job;
-  assert.equal(read, '');
+  assert.match(answer, /still has a sign-in form/);
+  assert.match(read, /Wrong password: \[hidden\]/);
+  assert.ok(!read.includes('Ember'));
+  assert.equal(phone.received('login_worked'), undefined);
 });
 
 test('the gate refuses final presses by mouse and by keyboard, and permits the others', async () => {
@@ -170,40 +142,40 @@ test('the gate refuses final presses by mouse and by keyboard, and permits the o
 });
 
 test('a press opens the next page in the member’s turn, also when the agent’s client checks each address', async () => {
+  let address;
   agentScript = async (page) => {
     await page.route('**/*', (route) => route.continue());
     await page.goto(`${site.url}/login`);
-    await askMember('Sign in');
+    await askToSignIn();
+    address = page.url();
   };
   const job = runner.next();
-  await phone.openTurn();
   await phone.signIn(LOGIN);
-  await phone.tap('button');
-  await phone.pageIsAt('/account');
-  await phone.giveBack();
   await job;
+  assert.equal(address, `${site.url}/account`);
 });
 
-test('the member comes back to the same page after the connection is lost', async () => {
+test('the member can answer after the connection is lost', async () => {
+  let answer;
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
-    await use('report_result', { done: true, text: await askMember('Sign in') });
+    answer = await askToSignIn();
   };
   const job = runner.next();
   await phone.openTurn();
+  await until('connection', () => hestia.isMemberThere());
   hestia.dropConnections();
-  await phone.screen.waitForFunction(() => document.getElementById('status').textContent !== '');
-  await phone.seesPage();
-  await phone.giveBack();
+  await until('new connection', () => hestia.isMemberThere());
+  await phone.answer({ type: 'sign_in', ...LOGIN });
   await job;
-  assert.match(hestia.job.result.text, /gave it back/);
+  assert.match(answer, /sign-in form is gone/);
 });
 
 test('a job that a member stops ends the turn and the agent', async () => {
   let outcome;
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
-    outcome = await askMember('Sign in');
+    outcome = await askToSignIn();
   };
   const job = runner.next();
   await phone.openTurn();
@@ -222,15 +194,16 @@ for (const [what, path] of [['on one page', '/login'], ['on two pages', '/two-st
     let answer, text;
     agentScript = async (page) => {
       await page.goto(`${site.url}${path}`);
-      answer = await ask('ask_sign_in', { reason: 'Sign in to see the free dates' });
+      answer = await askToSignIn('Sign in to see the free dates');
       text = await page.innerText('body');
     };
     const job = runner.next();
-    const turn = await phone.openInChat();
+    const turn = await phone.openTurn();
     assert.deepEqual([turn.kind, turn.origin], ['sign_in', site.url]);
     await phone.answer({ type: 'sign_in', ...LOGIN });
     await job;
-    assert.match(answer, /login was entered/);
+    assert.match(answer, /sign-in form is gone/);
+    assert.equal(phone.received('login_worked').origin, site.url);
     assert.match(text, /First free date/);
     assert.deepEqual(hestia.job.steps.slice(-2), ['Asked you to sign in', 'Entered your login']);
     assert.ok(!hestia.seen.some((record) => record.includes(LOGIN.password)));
@@ -238,14 +211,33 @@ for (const [what, path] of [['on one page', '/login'], ['on two pages', '/two-st
 }
 
 test('the agent must try the sign-in form in the chat before it hands over the page', async () => {
-  let answer;
+  const answers = [];
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
-    answer = await callTool('ask_member', { reason: 'Sign in' });
+    answers.push(await use('ask_member', { reason: 'Sign in' }));
+    for (const path of ['/order', '/new-account']) {
+      await page.goto(`${site.url}${path}`);
+      answers.push(await askToSignIn());
+    }
   };
   await runner.next();
-  assert.match(answer, /Call ask_sign_in/);
+  assert.match(answers[0], /Call ask_sign_in/);
+  for (const answer of answers.slice(1)) assert.match(answer, /no sign-in form/);
   assert.equal(hestia.job.turn, null);
+});
+
+test('the phone hears that a login did not get in before, so that it does not send the same one again', async () => {
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/login`);
+    await askToSignIn();
+    await askToSignIn();
+  };
+  const job = runner.next();
+  await phone.signIn({ ...LOGIN, password: 'wrong password' });
+  assert.equal((await phone.openTurn()).again, true);
+  await phone.answer({ type: 'sign_in', ...LOGIN });
+  await job;
+  assert.ok(phone.received('login_worked'));
 });
 
 test('the member gives a code in the chat, and a site with a field for each digit gets it', async () => {
@@ -256,7 +248,7 @@ test('the member gives a code in the chat, and a site with a field for each digi
     text = await page.innerText('body');
   };
   const job = runner.next();
-  assert.equal((await phone.openInChat()).kind, 'code');
+  assert.equal((await phone.openTurn()).kind, 'code');
   await phone.answer({ type: 'code', value: CODE });
   await job;
   assert.match(text, /Welcome/);
@@ -275,7 +267,7 @@ test('the runner presses the final button once, after the member approves what t
     await page.click('text=Confirm booking');
   };
   const job = runner.next();
-  const turn = await phone.openInChat();
+  const turn = await phone.openTurn();
   assert.deepEqual([turn.kind, turn.button, turn.facts, turn.terms], ['approve', 'Confirm booking', VISIT, 'By confirming you agree to our visit terms.']);
   await phone.answer({ type: 'approve' });
   await job;
@@ -310,7 +302,7 @@ test('a page that changed after the question is not pressed', async () => {
     answer = await askToBook();
   };
   const job = runner.next();
-  await phone.openInChat();
+  await phone.openTurn();
   await phone.changePage(() => { document.querySelector('p').textContent = 'Total £219.00'; });
   await phone.answer({ type: 'approve' });
   await job;
@@ -318,37 +310,126 @@ test('a page that changed after the question is not pressed', async () => {
   assert.equal(site.bookings.length, 0);
 });
 
-test('a member can open the whole page instead, and give it back', async () => {
-  let answer;
-  agentScript = async (page) => {
-    await page.goto(`${site.url}/visit`);
-    answer = await askToBook();
-  };
-  const job = runner.next();
-  await phone.openInChat();
-  await phone.openTurn();
-  await phone.giveBack();
-  await job;
-  assert.match(answer, /gave it back/);
-});
-
-test('the member pays on the real page on their phone, with the same basket', async () => {
-  let answer;
+test('the real page on the phone has the same basket', async () => {
   agentScript = async (page) => {
     await page.goto(`${site.url}/shop`);
     await page.goto(`${site.url}/checkout`);
-    answer = await askMember('Please pay £119');
+    await askMember('Please pay £119');
   };
   const job = runner.next();
-  assert.equal((await phone.openInChat()).pays, true);
+  await phone.openTurn();
   const real = await phone.openRealPage();
   assert.equal(await real.innerText('h2'), 'Pay £119');
   assert.equal(await real.innerText('#step'), 'pay 8 <b>&');
-  await phone.answer({ type: 'paid', url: `${site.url}/thanks`, text: 'Paid. Reference FE-9' });
+  assert.ok((await real.context().cookies()).find(({ name }) => name === 'basket').httpOnly);
+  await phone.finish(real);
   await job;
-  assert.match(answer, /Do not pay or submit it again.*FE-9/s);
   assert.equal(hestia.job.steps.at(-1), 'You finished it on your phone');
   assert.ok(!hestia.seen.some((record) => record.includes('basket=')));
+});
+
+test('a robot check that the member passes on their phone counts in the agent’s browser', async () => {
+  let answer, text;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/guarded`);
+    answer = await askMember('Please pass the check');
+    text = await page.innerText('body');
+  };
+  const job = runner.next();
+  assert.equal((await phone.openTurn()).pays, undefined);
+  const real = await phone.openRealPage();
+  await real.click('button');
+  await real.waitForSelector('h2');
+  await phone.finish(real);
+  await job;
+  assert.match(answer, /finished on their phone/);
+  assert.match(text, /First free date/);
+});
+
+test('the agent’s browser takes no cookie of another site from the phone', async () => {
+  let cookies;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/guarded`);
+    await askMember('Please pass the check');
+    ({ cookies } = await gate.send('Storage.getCookies'));
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  const real = await phone.openRealPage();
+  await real.context().addCookies([{ name: 'bank', value: 'secret', domain: 'bank.example', path: '/' }, { name: 'own', value: '1', url: site.url }]);
+  await phone.finish(real);
+  await job;
+  assert.deepEqual(cookies.map(({ name }) => name), ['own']);
+});
+
+test('a site that does not open on the phone ends the job with a link, and the member is not asked again', async () => {
+  let again;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/guarded?code=private`);
+    assert.match(await askMember('Please pass the check'), /Do not ask again/);
+    again = await askMember('Please pass the check');
+    await use('report_result', { done: false, text: 'The first free date is 12 January.' });
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  await phone.answer({ type: 'cannot_move' });
+  await job;
+  assert.match(again, /Do not ask again/);
+  assert.equal(hestia.job.result.text, `The first free date is 12 January.\n\nCarry on here: ${site.url}/guarded`);
+});
+
+const signInAndFindSession = async (page) => {
+  await page.goto(`${site.url}/login`);
+  await askToSignIn();
+};
+
+/** What a phone has after a job in which the member signed in. */
+async function sessionsAfterSignIn() {
+  agentScript = signInAndFindSession;
+  const job = runner.next();
+  await phone.signIn(LOGIN);
+  await job;
+  const { sessions } = phone.received('sessions');
+  hestia.job.status = 'WAITING';
+  hestia.job.watch = null;
+  return sessions;
+}
+
+/** The next job, for which the phone sends what it kept. Gives the page that the agent finds. */
+async function nextJobWith({ brief = hestia.job.brief, sessions }) {
+  let found;
+  startRunner({ phoneWaitMs: 5_000 });
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/account`);
+    found = { address: page.url(), text: await page.innerText('body'), cookies: await page.context().cookies(), member: await page.evaluate(() => [document.cookie, localStorage.member]) };
+  };
+  const job = runner.next();
+  await phone.openWatch();
+  await phone.answer({ type: 'sessions', brief, sessions });
+  await job;
+  return found;
+}
+
+test('the next job starts signed in, with what the phone kept, and the agent cannot read it', async () => {
+  const sessions = await sessionsAfterSignIn();
+  assert.deepEqual(sessions.map(({ site: name, cookies }) => [name, cookies.map((cookie) => cookie.httpOnly)]), [['127.0.0.1', [true, false]]]);
+  const { address, text, cookies, member } = await nextJobWith({ sessions });
+  assert.equal(address, `${site.url}/account`);
+  assert.match(text, /First free date/);
+  assert.deepEqual([cookies, member], [[], ['member=[hidden]', '[hidden]']]);
+  assert.ok(hestia.job.steps.includes('Used your saved sign-in for 127.0.0.1'));
+  const session = sessions[0].cookies.find(({ name }) => name === 'session').value;
+  for (const secret of [session, memberCode]) assert.ok(!hestia.seen.some((record) => record.includes(secret)));
+});
+
+test('a brief that the member did not approve on the phone gets no session', async () => {
+  const sessions = await sessionsAfterSignIn();
+  assert.equal((await nextJobWith({ sessions, brief: 'Another brief' })).address, `${site.url}/login`);
+});
+
+test('a session goes back only to the site that it came from', async () => {
+  const [session] = await sessionsAfterSignIn();
+  assert.equal((await nextJobWith({ sessions: [{ ...session, site: 'other.example' }] })).address, `${site.url}/login`);
 });
 
 test('a phone cannot approve a turn that asks for something else', async () => {
@@ -357,7 +438,7 @@ test('a phone cannot approve a turn that asks for something else', async () => {
     await ask('ask_sign_in', { reason: 'Sign in' });
   };
   const job = runner.next();
-  await phone.openInChat();
+  await phone.openTurn();
   await phone.answer({ type: 'approve' });
   await sleep(500);
   assert.equal(hestia.job.status, 'NEEDS_MEMBER');
@@ -369,7 +450,7 @@ test('the next job waits until the agent of a stopped job ends', async () => {
   let endAgent;
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
-    await askMember('Sign in');
+    await askToSignIn();
     await new Promise((end) => { endAgent = end; });
   };
   const job = runner.next();
@@ -395,7 +476,7 @@ test('the member sees each step, in words that hold no typed value', async () =>
     await sleep(2_300);
     await page.fill('[name=email]', 'alex@example.com');
     await sleep(500);
-    await askMember('Sign in');
+    await askToSignIn();
     await page.setContent('<label>Name: <input name=a></label><label>Postcode * <input name=b></label><button>Show dates</button><button>Pay £119</button>');
     await page.fill('[name=a]', 'Alex');
     await page.fill('[name=b]', 'EX1 2AB');
@@ -404,66 +485,63 @@ test('the member sees each step, in words that hold no typed value', async () =>
     await use('report_result', { done: false, text: 'Not paid' });
   };
   const job = runner.next();
-  await phone.openTurn();
   await phone.signIn(LOGIN);
-  await phone.giveBack();
   await job;
   assert.deepEqual(hestia.job.steps, [
-    `Opened “False Energy” on ${new URL(site.url).host}`, 'Filled in “Email”', 'Handed the page to you', 'Took the page back',
+    `Opened “False Energy” on ${new URL(site.url).host}`, 'Filled in “Email”', 'Asked you to sign in', 'Entered your login',
     'Filled in “Name”', 'Filled in “Postcode”', 'Pressed “Show dates”', 'Left “Pay £119” for you to press',
   ]);
 });
 
-test('the member can watch the agent work, on each page, but cannot touch it', async () => {
-  let email;
-  let size;
+test('the member can watch the agent work, on each page, and the page keeps its size', async () => {
+  let watches = false;
+  let onFirstPage;
+  const sizes = [];
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
-    size = await page.evaluate(() => innerWidth);
+    sizes.push(await page.evaluate(() => innerWidth));
     await until('member who watches', () => watches);
-    await phone.tap('button');
-    await phone.screen.evaluate(() => window.hestia.answer({ type: 'text', value: 'mallory@example.com', secret: false }));
-    await sleep(500);
-    email = await page.inputValue('[name=email]');
-    assert.equal(await page.evaluate(() => innerWidth), size);
-    onFirstPage = await pictures();
+    sizes.push(await page.evaluate(() => innerWidth));
+    onFirstPage = await phone.pictures();
     await page.goto(`${site.url}/two-step`);
     await sleep(2_500);
   };
-  let watches = false;
-  let onFirstPage;
-  const pictures = () => phone.screen.evaluate(() => window.pictures);
   const job = runner.next();
-  const { watch, origin } = await phone.open('watch');
+  const { watch, origin } = await phone.openWatch();
   assert.deepEqual([watch, origin], [true, '']);
+  await phone.seesPage();
   watches = true;
   await job;
-  assert.equal(email, '');
-  assert.ok(await pictures() > onFirstPage, 'The second page gave no picture');
+  assert.equal(sizes[0], sizes[1]);
+  assert.ok(await phone.pictures() > onFirstPage, 'The second page gave no picture');
 });
 
-test('a member who watches gets their turn, and can watch again after it', async () => {
+test('the member’s turn has no picture, and they can watch again after it', async () => {
   let goOn;
   let watched = false;
   agentScript = async (page) => {
     await page.goto(`${site.url}/login`);
     await until('member who watches', () => watched);
-    await askMember('Sign in');
+    await askToSignIn();
     await new Promise((resolve) => { goOn = resolve; });
   };
   const job = runner.next();
-  await phone.open('watch');
+  await phone.openWatch();
+  await phone.seesPage();
   watched = true;
   await phone.openTurn();
-  await phone.giveBack();
+  await sleep(500);
+  assert.equal(await phone.pictures(), 0);
+  await phone.answer({ type: 'sign_in', ...LOGIN });
   await until('end of the turn', () => goOn);
-  await phone.open('watch');
+  await phone.openWatch();
+  await phone.seesPage();
   goOn();
   await job;
 });
 
-test('a phone that is not paired gets no picture', async () => {
-  agentScript = async (page) => { await page.goto(`${site.url}/login`); await askMember('Sign in'); };
+test('a phone that is not paired gets nothing', async () => {
+  agentScript = async (page) => { await page.goto(`${site.url}/guarded`); await askMember('Please pass the check'); };
   const job = runner.next();
   const turn = await until('turn', () => hestia.job.turn);
   const stranger = new WebSocket(hestia.memberUrl);
@@ -472,7 +550,7 @@ test('a phone that is not paired gets no picture', async () => {
   await new Promise((open) => { stranger.onopen = open; });
   const { hello, channel } = startChannel(JSON.parse(turn.body), { ...keys.pairing, secret: 'guess' });
   stranger.send(hello);
-  stranger.send(channel.seal(toBytes('{"type":"size","width":390,"height":600}')));
+  stranger.send(channel.seal(toBytes('{"type":"take_page"}')));
   await sleep(600);
   assert.equal(received, 0);
   hestia.job.status = 'STOPPED';
@@ -511,20 +589,21 @@ async function runAgent() {
   }
 }
 
-/** Each real job has a new browser. These tests share one, so a job must leave no page in it. */
-async function closePages() {
+/** Each real job has a new browser. These tests share one, so a job must leave nothing in it. */
+async function emptyBrowser() {
   const direct = await chromium.connectOverCDP(agentChrome.url);
-  await Promise.all(direct.contexts()[0].pages().filter((page) => page.url().startsWith('http')).map((page) => page.close()));
+  const [context] = direct.contexts();
+  await Promise.all(context.pages().filter((page) => page.url().startsWith('http')).map((page) => page.close()));
+  await context.clearCookies();
+  const session = await direct.newBrowserCDPSession();
+  const { targetId } = await session.send('Target.createTarget', { url: 'about:blank' });
+  const page = await until('page', () => context.pages().find((candidate) => candidate.url() === 'about:blank'));
+  await (await context.newCDPSession(page)).send('Storage.clearDataForOrigin', { origin: site.url, storageTypes: 'local_storage' });
+  await session.send('Target.closeTarget', { targetId });
   await direct.close();
 }
 
-/** On a page with a sign-in form, the runner first sends the agent to the easier tool. Most tests want the page. */
-async function use(name, input) {
-  const answer = await callTool(name, input);
-  return name === 'ask_member' && /Call ask_sign_in/.test(answer) ? callTool(name, input) : answer;
-}
-
-async function callTool(name, input = {}) {
+async function use(name, input = {}) {
   const response = await fetch(tools.url, {
     method: 'POST', headers: { authorization: `Bearer ${TOOLS_TOKEN}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
@@ -533,6 +612,7 @@ async function callTool(name, input = {}) {
 }
 
 const askMember = (reason) => ask('ask_member', { reason });
+const askToSignIn = (reason = 'Sign in') => ask('ask_sign_in', { reason });
 
 async function ask(tool, input) {
   let answer = await use(tool, input);

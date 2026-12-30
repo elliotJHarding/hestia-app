@@ -1,7 +1,7 @@
 /**
  * Sits between the agent and its browser, on the browser's control connection (CDP).
  * It holds the agent's commands while the member has the page. Afterwards it removes what the member typed in secret
- * from everything that the browser says. It also refuses the agent's presses on final buttons, such as "Pay".
+ * from everything that the browser says, and what keeps the member signed in. It also refuses the agent's presses on final buttons, such as "Pay".
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -10,7 +10,7 @@ import { BrowserConnection } from './browserConnection.js';
 import { describePress, isFinal, isForMemberOnly, isPress, pressedPoint, showRefusal } from './pressGuard.js';
 import { describeFocus } from './focusedField.js';
 import { filledIn, leftForMember, pressed } from './steps.js';
-import { canHide, secretPattern, withoutSecrets } from './secretFilter.js';
+import { canHide, secretPattern, tokensIn, withoutSecrets } from './secretFilter.js';
 
 /**
  * The agent's client answers new frames and tabs with these. They read nothing and press nothing,
@@ -23,6 +23,8 @@ const ALLOWED_WHILE_HELD = /^(Runtime\.runIfWaitingForDebugger|Target\.setAutoAt
  */
 const isAnswerToRequest = ({ method, params }) =>
   method === 'Fetch.failRequest' || (method === 'Fetch.continueRequest' && Object.keys(params).join() === 'requestId');
+/** The cookies keep the member signed in. The agent uses them in the browser, and never needs to read them. */
+const READS_COOKIES = /^(Network\.get(All)?Cookies|Storage\.getCookies)$/;
 const canPassWhileHeld = (message) => ALLOWED_WHILE_HELD.test(message.method) || isAnswerToRequest(message);
 /** An agent can type a word in many key presses. This long after the last one, the field counts as filled in. */
 const TYPING_ENDS_MS = 300;
@@ -33,7 +35,7 @@ const TYPING_ENDS_MS = 300;
 export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1', agentToken, browserToken, onStep = () => {} }) {
   /** The agent's client opens a second connection when it checks the browser. The same rules hold for all of them. */
   const agents = new Set();
-  const rules = { holding: false, hidden: [], onStep };
+  const rules = { holding: false, hidden: [], tokens: new Set(), onStep };
   const browserHeaders = browserToken ? { authorization: basic(browserToken) } : {};
   const isAgent = (req) => !agentToken || [basic(agentToken), `Bearer ${agentToken}`].some((good) => sameText(req.headers.authorization ?? '', good));
   const connect = (path) => new WebSocket(new URL(path, browserUrl.replace('http', 'ws')), { headers: browserHeaders });
@@ -45,7 +47,7 @@ export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1
     try {
       const upstream = await fetch(new URL(req.url, browserUrl), { headers: browserHeaders });
       const text = (await upstream.text()).replaceAll(/ws:\/\/[^/"]+/g, `ws://${req.headers.host}`);
-      res.writeHead(upstream.status, { 'content-type': 'application/json' }).end(withoutSecrets(JSON.parse(text), rules.hidden));
+      res.writeHead(upstream.status, { 'content-type': 'application/json' }).end(withoutSecrets(JSON.parse(text), rules.hidden, rules.tokens));
     } catch {
       res.writeHead(502).end();
     }
@@ -57,13 +59,21 @@ export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1
   await new Promise((ready) => server.listen(port, host, ready));
 
   let own = null;
-  async function ownConnection() {
-    if (!own?.isOpen) {
+  /** One for all commands, also when several ask for it at the same time. */
+  const ownConnection = () => (own ??= openOwn());
+  async function openOwn() {
+    const forget = () => { own = null; };
+    try {
       const { webSocketDebuggerUrl } = await (await fetch(new URL('/json/version', browserUrl), { headers: browserHeaders })).json();
-      own = new BrowserConnection(connect(new URL(webSocketDebuggerUrl).pathname));
-      await own.opened;
+      const socket = connect(new URL(webSocketDebuggerUrl).pathname);
+      socket.once('close', forget);
+      const connection = new BrowserConnection(socket);
+      await connection.opened;
+      return connection;
+    } catch (error) {
+      forget();
+      throw error;
     }
-    return own;
   }
 
   /** Each has { targetId, url, title }. */
@@ -82,6 +92,8 @@ export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1
     },
     openPages,
     attach,
+    /** The runner's own command to the browser. */
+    send: async (method, params) => (await ownConnection()).send(undefined, method, params),
     isHeld: () => rules.holding,
     /** From now on, what the agent sends waits. */
     hold() { rules.holding = true; },
@@ -91,9 +103,11 @@ export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1
     },
     /** Removes this text from everything that the agent receives, for the rest of the job. */
     hide(text) { if (canHide(text)) rules.hidden.push(secretPattern(text)); },
+    /** The same for the long codes in these texts. */
+    hideTokens(texts) { for (const token of texts.flatMap(tokensIn)) rules.tokens.add(token); },
     close: () => {
       for (const agent of agents) agent.end();
-      own?.end();
+      void own?.then((connection) => connection.end(), () => {});
       server.closeAllConnections();
       return new Promise((done) => server.close(done));
     },
@@ -122,7 +136,7 @@ class AgentConnection {
   constructor(client, browserSocket, rules, onEnd) {
     this.#client = client;
     this.#rules = rules;
-    this.#browser = new BrowserConnection(browserSocket, (message) => client.send(withoutSecrets(message, rules.hidden)));
+    this.#browser = new BrowserConnection(browserSocket, (message) => client.send(withoutSecrets(message, rules.hidden, rules.tokens)));
     this.#browser.opened.then(() => this.sendHeld(), () => {});
     client.on('message', (data) => this.#fromAgent(data.toString()));
     for (const side of [client, browserSocket]) {
@@ -143,7 +157,8 @@ class AgentConnection {
   #fromAgent(text) {
     const message = JSON.parse(text);
     const mustWait = !this.#browser.isOpen || this.#checkingPress || (this.#rules.holding && !canPassWhileHeld(message));
-    if (mustWait) this.#held.push(text);
+    if (READS_COOKIES.test(message.method)) this.#client.send(JSON.stringify({ id: message.id, sessionId: message.sessionId, result: { cookies: [] } }));
+    else if (mustWait) this.#held.push(text);
     else if (isPress(message)) void this.#press(message, text);
     else {
       this.#browser.pass(text);

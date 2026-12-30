@@ -1,10 +1,9 @@
-/** Stands in for the Hestia app around the viewer: it opens connections, and it answers the fields that the member taps. */
+/** Stands in for the Hestia app around the viewer: it opens connections, and it answers for the member. */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { handoverHtml } from '@meals_client/live/handover';
 import { openTurn } from '@meals_client/live/protocol';
-
-const SIZE = { width: 390, height: 780 };
+import { readCookie, writeCookie } from '@meals_client/live/sites';
 
 export async function until(what, find, ms = 6_000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(40)) {
@@ -15,17 +14,14 @@ export async function until(what, find, ms = 6_000) {
 }
 
 export async function openPhone({ memberBrowser, agentChrome, hestia, pairing }) {
-  const screen = await memberBrowser.newPage({ viewport: SIZE });
-  let field = null;
+  const screen = await memberBrowser.newPage();
   let turn = null;
-  let look = false;
-  let pageState = null;
+  const received = [];
   await screen.exposeFunction('appGets', async (text) => {
     const message = JSON.parse(text);
-    if (message.type === 'loaded') await screen.evaluate(([keys, now, small]) => window.hestia.start(keys, now, small), [pairing, turn, look]);
-    if (message.type === 'needs_connection') await screen.evaluate((url) => window.hestia.connect(url), hestia.memberUrl);
-    if (message.type === 'field') field = message.field;
-    if (message.type === 'page_state') pageState = message.state;
+    if (message.type === 'loaded') await screen.evaluate(([keys, now]) => window.hestia.start(keys, now), [pairing, turn]);
+    else if (message.type === 'needs_connection') await screen.evaluate((url) => window.hestia.connect(url), hestia.memberUrl);
+    else received.push(message);
   });
   await screen.addInitScript(() => {
     window.ReactNativeWebView = { postMessage: (text) => window.appGets(text) };
@@ -34,7 +30,7 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
     CanvasRenderingContext2D.prototype.drawImage = function drawAndCount(...given) { window.pictures += 1; return draw.apply(this, given); };
   });
 
-  /** The test asks the browser directly where something is, because the agent's own connection is held. */
+  /** The test asks the browser directly, because the agent's own connection is held. */
   async function inAgentPage(act) {
     const direct = await chromium.connectOverCDP(agentChrome.url);
     try {
@@ -43,69 +39,45 @@ export async function openPhone({ memberBrowser, agentChrome, hestia, pairing })
       await direct.close();
     }
   }
-  const answer = (message) => screen.evaluate((given) => window.hestia.answer(given), message);
+
+  /** Opens what the runner signed for this phone. */
+  async function open(signed) {
+    turn = openTurn(signed, pairing);
+    await screen.goto(`${hestia.url}/view`);
+    return turn;
+  }
 
   const phone = {
     screen,
-    openTurn: () => phone.open('turn'),
-    /** What the runner signed for this phone: its turn, or its watch. */
-    async open(kind, { inChat = false } = {}) {
-      look = inChat;
-      const signed = await until(kind, () => hestia.job[kind]);
-      turn = openTurn(signed, pairing);
-      await screen.goto(`${hestia.url}/view`);
-      await phone.seesPage();
-      return turn;
-    },
-    /** The small page in the chat, where the member answers without a touch on it. */
-    openInChat: () => phone.open('turn', { inChat: true }),
-    answer,
-    seesPage: () => screen.waitForFunction(() => document.getElementById('picture').width > 300 && document.getElementById('status').textContent === '', null, { timeout: 8_000 }),
-    async tap(selector, frame) {
-      const box = await inAgentPage((page) => (frame ? page.frameLocator(frame).locator(selector) : page.locator(selector)).first().boundingBox());
-      const stage = await screen.locator('#picture').boundingBox();
-      await screen.mouse.click(stage.x + box.x + box.width / 2, stage.y + box.y + box.height / 2);
-    },
-    /** A real finger: it comes down, moves by these steps, and goes up. */
-    async touch(selector, moves) {
-      const box = await inAgentPage((page) => page.locator(selector).first().boundingBox());
-      const stage = await screen.locator('#picture').boundingBox();
-      let [x, y] = [stage.x + box.x + box.width / 2, stage.y + box.y + box.height / 2];
-      await screen.mouse.move(x, y);
-      await screen.mouse.down();
-      for (const [dx, dy] of moves) await screen.mouse.move(x += dx, y += dy);
-      await screen.mouse.up();
-    },
-    async tapField(label, frame) {
-      field = null;
-      await phone.tap(`label:has-text("${label}") input`, frame);
-      return until(`form for ${label}`, () => field);
-    },
-    async type(label, value, frame) {
-      const { secret } = await phone.tapField(label, frame);
-      await answer({ type: 'text', value, secret });
-    },
-    async signIn({ username, password }) {
-      const { kind, origin } = await phone.tapField('Email');
-      if (kind !== 'login') throw new Error('The form is not a login form');
-      await answer({ type: 'login', origin, username, password });
-    },
+    /** The next turn: the agent can ask again at once after the last one. */
+    openTurn: async () => open(await until('turn', () => hestia.job.turn?.id !== turn?.id && hestia.job.turn)),
+    openWatch: async () => open(await until('watch', () => hestia.job.watch)),
+    answer: (message) => screen.evaluate((given) => window.hestia.answer(given), message),
+    signIn: async (login) => { await phone.openTurn(); await phone.answer({ type: 'sign_in', ...login }); },
+    pictures: () => screen.evaluate(() => window.pictures),
+    seesPage: () => screen.waitForFunction(() => document.getElementById('picture').width > 300, null, { timeout: 8_000 }),
+    /** The newest message of this type. */
+    received: (type) => received.findLast((message) => message.type === type),
     /** The site changes its page by itself. */
     changePage: (change) => inAgentPage((page) => page.evaluate(change)),
-    /** Opens the page in the phone's own browser, as the app does: first the handover page, at the site's address. */
+    /** Opens the page in the phone's own browser, as the app does: the cookies, then the handover page at the site's address. */
     async openRealPage() {
-      await answer({ type: 'take_page' });
-      const state = await until('page', () => pageState);
-      const own = await (await memberBrowser.newContext()).newPage();
+      await phone.answer({ type: 'take_page' });
+      const { state } = await until('page', () => phone.received('page_state'));
+      const context = await memberBrowser.newContext();
+      await context.addCookies(state.cookies.map(writeCookie).map(({ url, line }) => readCookie(line, url)));
+      const real = await context.newPage();
       const start = `${new URL(state.url).origin}/`;
-      await own.route(start, (route) => route.fulfill({ contentType: 'text/html', body: handoverHtml(state) }));
-      await own.goto(start).catch(() => {});
-      await own.waitForURL(state.url);
-      return own;
+      await real.route(start, (route) => route.fulfill({ contentType: 'text/html', body: handoverHtml(state) }));
+      await real.goto(start).catch(() => {});
+      await real.waitForURL(state.url);
+      return real;
     },
-    field: () => field,
-    pageIsAt: (path) => inAgentPage((page) => page.waitForURL(`**${path}`, { timeout: 5_000 })),
-    giveBack: () => screen.click('#give-back'),
+    /** The member's "Done": where the real page is, what it shows, and what the site keeps in the phone now. */
+    finish: async (real) => phone.answer({
+      type: 'page_done', url: real.url(), text: await real.innerText('body'), cookies: await real.context().cookies(),
+      local: await real.evaluate(() => Object.entries(localStorage)),
+    }),
     close: () => screen.close(),
   };
   return phone;

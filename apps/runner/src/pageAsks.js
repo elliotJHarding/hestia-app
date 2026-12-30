@@ -41,13 +41,27 @@ export function pointOfButton(label) {
 
 /** Which part of a login the page asks for now: 'password', also with a username, or only 'username', or null. */
 export function loginStep() {
-  const usable = (input) => input.checkVisibility() && !input.disabled && !input.readOnly;
+  const usable = (field) => field.checkVisibility() && !field.disabled && !field.readOnly;
   const inputs = [...document.querySelectorAll('input')].filter(usable);
-  if (inputs.some((input) => input.type === 'password')) return 'password';
-  const isUsername = (input) => input.autocomplete.includes('username')
-    || (['text', 'email', 'tel'].includes(input.type) && /user|email|e-mail|login|account|customer|phone/i.test(`${input.name} ${input.id} ${input.labels?.[0]?.innerText ?? ''} ${input.placeholder}`));
-  return inputs.some(isUsername) ? 'username' : null;
+  const passwords = inputs.filter((input) => input.type === 'password');
+  // Two passwords, or a new one, make an account.
+  if (passwords.length) return passwords.length === 1 && passwords[0].autocomplete !== 'new-password' ? 'password' : null;
+  if (inputs.some((input) => input.autocomplete.includes('username'))) return 'username';
+  const isUsername = (input) => ['text', 'email', 'tel'].includes(input.type)
+    && /user|email|e-mail|login|account|customer|phone/i.test(`${input.name} ${input.id} ${input.labels?.[0]?.innerText ?? ''} ${input.placeholder}`);
+  // An order or a contact form asks for an email address too, but among other fields, and its button says something else.
+  const isOnlySignIn = ({ form }) => {
+    const fields = [...form?.querySelectorAll('input, select, textarea') ?? []].filter(usable);
+    const others = fields.filter((field) => !['checkbox', 'submit', 'button'].includes(field.type));
+    const buttons = [...form?.querySelectorAll('button, input[type=submit]') ?? []].filter(usable);
+    return others.length === 1 && buttons.some((button) => /^\s*(sign ?in|log ?in|continue|next)\b/i.test(button.innerText || button.value));
+  };
+  return inputs.some((input) => isUsername(input) && isOnlySignIn(input)) ? 'username' : null;
 }
+
+/** Tells the page that the login went from apart from the page that the site answers with. */
+export const markPage = () => { window.hestiaSentLogin = true; };
+export const isMarked = () => window.hestiaSentLogin === true;
 
 /** For a site that asks for the username on a page of its own. */
 export function fillUsername(origin, username) {

@@ -17,17 +17,19 @@ export interface Pairing {
 /** What the member can answer in the chat, without the page. */
 export type AskKind = 'sign_in' | 'code' | 'approve';
 
-/** The runner asks for the member. Without a kind they take over its page. origin comes from its browser, reason from its agent. */
+/** The runner asks for the member. Without a kind they use the site's real page. origin comes from its browser, reason from its agent. */
 export interface Turn {
   id: string;
   origin: string;
   reason: string;
   expiresAt: number;
-  /** Only to look: the agent works on, the origin is empty, and the runner ignores every touch. */
+  /** Only to look while the agent works. The origin is empty. */
   watch?: boolean;
   kind?: AskKind;
-  /** The member pays on this page, and can do that on the real page on their phone. */
+  /** The page takes money. */
   pays?: boolean;
+  /** For `sign_in`: a login did not get in before, in this job. The phone must not send the same one again by itself. */
+  again?: boolean;
   /** For `approve`: the words on the one button that the runner will press. */
   button?: string;
   /** For `approve`: the price, the date and so on. The runner found each value on the page. */

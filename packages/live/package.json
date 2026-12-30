@@ -8,6 +8,8 @@
     ".": "./index.ts",
     "./protocol": "./protocol.ts",
     "./handover": "./handover.ts",
+    "./sites": "./sites.ts",
+    "./vault": "./vault.ts",
     "./viewerHtml": "./viewerHtml.ts"
   },
   "scripts": {
@@ -15,6 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "tldts": "7.6.10",
     "tweetnacl": "1.0.3"
   },
   "devDependencies": {

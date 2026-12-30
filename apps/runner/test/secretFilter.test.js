@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOGIN } from './falseSite.js';
-import { secretPattern, withoutSecrets } from '../src/secretFilter.js';
+import { secretPattern, tokensIn, withoutSecrets } from '../src/secretFilter.js';
 
 const secret = LOGIN.password;
 const formBody = new URLSearchParams({ password: secret }).toString();
@@ -43,4 +43,17 @@ test('hides a card number that the page writes with spaces, but not a longer num
   const card = secretPattern('4242424242424242');
   assert.equal(withoutSecrets({ result: '4242 4242 4242 4242' }, [card]), '{"result":"[hidden]"}');
   assert.equal(withoutSecrets({ result: '14242424242424242' }, [card]), '{"result":"14242424242424242"}');
+});
+
+test('hides the long codes that keep a member signed in, inside any text', () => {
+  const code = 'eyJhbGciOiJIUzI1NiJ9_a1b2c3';
+  const message = { result: { value: `token=${code}; theme=dark; path=/a-very-long-but-ordinary-address` } };
+  assert.equal(JSON.parse(withoutSecrets(message, [], new Set(tokensIn(`{"t":"${code}"}`)))).result.value,
+    'token=[hidden]; theme=dark; path=/a-very-long-but-ordinary-address');
+});
+
+test('hides the cookies in the record of a request', () => {
+  const params = { headers: { Cookie: 'a=1', 'set-cookie': 'b=2', Accept: '*/*' }, associatedCookies: [{ cookie: { name: 'a', value: '1' } }], headersText: 'Cookie: a=1' };
+  assert.deepEqual(JSON.parse(filtered({ method: 'Network.requestWillBeSentExtraInfo', params })).params,
+    { headers: { Cookie: '[hidden]', 'set-cookie': '[hidden]', Accept: '*/*' }, associatedCookies: [] });
 });
