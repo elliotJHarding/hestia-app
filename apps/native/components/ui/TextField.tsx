@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useGuardUnsentText } from '../../platform/unsentText';
 import { hestia } from '../../theme/hestia';
 import { AppText } from './AppText';
 
@@ -18,6 +19,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   { label, error, style, multiline, ...rest },
   ref,
 ) {
+  useGuardUnsentText(!!rest.value?.trim());
   return (
     <View style={styles.wrap}>
       {label ? (

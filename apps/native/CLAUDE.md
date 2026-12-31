@@ -81,7 +81,9 @@ ships native code, rebuild before testing on the device.
 ## Releases and over-the-air updates
 
 - **JS, TS and image changes**: a push to `main` runs the Update Android workflow. It publishes an update to Expo, and
-  each installed app downloads it. The app uses it from the next start, or after "Update ready" on Household.
+  each installed app downloads it. The app uses it from the next start, or after "Update ready" on Household. It also
+  restarts into a waiting update when the member comes back to Home after 10 minutes away, with no unsent text.
+- **A new text field that can hold unsent words** must use `useGuardUnsentText`. `TextField` and `Composer` do.
 - **Native changes**: the workflow warns "New APK necessary". Raise `version` and `versionCode` in `app.json`, then
   push a `native-vX.Y.Z` tag. An older APK gets no more updates, so install the new one on each phone.
 - The fingerprint of the native code decides which APK can take an update. `fingerprint.config.js` lists what it

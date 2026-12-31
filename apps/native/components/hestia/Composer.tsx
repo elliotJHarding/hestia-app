@@ -3,6 +3,7 @@ import { useCameraPermissions } from 'expo-camera';
 import { Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { OutgoingMessage, OutgoingPicture } from '@meals_client/core';
 import { choosePictures, MAX_PICTURES, PictureProblem } from '../../platform/pictures';
+import { useGuardUnsentText } from '../../platform/unsentText';
 import { usePastedPictures } from '../../platform/usePastedPictures';
 import { contentColumn, hestia } from '../../theme/hestia';
 import { CloseIcon, PhotoIcon, SendIcon } from './icons';
@@ -45,6 +46,7 @@ export function Composer({ placeholder, message, onChange, onSend, busy }: {
     onChange((current) => ({ ...current, pictures: current.pictures.filter((other) => other !== picture) }));
   };
   usePastedPictures(add);
+  useGuardUnsentText(!isEmptyMessage(message));
 
   const openCamera = async () => {
     setChoosing(false);
