@@ -14,11 +14,11 @@ import { hestia } from '../../theme/hestia';
 export default function BrowserScreen() {
   const { data: pairing } = useRunnerPairing();
   return (
-    <DetailScreen title="Hestia’s browser" home="/household">
+    <DetailScreen title="Web browser" home="/household">
       <HText style={styles.intro}>
-        Hestia can do todos on websites. When it needs you to sign in or pay, it asks on this phone. Only this phone and Hestia’s browser can see what you enter.
+        For todos on websites. You sign in and pay on your phone, and only the browser sees what you enter.
       </HText>
-      {Platform.OS === 'web' ? <HText style={styles.intro}>To pair a phone, use the Hestia phone app.</HText> : null}
+      {Platform.OS === 'web' ? <HText style={styles.intro}>Pair your phone in the Hestia app.</HText> : null}
       {Platform.OS === 'web' || pairing === undefined ? null : pairing ? <Paired /> : <PairThisPhone />}
     </DetailScreen>
   );
@@ -28,7 +28,7 @@ function Paired() {
   const forget = useForgetRunner();
   return (
     <>
-      <Card label="Pairing"><Row title="This phone is paired" /></Card>
+      <Card label="Pairing"><Row title="This phone" state="Paired" /></Card>
       <SavedSites />
       <Button label="Unpair this phone" variant="secondary" onPress={() => forget.mutate()} loading={forget.isPending} />
     </>
@@ -36,7 +36,7 @@ function Paired() {
 }
 
 const savedPart = ({ hasLogin, hasSession }: SavedSite) =>
-  hasLogin && hasSession ? 'Login saved, and stays signed in' : hasLogin ? 'Login saved' : 'Stays signed in';
+  hasLogin && hasSession ? 'Login saved, stays signed in' : hasLogin ? 'Login saved' : 'Stays signed in';
 
 /** The websites that the member gave Hestia. A job on one of them needs one touch, or none. */
 function SavedSites() {
@@ -51,17 +51,17 @@ function SavedSites() {
             key={saved.site} title={saved.site} detail={savedPart(saved)}
             action={(
               <Pressable
-                accessibilityRole="button" accessibilityLabel={`Forget this site, ${saved.site}`} hitSlop={10}
+                accessibilityRole="button" accessibilityLabel={`Forget ${saved.site}`} hitSlop={10}
                 disabled={forget.isPending} onPress={() => forget.mutate(saved.site)}
               >
-                <HText style={styles.forget}>Forget this site</HText>
+                <HText style={styles.forget}>Forget</HText>
               </Pressable>
             )}
           />
         ))}
       </Card>
-      <HText style={styles.quiet}>Saved on this phone only. Your logins need your fingerprint.</HText>
-      {forget.isError ? <HText accessibilityLiveRegion="polite" style={styles.error}>That didn’t work. Please try again.</HText> : null}
+      <HText style={styles.quiet}>Saved on this phone only. Logins need your fingerprint.</HText>
+      {forget.isError ? <HText accessibilityLiveRegion="polite" style={styles.error}>Couldn’t forget this site. Please try again.</HText> : null}
     </>
   );
 }
@@ -93,7 +93,7 @@ function PairThisPhone() {
       )}
       <TextField label="Or paste the code" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} secureTextEntry />
       <Button label="Pair" variant="secondary" onPress={() => pair.mutate(code)} disabled={!code.trim() || pair.isPending} />
-      {pair.isError ? <HText accessibilityLiveRegion="polite" style={styles.error}>That isn’t a pairing code. Please try again.</HText> : null}
+      {pair.isError ? <HText accessibilityLiveRegion="polite" style={styles.error}>Pairing code not recognised. Please try again.</HText> : null}
     </>
   );
 }

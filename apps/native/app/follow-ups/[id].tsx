@@ -18,8 +18,8 @@ export default function FollowUpScreen() {
 
   if (!followUp) {
     return (
-      <DetailScreen title="On Hestia's mind" home="/follow-ups">
-        {isLoading ? <ActivityIndicator color={hestia.colors.ember} /> : <HText>This one is gone.</HText>}
+      <DetailScreen title="Follow-up" home="/follow-ups">
+        {isLoading ? <ActivityIndicator color={hestia.colors.ember} /> : <HText>No longer available.</HText>}
       </DetailScreen>
     );
   }
@@ -29,12 +29,12 @@ export default function FollowUpScreen() {
         <HText style={styles.standing}>{standingOf(followUp)}</HText>
         <HText selectable style={styles.text}>{followUp.result ?? followUp.basis}</HText>
       </View>
-      {followUp.status === 'OPEN' ? <TellHestia followUp={followUp} /> : null}
+      {followUp.status === 'OPEN' ? <Reply followUp={followUp} /> : null}
     </DetailScreen>
   );
 }
 
-function TellHestia({ followUp }: { followUp: FollowUp }) {
+function Reply({ followUp }: { followUp: FollowUp }) {
   const [words, setWords] = useState('');
   const answer = useAnswerFollowUp();
   const end = useEndFollowUp();
@@ -45,11 +45,11 @@ function TellHestia({ followUp }: { followUp: FollowUp }) {
   };
   return (
     <View style={styles.form}>
-      <TextField label="Tell Hestia what you know" accessibilityLabel="Tell Hestia what you know" maxLength={2000}
+      <TextField label="Your reply" accessibilityLabel="Your reply" maxLength={2000}
         value={words} onChangeText={setWords} onSubmitEditing={send} returnKeyType="send" />
       <Button label="Send" onPress={send} loading={answer.isPending} disabled={busy || !words.trim()} />
-      <TextButton muted label="Stop this" onPress={() => !busy && end.mutate(followUp.id)} />
-      {error ? <HText accessibilityRole="alert" style={styles.error}>{messageOf(error, 'That did not save. Try again.')}</HText> : null}
+      <TextButton muted label="Dismiss" onPress={() => !busy && end.mutate(followUp.id)} />
+      {error ? <HText accessibilityRole="alert" style={styles.error}>{messageOf(error, 'Couldn’t save. Please try again.')}</HText> : null}
     </View>
   );
 }

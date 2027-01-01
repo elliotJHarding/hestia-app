@@ -54,7 +54,7 @@ function ConnectInbox({ connection }: { connection: MailConnection }) {
           ) : null}
         </Card>
       ) : null}
-      {canConnectGoogle ? null : <HText style={styles.intro}>To connect Gmail, use the Hestia phone app.</HText>}
+      {canConnectGoogle ? null : <HText style={styles.intro}>Connect Gmail in the Hestia app on your phone.</HText>}
       <ErrorText>{inbox.error}</ErrorText>
     </>
   );
@@ -80,16 +80,16 @@ function ConnectedInbox({ connection }: { connection: MailConnection }) {
       <Card label="Connection">
         <Row
           title={connection.address ?? nameOf(connection)}
-          detail={accessLost ? 'Connection lost' : 'Connected. Hestia can’t send or delete.'}
+          detail={accessLost ? 'Connection lost' : 'Read only'}
           action={accessLost ? reconnect : null}
         />
         {watch ? (
           <Row
-            title="Check new email automatically"
-            detail={watch.on ? 'Updates your areas and to-dos. Skips promotions and social mail.' : 'Hestia only reads your email when you ask.'}
+            title="Check new email"
+            detail={watch.on ? 'Skips promotions and social mail' : 'Only when you ask'}
             action={
               <RowSwitch
-                label="Check new email automatically"
+                label="Check new email"
                 on={watch.on}
                 onChange={(on) => setWatch.mutate(on)}
                 disabled={setWatch.isPending}

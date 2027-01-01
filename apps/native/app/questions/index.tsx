@@ -10,8 +10,8 @@ export default function QuestionsScreen() {
   const router = useRouter();
   const { data: questions = [], isError } = useQuestions();
   return (
-    <DetailScreen title="What Hestia asked" home="/household">
-      {isError ? <HText>Could not load the questions.</HText> : null}
+    <DetailScreen title="Questions" home="/household">
+      {isError ? <HText>Couldn’t load your questions. Please try again.</HText> : null}
       {questions.length > 0 ? (
         <Card label="Questions">
           {[...questions].reverse().map((question) => (
@@ -31,7 +31,7 @@ export default function QuestionsScreen() {
 function stateOf(question: Question): string {
   switch (question.status) {
     case 'ANSWERED': return answeredBy(question);
-    case 'ENDED': return `${question.decidedBy} does not want this question`;
-    case 'WAITING': return `No answer yet. ${question.guess}`;
+    case 'ENDED': return `Dismissed by ${question.decidedBy}`;
+    case 'WAITING': return 'Not answered';
   }
 }

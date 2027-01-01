@@ -13,14 +13,23 @@ export type CalendarUse = 'EVENTS' | 'READ_ONLY' | 'IGNORED';
 export interface CalendarNote {
   id: string;
   name: string;
-  purpose: string;
-  use: CalendarUse;
+  /** The shade that this member sees in Google Calendar, or null. */
+  colour: string | null;
+  /** Null until Hestia or a member says it. */
+  purpose: string | null;
+  /** Null until Hestia or a member decides it. */
+  use: CalendarUse | null;
+  /** Hestia has the access to add events to it. */
+  canAddEvents: boolean;
 }
+
+/** What a member decides. With a null purpose, Hestia works it out. */
+export type CalendarNoteChange = Pick<CalendarNote, 'id' | 'purpose'> & { use: CalendarUse };
 
 export interface CalendarManagement {
   /** This member lets Hestia manage events with their Google account. */
   managed: boolean;
-  /** The household's calendars that Hestia worked out. */
+  /** The calendars that this member sees in Google. */
   calendars: CalendarNote[];
 }
 
@@ -85,6 +94,7 @@ export interface CalendarManagementApi {
   management(): Promise<CalendarManagement>;
   /** Sends a Google auth code that includes the calendar.events scope. */
   connect(code: GoogleAuthCode): Promise<CalendarManagement>;
+  changeNote(change: CalendarNoteChange): Promise<void>;
   proposals(): Promise<CalendarProposal[]>;
   decide(id: string, decision: CalendarDecision): Promise<void>;
   comingUp(): Promise<ComingUp>;
@@ -97,6 +107,9 @@ export function createCalendarManagementApi(axios: AxiosInstance, baseUrl: strin
   return {
     management: async () => (await axios.get<CalendarManagement>(url('/management'))).data,
     connect: async (code) => (await axios.post<CalendarManagement>(url('/management'), code)).data,
+    changeNote: async (change) => {
+      await axios.put(url('/management/calendars'), change);
+    },
     proposals: async () => (await axios.get<CalendarProposal[]>(url('/proposals'))).data,
     decide: async (id, decision) => {
       await axios.post(url(`/proposals/${id}/${decision}`));

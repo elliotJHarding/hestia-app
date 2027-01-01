@@ -15,10 +15,10 @@ export default function PreferenceScreen() {
   const { data: preferences, isLoading } = usePreferences();
   const preference = preferences?.find((candidate) => candidate.id === id);
   return (
-    <DetailScreen title="What Hestia knows" home="/preferences">
+    <DetailScreen title="Memory" home="/preferences">
       {preference ? <EditPreference preference={preference} /> : null}
       {isLoading ? <ActivityIndicator color={hestia.colors.ember} /> : null}
-      {!preference && !isLoading ? <HText>This one is gone.</HText> : null}
+      {!preference && !isLoading ? <HText>No longer available.</HText> : null}
     </DetailScreen>
   );
 }
@@ -37,12 +37,12 @@ function EditPreference({ preference }: { preference: Preference }) {
   };
   return (
     <View style={styles.form}>
-      <TextField label="Hestia remembers" accessibilityLabel="Hestia remembers" maxLength={200} value={text}
+      <TextField label="What to remember" accessibilityLabel="What to remember" maxLength={200} value={text}
         onChangeText={setText} onSubmitEditing={save} returnKeyType="done" />
-      <HText style={styles.quiet}>{preference.member ? `${preference.basis} · Only you see this` : preference.basis}</HText>
+      <HText style={styles.quiet}>{preference.member ? `${preference.basis} · Only visible to you` : preference.basis}</HText>
       <Button label="Save" onPress={save} loading={correct.isPending} disabled={!canSave} />
-      <TextButton muted label="Forget this" onPress={() => !busy && remove.mutate(preference.id, { onSuccess: goBack })} />
-      {error ? <HText accessibilityRole="alert" style={styles.error}>{messageOf(error, 'That did not save. Try again.')}</HText> : null}
+      <TextButton muted label="Forget" onPress={() => !busy && remove.mutate(preference.id, { onSuccess: goBack })} />
+      {error ? <HText accessibilityRole="alert" style={styles.error}>{messageOf(error, 'Couldn’t save. Please try again.')}</HText> : null}
     </View>
   );
 }

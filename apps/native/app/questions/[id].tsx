@@ -17,7 +17,7 @@ export default function QuestionScreen() {
   if (!question) {
     return (
       <DetailScreen title="Question" home="/">
-        {isLoading ? <ActivityIndicator color={hestia.colors.ember} /> : <HText>Hestia cannot find this question.</HText>}
+        {isLoading ? <ActivityIndicator color={hestia.colors.ember} /> : <HText>No longer available.</HText>}
       </DetailScreen>
     );
   }

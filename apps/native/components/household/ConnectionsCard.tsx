@@ -11,7 +11,7 @@ import {
 } from '@meals_client/core';
 import type { Pairing } from '@meals_client/live';
 import { useRunnerPairing } from '../../platform/runnerPairing';
-import { CalendarIcon, FlameMark, MailIcon } from '../hestia/icons';
+import { CalendarIcon, FlameMark, GlobeIcon, MailIcon } from '../hestia/icons';
 import { Card, Mark, Row } from '../hestia/Row';
 import type { StatusTone } from '../hestia/Status';
 
@@ -48,15 +48,13 @@ export function ConnectionsCard() {
       <Connection
         icon={<FlameMark size={22} />}
         title="AI agent"
-        detail="Shared by your household"
         state={agent && AGENT_STATE[agent.state]}
         href="/agent"
       />
       {webJobs?.available ? (
         <Connection
-          icon={<FlameMark size={22} />}
-          title="Hestia’s browser"
-          detail="Does todos on websites"
+          icon={<GlobeIcon />}
+          title="Web browser"
           state={browserState(pairing)}
           href="/household/browser"
         />
@@ -64,14 +62,13 @@ export function ConnectionsCard() {
       <Connection
         icon={<CalendarIcon />}
         title="Google Calendar"
-        detail="Your own account"
         state={seesCalendar === undefined ? undefined : seesCalendar ? CONNECTED : NOT_CONNECTED}
         href="/household/calendar"
       />
       <Connection
         icon={<MailIcon />}
         title={mailName}
-        detail={mail?.address ?? 'Your own account'}
+        detail={mail?.address}
         state={mail && mailState(mail.connected, watch?.accessLost === true)}
         href="/household/inbox"
       />
@@ -93,7 +90,7 @@ function mailState(connected: boolean, accessLost: boolean): ConnectionState {
 function Connection({ icon, title, detail, state, href }: {
   icon: ReactNode;
   title: string;
-  detail: string;
+  detail?: string | null;
   /** Undefined until it is known. */
   state?: ConnectionState;
   href: Href;

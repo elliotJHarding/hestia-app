@@ -176,6 +176,7 @@ export type {
 export type { PushApi } from './pushApi';
 export {
   useCalendarManagement,
+  useChangeCalendarNote,
   useCalendarProposals,
   useConnectCalendar,
   useDecideCalendarProposal,
@@ -188,6 +189,7 @@ export type {
   CalendarManagement,
   CalendarManagementApi,
   CalendarNote,
+  CalendarNoteChange,
   CalendarProposal,
   CalendarUse,
   ComingUp,

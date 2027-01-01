@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CalendarDecision, CalendarManagement, CalendarProposal, ComingUp } from './calendarManagementApi';
+import type { CalendarDecision, CalendarManagement, CalendarNoteChange, CalendarProposal, ComingUp } from './calendarManagementApi';
 import type { GoogleAuthCode } from './mailApi';
 import { queryKeys } from './keys';
 import { useMealsApi } from './provider';
@@ -22,6 +22,23 @@ export function useConnectCalendar() {
       queryClient.setQueryData(queryKeys.calendar.management, management);
       void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.authorized });
       void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations });
+    },
+  });
+}
+
+/** The member says what a calendar is for, and what Hestia does with it. */
+export function useChangeCalendarNote() {
+  const { calendarManagementApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: CalendarNoteChange) => calendarManagementApi.changeNote(change),
+    onSuccess: (_, change) => {
+      // The server asks Google for each calendar, which is slow, so the screen shows the change first.
+      queryClient.setQueryData<CalendarManagement>(queryKeys.calendar.management, (now) =>
+        now && { ...now, calendars: now.calendars.map((one) => (one.id === change.id ? { ...one, ...change } : one)) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.management });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.calendar.comingUp });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.areas.calendarWeek });
     },
   });
 }

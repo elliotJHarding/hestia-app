@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { usePreferences } from '@meals_client/core';
-import { FlameMark } from '../hestia/icons';
+import { BookmarkIcon } from '../hestia/icons';
 import { Card, Mark, Row } from '../hestia/Row';
 
 /** The way to what Hestia learned about the members. */
@@ -12,11 +12,10 @@ export function PreferencesCard() {
 
   const kept = preferences.filter(({ status }) => status === 'KEPT').length;
   return (
-    <Card label="What Hestia knows">
+    <Card label="Memory">
       <Row
-        mark={<Mark icon={<FlameMark size={22} />} />}
-        title="What Hestia knows"
-        detail="How you like things"
+        mark={<Mark icon={<BookmarkIcon />} />}
+        title="Memory"
         state={kept > 0 ? `${kept}` : null}
         onPress={() => router.push('/preferences')}
       />

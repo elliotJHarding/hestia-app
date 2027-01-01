@@ -99,7 +99,7 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
         <Checks checks={agent.checks} />
         <StepError>{errorText}</StepError>
         <HText style={styles.note}>
-          Hestia can’t check your agent’s own permissions. Limit its Hestia chats to Hestia’s tools.
+          Limit your agent’s Hestia chats to Hestia’s tools. Hestia can’t check this.
         </HText>
       </StepScreen>
     );
@@ -139,7 +139,7 @@ export function AgentStep({ onNext, skipLabel = 'Skip', doneLabel = 'Next', mana
     return (
       <StepScreen
         title={keys.data ? 'Manual setup' : 'Waiting for your agent’s address'}
-        intro={keys.data ? 'Copy these now. They won’t be shown again.' : 'Your agent should send this automatically. You can also enter it here.'}
+        intro={keys.data ? 'Copy these now. They won’t be shown again.' : 'Your agent should send it. You can also enter it here.'}
         onSkip={onNext}
         skipLabel={skipLabel}
         actions={

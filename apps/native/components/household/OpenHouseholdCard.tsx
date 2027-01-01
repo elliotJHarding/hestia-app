@@ -15,8 +15,8 @@ export function OpenHouseholdCard() {
     <Card label="New household">
       <Row
         mark={<Mark icon={<HouseIcon />} />}
-        title="Set up a household for someone else"
-        detail={open.isError ? messageOf(open.error, 'That didn’t work. Please try again.') : 'Completely separate from yours'}
+        title="New household"
+        detail={open.isError ? messageOf(open.error, 'That didn’t work. Please try again.') : null}
         state={open.isPending ? 'Creating link…' : null}
         onPress={available ? () => open.mutate() : undefined}
       />
