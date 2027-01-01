@@ -7,9 +7,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { BrowserConnection } from './browserConnection.js';
-import { describePress, isFinal, isForMemberOnly, isPress, pressedPoint, showRefusal } from './pressGuard.js';
+import { describePress, isFinal, isForMemberOnly, isPress, isSignIn, pressedPoint, showRefusal } from './pressGuard.js';
 import { describeFocus } from './focusedField.js';
-import { filledIn, leftForMember, pressed } from './steps.js';
+import { filledIn, leftForMember, notPressed, pressed } from './steps.js';
 import { canHide, secretPattern, tokensIn, withoutSecrets } from './secretFilter.js';
 
 /**
@@ -35,7 +35,7 @@ const TYPING_ENDS_MS = 300;
 export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1', agentToken, browserToken, onStep = () => {} }) {
   /** The agent's client opens a second connection when it checks the browser. The same rules hold for all of them. */
   const agents = new Set();
-  const rules = { holding: false, hidden: [], tokens: new Set(), onStep };
+  const rules = { holding: false, lookUp: false, hidden: [], tokens: new Set(), onStep };
   const browserHeaders = browserToken ? { authorization: basic(browserToken) } : {};
   const isAgent = (req) => !agentToken || [basic(agentToken), `Bearer ${agentToken}`].some((good) => sameText(req.headers.authorization ?? '', good));
   const connect = (path) => new WebSocket(new URL(path, browserUrl.replace('http', 'ws')), { headers: browserHeaders });
@@ -101,6 +101,8 @@ export async function startBrowserGate({ browserUrl, port = 0, host = '127.0.0.1
       rules.holding = false;
       for (const agent of agents) agent.sendHeld();
     },
+    /** For a job that no member approved: it signs in nowhere, and nobody can approve a final button. */
+    onlyLookUp() { rules.lookUp = true; },
     /** Removes this text from everything that the agent receives, for the rest of the job. */
     hide(text) { if (canHide(text)) rules.hidden.push(secretPattern(text)); },
     /** The same for the long codes in these texts. */
@@ -185,11 +187,13 @@ class AgentConnection {
     const answer = (outcome) => this.#client.send(JSON.stringify({ id: message.id, sessionId, ...outcome }));
     try {
       const target = await this.#browser.run(sessionId, describePress, pressedPoint(message));
-      if (isFinal(target)) {
+      const { lookUp } = this.#rules;
+      if (isFinal(target) || (lookUp && isSignIn(target))) {
         // The agent's client repeats a press that gives an error, and the agent never sees the reason. The page tells it.
+        const tool = target.label && !isForMemberOnly(target.label) ? 'ask_approval' : 'ask_member';
         await this.#browser.run(sessionId, showRefusal, target.label || 'this payment form',
-          target.label && !isForMemberOnly(target.label) ? 'ask_approval' : 'ask_member');
-        this.#rules.onStep(leftForMember(target.label));
+          lookUp ? 'This job only looks things up. Read another page, or report what you found.' : `Only the member can decide that. Call ${tool}.`);
+        this.#rules.onStep((lookUp ? notPressed : leftForMember)(target.label));
         answer({ result: {} });
       } else {
         this.#browser.pass(text);

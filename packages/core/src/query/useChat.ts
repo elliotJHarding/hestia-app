@@ -31,13 +31,14 @@ export function useChatConversation(id: string | undefined) {
   return chat;
 }
 
-/** The agent can change a todo, a car or a bill for its reply, so what the screens show can be old. */
+/** The agent can change a todo, a car or a bill for its reply, or start its browser, so what the screens show can be old. */
 function useRefreshAfterReply(awaitingReply: boolean | undefined) {
   const queryClient = useQueryClient();
   const wasAwaiting = useRef(false);
   useEffect(() => {
     if (wasAwaiting.current && awaitingReply === false) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.areas.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.webJobs });
     }
     wasAwaiting.current = Boolean(awaitingReply);
   }, [awaitingReply, queryClient]);

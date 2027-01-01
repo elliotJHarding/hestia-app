@@ -8,6 +8,7 @@ import { hestia } from '../../theme/hestia';
 import { HText } from '../hestia/Text';
 import { Thinking } from '../hestia/Thinking';
 import { Button } from '../ui/Button';
+import { Link } from '../ui/Link';
 import { TextField } from '../ui/TextField';
 import { rememberApproval } from './approvedJobs';
 import { answerLine, firstAnswer, isUnreadable, type JobAnswer } from './jobAnswers';
@@ -102,7 +103,7 @@ function Proposal({ todo, firstBrief, questions, startsOpen = false, onStarted }
 }
 
 /** One line. The values show on request, and the member changes them where Hestia keeps them. */
-function SharedDetails({ line, details }: { line: string | null; details: { label: string; value: string }[] }) {
+export function SharedDetails({ line, details }: { line: string | null; details: { label: string; value: string }[] }) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   if (!line) return null;
@@ -121,14 +122,6 @@ function SharedDetails({ line, details }: { line: string | null; details: { labe
   );
 }
 
-export function Link({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" hitSlop={10} onPress={onPress} style={styles.linkArea}>
-      <HText style={styles.link}>{label}</HText>
-    </Pressable>
-  );
-}
-
 /** The server takes no more. */
 const LONGEST_JOB = 2000;
 
@@ -140,6 +133,5 @@ const styles = StyleSheet.create({
   quiet: { fontSize: 14, lineHeight: 20, color: hestia.colors.muted },
   detail: { fontSize: 14, lineHeight: 20 },
   error: { fontSize: 14, lineHeight: 20, color: hestia.colors.problem },
-  linkArea: { alignSelf: 'flex-start' },
   link: { fontFamily: hestia.fonts.semiBold, fontSize: 14, lineHeight: 20, color: hestia.colors.emberInk },
 });

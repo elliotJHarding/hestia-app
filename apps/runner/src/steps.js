@@ -15,6 +15,7 @@ export const opened = ({ title, url }) => {
 };
 export const pressed = (label) => `Pressed ${quoted(label)}`;
 export const leftForMember = (label) => (label ? `Left ${quoted(label)} for you to press` : 'Left the payment form for you');
+export const notPressed = (label) => (label ? `Didn’t press ${quoted(label)}` : 'Didn’t use the payment form');
 export const filledIn = (label) => (label ? `Filled in ${quoted(label)}` : 'Filled in a field');
 export const ASKED_MEMBER = 'Asked you to use the site’s page';
 export const ASKED_FOR_LOGIN = 'Asked you to sign in';
@@ -27,13 +28,17 @@ export const FINISHED_ON_PHONE = 'You finished it on your phone';
 export const COULD_NOT_MOVE = 'This site didn’t open on your phone';
 export const signedInAt = (site) => `Used your saved sign-in for ${site}`;
 
-/** Sends the steps in their order, and each repeated one once. A lost step must not stop the job. */
-export function createStepLog(send) {
-  let last = null;
+/**
+ * Sends the steps in their order, and each repeated one once. A lost step must not stop the job.
+ * eachOnce: a look-up can have several pages open, and comes back to them, which says nothing new.
+ */
+export function createStepLog(send, { eachOnce = false } = {}) {
+  const told = new Set();
   let queue = Promise.resolve();
   return (text) => {
-    if (text === last) return;
-    last = text;
+    if (told.has(text)) return;
+    if (!eachOnce) told.clear();
+    told.add(text);
     queue = queue.then(() => send(text)).catch(() => {});
   };
 }

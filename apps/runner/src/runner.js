@@ -1,14 +1,21 @@
 /** Takes the household's web jobs, one at a time. Each job gets a new browser and a new agent session. */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { giveTurn, newMemory, tellSessions } from './memberTurn.js';
+import { enlargeWindow } from './browserWindow.js';
+import { createPageReader } from './pageReader.js';
 import { createSessions } from './sessions.js';
 import { createStepLog, opened, signedInAt } from './steps.js';
 import { openWatchView, watchRequest } from './watchView.js';
 
 const LOOK_EVERY_MS = 5_000;
+/** A member waits in a chat for the start of a look-up. */
+const LOOK_FOR_JOBS_EVERY_MS = 2_000;
 const FOLLOW_EVERY_MS = 1_000;
 /** Shorter than hestia-server's own limit, so that the member gets the runner's words. */
 const LONGEST_JOB_MS = 40 * 60_000;
+const LONGEST_LOOK_UP_MS = 8 * 60_000;
+/** After this, an answer that is not complete helps the member more than a complete one later. */
+const GOOD_LOOK_UP_MS = 2.5 * 60_000;
 /** The member started the job just now, so their phone is mostly there. Without it the job starts too. */
 const PHONE_WAIT_MS = 8_000;
 
@@ -17,6 +24,14 @@ const briefFor = (brief, sites) => [
   sites.length && `The member can be signed in already at ${sites.join(' and ')}. Look before you ask them to sign in.`,
   'End with report_result.',
 ].filter(Boolean).join('\n\n');
+
+const lookUpFor = (brief) => [
+  `Look this up for a member who waits in a chat:\n\n${brief}`,
+  'Nobody approved this job, so it only reads: no sign-in, no order, no form that sends something. Follow "When you look something up" in your rules.',
+  'Aim for an answer within 2 minutes. End with report_result.',
+].join('\n\n');
+
+const HURRY = 'You used the time for this look-up. Call report_result now with what you have, and say in one line what you did not check.';
 
 /** hestia-server can change the spaces in a brief. */
 const wordsOf = (brief) => String(brief).replace(/\s+/g, ' ').trim();
@@ -30,22 +45,32 @@ const aborted = (signal) => new Promise((done) => { signal.addEventListener('abo
 /**
  * startBrowser gives { gate, close }. runAgent(message) resolves when the agent's run ends.
  */
-export function createRunner({ hestia, keys, startBrowser, runAgent, log = console.log, lookEveryMs = LOOK_EVERY_MS, phoneWaitMs = PHONE_WAIT_MS, ...turnOptions }) {
+export function createRunner({ hestia, keys, startBrowser, runAgent, log = console.log, lookEveryMs = LOOK_EVERY_MS, phoneWaitMs = PHONE_WAIT_MS, goodLookUpMs = GOOD_LOOK_UP_MS, ...turnOptions }) {
   let current = null;
   let agentRun = Promise.resolve();
 
   async function doJob(job) {
     const over = new AbortController();
+    const startedAt = Date.now();
     let result = null;
-    const tellStep = createStepLog((text) => hestia.addStep(job.id, text));
+    let markReported;
+    const reported = new Promise((resolve) => { markReported = resolve; });
+    const tellStep = createStepLog((text) => hestia.addStep(job.id, text), { eachOnce: job.lookUp });
     // The phone can connect while the browser starts.
     const starting = startBrowser(tellStep);
     starting.catch(() => {});
     const watching = await letMemberWatch(job, starting, tellStep);
     const browser = await starting.catch(async (error) => { await watching.end(); throw error; });
+    await enlargeWindow(browser.gate).catch((error) => log(`The window keeps its size: ${error.message}`));
+    if (job.lookUp) browser.gate.onlyLookUp();
     const sessions = createSessions({ gate: browser.gate, allowHttp: turnOptions.allowHttp });
     const memory = newMemory();
-    current = {
+    const report = (given) => { result ??= given; markReported(); };
+    current = job.lookUp ? {
+      readPages: createPageReader({ gate: browser.gate, onRead: (page) => tellStep(opened(page)), allowHttp: turnOptions.allowHttp }),
+      hurry: () => (Date.now() - startedAt > goodLookUpMs ? HURRY : null),
+      report,
+    } : {
       giveTurn: async (ask) => {
         await watching.pause();
         try {
@@ -54,15 +79,17 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
           watching.goOn();
         }
       },
-      report: (reported) => { result ??= reported; },
+      report,
     };
     void endWithTheJob(job.id, over);
-    const end = aborted(AbortSignal.any([over.signal, AbortSignal.timeout(LONGEST_JOB_MS)]));
+    const end = aborted(AbortSignal.any([over.signal, AbortSignal.timeout(job.lookUp ? LONGEST_LOOK_UP_MS : LONGEST_JOB_MS)]));
     try {
-      const sites = await signInAgain(job, sessions, Promise.race([watching.phoneKept, sleep(phoneWaitMs), end]));
+      // A look-up has no login to put back, so it does not wait for the phone.
+      const sites = job.lookUp ? [] : await signInAgain(job, sessions, Promise.race([watching.phoneKept, sleep(phoneWaitMs), end]));
       sites.forEach((site) => tellStep(signedInAt(site)));
-      if (!over.signal.aborted) agentRun = runAgent(briefFor(job.brief, sites));
-      await Promise.race([agentRun, end]);
+      if (!over.signal.aborted) agentRun = runAgent(job.lookUp ? lookUpFor(job.brief) : briefFor(job.brief, sites));
+      // The agent still writes some words after its result. The member does not wait for them.
+      await Promise.race([agentRun, reported, end]);
     } finally {
       over.abort();
       current = null;
@@ -152,7 +179,7 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
     async runForEver() {
       for (;;) {
         const worked = await next().catch((error) => { log(`Hestia is not there: ${error.message}`); return false; });
-        if (!worked) await sleep(lookEveryMs);
+        if (!worked) await sleep(LOOK_FOR_JOBS_EVERY_MS);
       }
     },
   };

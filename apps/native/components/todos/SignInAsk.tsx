@@ -6,7 +6,7 @@ import { hestia } from '../../theme/hestia';
 import { HText } from '../hestia/Text';
 import { LOGIN_FIELDS, SiteForm } from '../live/SiteForm';
 import { Button } from '../ui/Button';
-import { Link } from './JobProposal';
+import { Link } from '../ui/Link';
 
 /** A saved login takes one touch. Without one, the member enters it here once. */
 export function SignInAsk({ turn, onSignIn }: { turn: Turn; onSignIn: (login: Login, isTyped: boolean) => void }) {
