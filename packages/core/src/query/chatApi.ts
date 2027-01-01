@@ -18,6 +18,8 @@ export interface ChatMessage {
   createdAt: string;
   /** What the agent did for this reply, oldest first, for example a mail search. Empty for a member's message. */
   steps: string[];
+  /** Hestia's browser found this, and the steps are what it did. An older server leaves it out. */
+  fromWeb?: boolean;
   /** What Hestia does now, for example "Reading an email". Null unless this reply is pending. An older server leaves it out. */
   activity?: string | null;
   /** The ids of the pictures that the member sent with the message. An older server leaves it out. */

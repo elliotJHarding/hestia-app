@@ -92,6 +92,10 @@ export async function startFalseSite({ port = 0, host = '127.0.0.1' } = {}) {
       bookings.push({ visit: true });
       return html(page('<h2>Booked</h2><p>Reference FE-7</p>'));
     }
+    if (route === 'GET /pan') {
+      return html(page(`<script type="application/ld+json">{"@type":"Product","name":"Steel pan set","offers":{"price":"99.00","priceCurrency":"GBP","availability":"https://schema.org/InStock"}}</script>
+        <main><h2>Steel pan set</h2><p>${'Five pans for each hob. '.repeat(10)}</p><details><summary>Materials</summary>The handles are all steel, with no rubber and no silicone.</details><a href="/pan-lids">Lids for this set</a></main>`));
+    }
     if (route === 'GET /digits') {
       const next = "if(this.value)(this.nextElementSibling??document.querySelector('button')).focus()";
       return html(page(`<h2>Enter the code we sent you</h2><form method="post" action="/digits">${['one-time-code', '', '', '', '', ''].map((auto) =>

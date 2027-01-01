@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { hestia } from '../../theme/hestia';
+import { Link } from '../ui/Link';
 import { FlameLoader } from './FlameLoader';
 import { CheckIcon } from './icons';
 import { HText } from './Text';
@@ -10,6 +12,18 @@ export function Step({ text }: { text: string }) {
       <CheckIcon size={14} color={hestia.colors.emberDeep} />
       <HText style={styles.stepText}>{text}</HText>
     </View>
+  );
+}
+
+/** What Hestia did in its browser, for a member who wants to know. */
+export function DoneSteps({ steps }: { steps: string[] }) {
+  const [isOpen, setIsOpen] = useState(false);
+  if (steps.length === 0) return null;
+  return (
+    <>
+      {isOpen ? steps.map((step, index) => <Step key={index} text={step} />) : null}
+      <Link label={isOpen ? 'Hide what I did' : 'See what I did'} onPress={() => setIsOpen(!isOpen)} />
+    </>
   );
 }
 

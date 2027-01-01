@@ -10,6 +10,8 @@ The runner does todos on websites. It runs beside OpenClaw, on the household's o
   page moves to their phone (`src/realPage.js`), and its cookies come back.
 - `src/sessions.js` puts back what the phone kept for the sites of a job, and gives it to the phone again. This computer
   keeps nothing between jobs. Only the phone and the runner have the keys (`packages/live`).
+- `src/pageReader.js` reads several pages at once, for a job that only looks things up. Such a job starts with no approval,
+  so it refuses each sign-in and each final button, and it asks the member for nothing.
 - `src/agentTools.js` gives the agent its tools to ask the member, and `report_result`.
 
 `npm test` runs all of it with Chrome on this computer and a false energy company. `npm run build` writes one file,
@@ -24,6 +26,8 @@ The runner does todos on websites. It runs beside OpenClaw, on the household's o
 - Some sites tie a passed robot check to one connection or one browser. There it does not count on this computer, and
   after two tries the job ends with a link.
 - A job has one tab. When a site opens a second one, the agent must close it before the member's turn.
+
+- A look-up also refuses a harmless "Submit", such as the one of a postcode form. Its words are the same as those of a booking.
 
 ## On the household's computer
 

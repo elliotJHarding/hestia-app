@@ -7,7 +7,7 @@ import { HText } from '../hestia/Text';
 import { Thinking } from '../hestia/Thinking';
 import { SiteForm } from '../live/SiteForm';
 import { Button } from '../ui/Button';
-import { Link } from './JobProposal';
+import { Link } from '../ui/Link';
 import { SignInAsk } from './SignInAsk';
 
 /** A site can be slow. After this, the member can answer again. */

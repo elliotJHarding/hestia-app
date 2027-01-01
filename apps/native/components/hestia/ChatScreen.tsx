@@ -10,6 +10,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import {
   useChatConversation,
+  useChatJob,
   useSendChatMessage,
   useStartChat,
   useTodos,
@@ -19,10 +20,11 @@ import {
 import { useAreaName } from './areas';
 import { PictureGrid, PictureTile, SentPicture } from './ChatPictures';
 import { Composer, EMPTY_MESSAGE, isEmptyMessage } from './Composer';
+import { ChatJob } from './ChatJob';
 import { BackIcon, FlameMark } from './icons';
 import { HMarkdown } from './Markdown';
 import { HText } from './Text';
-import { Step, Thinking } from './Thinking';
+import { DoneSteps, Step, Thinking } from './Thinking';
 import { TodoJob, useTodoJob } from '../todos/TodoJob';
 import { useSeenReplies } from '../../platform/useSeenReplies';
 import { contentColumn, hestia } from '../../theme/hestia';
@@ -56,6 +58,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   const { data: todos } = useTodos();
   const todo = todos?.find((candidate) => candidate.id === chat?.todoId);
   const job = useTodoJob(chat?.todoId);
+  const chatJob = useChatJob(isNew ? undefined : params.id);
 
   const messages = chat?.messages ?? [];
   // A result keeps its place in the chat. What Hestia does now, or offers, is at the end.
@@ -125,6 +128,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
           {messages.filter(isBeforeJob).map((message) => <MessageView key={message.id} chatId={params.id} message={message} />)}
           {todo ? <TodoJob todo={todo} job={job} startsNow={params.start === '1'} /> : null}
           {messages.filter((message) => !isBeforeJob(message)).map((message) => <MessageView key={message.id} chatId={params.id} message={message} />)}
+          <ChatJob job={chatJob} />
           {sending && !chat?.awaitingReply && (
             <>
               {sending.pictures.length ? (
@@ -180,6 +184,7 @@ function MessageView({ chatId, message }: { chatId: string; message: ChatMessage
         <HMarkdown>{message.text ?? ''}</HMarkdown>
       )}
       {rememberedIn(message).map((note) => <Step key={note} text={note} />)}
+      {message.fromWeb ? <DoneSteps steps={message.steps} /> : null}
     </View>
   );
 }
@@ -213,7 +218,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   memberText: { color: hestia.colors.paper },
-  agent: { alignSelf: 'flex-start', maxWidth: '88%' },
+  agent: { alignSelf: 'flex-start', maxWidth: '88%', gap: 8 },
   failed: { fontSize: 14, lineHeight: 20, color: hestia.colors.emberInk },
   sendError: { ...contentColumn, paddingHorizontal: hestia.gutter, paddingBottom: 6 },
 });

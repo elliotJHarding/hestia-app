@@ -1,16 +1,21 @@
 import type { AxiosInstance } from 'axios';
 
 /**
- * Todos that Hestia does in a browser for the household. Hand-written like mailApi.ts, because this API is not in the
+ * What Hestia does in a browser, for a todo or for a member's chat. Hand-written like mailApi.ts, because this API is not in the
  * meals_model contract yet.
  */
 
-/** NEEDS_MEMBER: the member must do something, for example sign in or pay. STOPPED: a member stopped it. */
-export type WebJobStatus = 'WAITING' | 'WORKING' | 'NEEDS_MEMBER' | 'DONE' | 'FAILED' | 'STOPPED';
+/** OFFERED: Hestia wrote it in a chat, and it starts when the member agrees. NEEDS_MEMBER: the member must do something, for example sign in or pay. STOPPED: a member stopped it. */
+export type WebJobStatus = 'OFFERED' | 'WAITING' | 'WORKING' | 'NEEDS_MEMBER' | 'DONE' | 'FAILED' | 'STOPPED';
 
 export interface WebJob {
   id: string;
-  todoId: string;
+  /** Null for a job of a chat. */
+  todoId: string | null;
+  /** Null for a job of a todo. An older server leaves it out. */
+  chatId?: string | null;
+  /** It only looks things up, so it needs nothing from the member. An older server leaves it out. */
+  lookUp?: boolean;
   /** All that Hestia's browser agent was told. */
   brief: string;
   status: WebJobStatus;
@@ -57,7 +62,7 @@ export interface JobQuestion {
 export interface WebJobs {
   /** False until the household has a runner. */
   available: boolean;
-  /** The newest job of each todo. */
+  /** The newest job of each todo, and of each of this member's chats. */
   jobs: WebJob[];
 }
 
@@ -67,6 +72,9 @@ export interface WebJobsApi {
   startPlan(todoId: string): Promise<WebJobPlan>;
   plan(todoId: string): Promise<WebJobPlan>;
   ask(todoId: string, brief: string): Promise<WebJob>;
+  /** Starts the job that Hestia offered in a chat. */
+  approve(id: string): Promise<WebJob>;
+  /** Also turns down a job that Hestia offered. */
   stop(id: string): Promise<WebJob>;
   /** Where the live connection opens. The address works once, and soon stops. */
   liveUrl(id: string): Promise<string>;
@@ -78,6 +86,7 @@ export function createWebJobsApi(axios: AxiosInstance, baseUrl: string): WebJobs
     startPlan: async (todoId) => (await axios.post<WebJobPlan>(`${baseUrl}/todos/${todoId}/web-job-plan`)).data,
     plan: async (todoId) => (await axios.get<WebJobPlan>(`${baseUrl}/todos/${todoId}/web-job-plan`)).data,
     ask: async (todoId, brief) => (await axios.post<WebJob>(`${baseUrl}/todos/${todoId}/web-job`, { brief })).data,
+    approve: async (id) => (await axios.post<WebJob>(`${baseUrl}/web-jobs/${id}/approve`)).data,
     stop: async (id) => (await axios.post<WebJob>(`${baseUrl}/web-jobs/${id}/stop`)).data,
     liveUrl: async (id) => {
       const { ticket } = (await axios.post<{ ticket: string }>(`${baseUrl}/web-jobs/${id}/live-ticket`)).data;

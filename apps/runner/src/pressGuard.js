@@ -5,9 +5,13 @@
 const FINAL_WORDS = /\b(pay|buy|book|confirm|order|purchase|place|reserve|subscribe|submit|agree|complete|donate|register|sign up|send)\b/i;
 /** The member does these on the page itself: they cost money, or accept something in the member's name. */
 const MEMBER_ONLY_WORDS = /\b(pay|buy|order|purchase|subscribe|donate|checkout|agree|accept|declare|register|sign up|create)\b/i;
+const SIGN_IN_WORDS = /\b(sign|log) ?in\b|\b(continue|sign|log) (in )?with\b/i;
 const PAYMENT_FRAME = /pay|checkout|card|stripe|adyen|3ds|braintree/i;
 
 export const isFinal = ({ label, frame }) => FINAL_WORDS.test(label ?? '') || PAYMENT_FRAME.test(frame ?? '');
+
+/** A press that sends a login or asks for one. A link to a sign-in page only opens it. */
+export const isSignIn = ({ label, asksPassword }) => Boolean(asksPassword) || SIGN_IN_WORDS.test(label ?? '');
 
 export const isForMemberOnly = (label) => MEMBER_ONLY_WORDS.test(label);
 
@@ -53,20 +57,21 @@ export function describePress(point) {
   const button = element.closest('button, input[type=submit], input[type=button], input[type=image], [role=button], label, a');
   // A plain link only opens a page.
   if (button?.tagName === 'A' && button.getAttribute('role') !== 'button' && /^https?:/.test(button.href) && !button.getAttribute('href').startsWith('#')) return {};
-  if (button) return { label: words(button) };
+  const asksPassword = [...(button?.form ?? element.form)?.querySelectorAll('input[type=password]') ?? []].some((field) => field.checkVisibility());
+  if (button) return { label: words(button), asksPassword };
   // Enter in a field sends its form.
-  if (!point && element.form) return { label: words(element.form.querySelector('button[type=submit], input[type=submit], button:not([type])')) };
+  if (!point && element.form) return { asksPassword, label: words(element.form.querySelector('button[type=submit], input[type=submit], button:not([type])')) };
   return {};
 }
 
 const REFUSAL_ID = 'hestia-refusal';
 
 /** Runs in the page: tells the agent, which reads the page after each press. It covers nothing that can be pressed. */
-export const showRefusal = `(label, tool) => {
+export const showRefusal = `(label, next) => {
   const note = document.getElementById('${REFUSAL_ID}') ?? document.body.appendChild(document.createElement('div'));
   note.id = '${REFUSAL_ID}';
   note.setAttribute('role', 'alert');
-  note.textContent = 'Hestia did not press "' + label + '". Only the member can decide that. Call ' + tool + '.';
+  note.textContent = 'Hestia did not press "' + label + '". ' + next;
   note.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:8px;background:#fff;color:#000;pointer-events:none;z-index:2147483647';
 }`;
 

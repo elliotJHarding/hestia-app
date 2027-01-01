@@ -196,7 +196,7 @@ export type {
 } from './calendarManagementApi';
 export { useAnswerQuestion, useEndQuestion, useQuestions } from './useQuestions';
 export type { Question, QuestionKind, QuestionsApi, QuestionStatus, QuickAnswer } from './questionsApi';
-export { isWebJobActive, useAskForWebJob, useStopWebJob, useWebJobPlan, useWebJobs } from './useWebJobs';
+export { isWebJobActive, useApproveWebJob, useAskForWebJob, useChatJob, useStopWebJob, useWebJobPlan, useWebJobs } from './useWebJobs';
 export type { JobQuestion, SignedRequest, WebJob, WebJobPlan, WebJobs, WebJobsApi, WebJobStatus } from './webJobsApi';
 export { useAnswerFollowUp, useBrief, useCloseBrief, useEndFollowUp, useFollowUps } from './useReview';
 export type { Brief, BriefLine, FollowUp, FollowUpStatus, ReviewApi } from './reviewApi';

@@ -7,14 +7,15 @@ import { useRunnerPairing } from '../../platform/runnerPairing';
 import { saveLogin, saveSessions, type Login } from '../../platform/siteVault';
 import { hestia } from '../../theme/hestia';
 import { HText } from '../hestia/Text';
-import { Step, Thinking } from '../hestia/Thinking';
+import { DoneSteps, Thinking } from '../hestia/Thinking';
 import { LivePage, type LivePageHandle, type RunnerMessage } from '../live/LivePage';
 import { RealPage } from '../live/RealPage';
 import { Button } from '../ui/Button';
 import { Overlay } from '../ui/Overlay';
 import { sessionsForJob } from './approvedJobs';
 import { JobAsk, useSentMark, type PageReadiness } from './JobAsk';
-import { JobProposal, Link } from './JobProposal';
+import { JobProposal } from './JobProposal';
+import { Link } from '../ui/Link';
 import { isOpen } from './todos';
 
 const LATEST_STEPS = 3;
@@ -30,7 +31,7 @@ interface OnThePage {
 /** The newest job of a todo. An old one that the member stopped says nothing. */
 export function useTodoJob(todoId: string | null | undefined): WebJob | undefined {
   const { data } = useWebJobs();
-  return data?.jobs.find((job) => job.todoId === todoId && job.status !== 'STOPPED');
+  return data?.jobs.find((job) => todoId && job.todoId === todoId && job.status !== 'STOPPED');
 }
 
 /** Hestia does the todo on a website, inside the chat about it: the offer, the work, its questions, and the result. */
@@ -48,7 +49,8 @@ export function TodoJob({ todo, job, startsNow }: { todo: Todo; job: WebJob | un
   );
 }
 
-function ActiveJob({ job }: { job: WebJob }) {
+/** Hestia works on a job now: what it does, a small picture, its questions, and a way to stop it. */
+export function ActiveJob({ job }: { job: WebJob }) {
   const stop = useStopWebJob();
   const { refetch } = useWebJobs();
   const { data: pairing } = useRunnerPairing();
@@ -68,7 +70,7 @@ function ActiveJob({ job }: { job: WebJob }) {
       {!turn || !pairing || Platform.OS === 'web' ? <NoPage job={job} pairing={pairing} />
         : isShown ? <Part key={turn.id} job={job} turn={turn} pairing={pairing} receive={receive} /> : null}
       {stop.isError ? <HText style={styles.quiet}>That didn’t stop it. Try again.</HText> : null}
-      <Link label={stop.isPending ? 'Stopping…' : 'Stop this job'} onPress={() => stop.mutate(job.id)} />
+      <Link label={stop.isPending ? 'Stopping…' : job.lookUp ? 'Stop looking' : 'Stop this job'} onPress={() => stop.mutate(job.id)} />
     </View>
   );
 }
@@ -76,7 +78,7 @@ function ActiveJob({ job }: { job: WebJob }) {
 function Progress({ job }: { job: WebJob }) {
   const steps = job.steps.map(({ text }) => text);
   if (job.status === 'NEEDS_MEMBER') return null;
-  const activity = job.status === 'WAITING' ? 'Opening the browser' : 'Working on it';
+  const activity = job.status === 'WAITING' ? 'Opening the browser' : job.lookUp ? 'Looking this up' : 'Working on it';
   return <Thinking steps={steps.slice(-LATEST_STEPS)} activity={activity} />;
 }
 
@@ -166,7 +168,6 @@ function readResult(result: string): { words: string; link: string | null } {
 
 function EndedJob({ todo, job }: { todo: Todo; job: WebJob }) {
   const action = useTodoAction();
-  const [showsSteps, setShowsSteps] = useState(false);
   const isDone = job.status === 'DONE';
   const { words, link } = readResult(job.result ?? '');
   return (
@@ -174,8 +175,7 @@ function EndedJob({ todo, job }: { todo: Todo; job: WebJob }) {
       <HText style={styles.title}>{isDone ? 'Done' : 'I couldn’t do this'}</HText>
       {words ? <HText selectable style={styles.words}>{words}</HText> : null}
       {link && !isDone ? <Button label={`Carry on at ${new URL(link).host.replace(/^www\./, '')}`} onPress={() => void Linking.openURL(link)} /> : null}
-      {showsSteps ? job.steps.map(({ at, text }) => <Step key={`${at} ${text}`} text={text} />) : null}
-      {job.steps.length > 0 ? <Link label={showsSteps ? 'Hide what I did' : 'See what I did'} onPress={() => setShowsSteps(!showsSteps)} /> : null}
+      <DoneSteps steps={job.steps.map(({ text }) => text)} />
       {isDone && isOpen(todo) ? <Button label="Mark this todo as done" onPress={() => action.mutate({ id: todo.id, action: 'done' })} loading={action.isPending} /> : null}
       {action.isError ? <HText style={styles.quiet}>That did not save. Try again.</HText> : null}
     </View>

@@ -212,6 +212,8 @@ export {
   useAskForWebJob,
   useStopWebJob,
   useWebJobPlan,
+  useApproveWebJob,
+  useChatJob,
   useWebJobs,
   type WebJob,
   type WebJobPlan,
