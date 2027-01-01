@@ -1,12 +1,14 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useCameraPermissions } from 'expo-camera';
 import { Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { OutgoingMessage, OutgoingPicture } from '@meals_client/core';
 import { choosePictures, MAX_PICTURES, PictureProblem } from '../../platform/pictures';
+import { canListen } from '../../platform/speech';
 import { useGuardUnsentText } from '../../platform/unsentText';
+import { useDictation } from '../../platform/useDictation';
 import { usePastedPictures } from '../../platform/usePastedPictures';
 import { contentColumn, hestia } from '../../theme/hestia';
-import { CloseIcon, PhotoIcon, SendIcon } from './icons';
+import { CloseIcon, MicIcon, PhotoIcon, SendIcon } from './icons';
 import { PhotoCamera } from './PhotoCamera';
 import { HText } from './Text';
 
@@ -14,13 +16,15 @@ export const EMPTY_MESSAGE: OutgoingMessage = { text: '', pictures: [] };
 
 export const isEmptyMessage = ({ text, pictures }: OutgoingMessage) => !text.trim() && !pictures.length;
 
-/** The bar at the foot of a chat, or of a todo: a message to Hestia, with words and pictures, and Send. */
-export function Composer({ placeholder, message, onChange, onSend, busy }: {
+/** The bar at the foot of a chat, or of a todo: a message to Hestia, typed or spoken, with pictures, and Send. */
+export function Composer({ placeholder, message, onChange, onSend, busy, listensNow = false }: {
   placeholder: string;
   message: OutgoingMessage;
   onChange: Dispatch<SetStateAction<OutgoingMessage>>;
   onSend: () => void;
   busy: boolean;
+  /** The member pressed a microphone to get here, so listen without one more press. */
+  listensNow?: boolean;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -46,6 +50,39 @@ export function Composer({ placeholder, message, onChange, onSend, busy }: {
     onChange((current) => ({ ...current, pictures: current.pictures.filter((other) => other !== picture) }));
   };
   usePastedPictures(add);
+
+  const dictation = useDictation({
+    onText: (text) => onChange((current) => ({ ...current, text })),
+    onProblem: setProblem,
+  });
+  const dictate = () => {
+    setProblem(null);
+    setChoosing(false);
+    dictation.start(message.text);
+  };
+  useEffect(() => {
+    if (listensNow) dictate();
+    // Each time the member comes from a microphone, also to a chat that is open already.
+  }, [listensNow]);
+
+  const input = useRef<TextInput>(null);
+  useEffect(() => {
+    // A browser does not follow words that the member did not type.
+    if (Platform.OS !== 'web' || !dictation.listening) return;
+    const box = input.current as unknown as HTMLTextAreaElement;
+    box.scrollTop = box.scrollHeight;
+  }, [message.text, dictation.listening]);
+
+  const type = (text: string) => {
+    // The member corrects the words by hand: late words must not undo that.
+    dictation.cancel();
+    onChange((current) => ({ ...current, text }));
+  };
+  const send = () => {
+    if (!canSend) return;
+    dictation.cancel();
+    onSend();
+  };
   useGuardUnsentText(!isEmptyMessage(message));
 
   const openCamera = async () => {
@@ -78,31 +115,42 @@ export function Composer({ placeholder, message, onChange, onSend, busy }: {
             <PhotoIcon />
           </Pressable>
           <TextInput
+            ref={input}
             accessibilityLabel={placeholder}
-            placeholder={placeholder}
+            placeholder={dictation.listening ? 'Listening' : placeholder}
             placeholderTextColor={hestia.colors.muted}
             value={message.text}
-            onChangeText={(text) => onChange((current) => ({ ...current, text }))}
-            onSubmitEditing={onSend}
+            onChangeText={type}
+            onSubmitEditing={send}
             onKeyPress={(event) => {
               // On the web a multiline box takes Enter as a new line: send instead, unless Shift is down.
               const key = event.nativeEvent as { key: string; shiftKey?: boolean };
               if (Platform.OS === 'web' && key.key === 'Enter' && !key.shiftKey) {
                 event.preventDefault();
-                onSend();
+                send();
               }
             }}
             submitBehavior="submit"
             returnKeyType="send"
             multiline
-            style={styles.input}
+            style={[styles.input, growsOnWeb]}
           />
+          {canListen ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={dictation.listening ? 'Stop listening' : 'Dictate'}
+              onPress={dictation.listening ? dictation.finish : dictate}
+              style={[styles.round, dictation.listening && styles.listening]}
+            >
+              <MicIcon color={dictation.listening ? hestia.colors.ember : undefined} />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send"
             accessibilityState={{ disabled: !canSend }}
             disabled={!canSend}
-            onPress={onSend}
+            onPress={send}
             style={[styles.round, styles.send, !canSend && styles.disabled]}
           >
             <SendIcon />
@@ -151,6 +199,9 @@ function Attached({ picture, onRemove }: { picture: OutgoingPicture; onRemove: (
   );
 }
 
+/** A phone grows the box with its text by itself. A browser does it only when asked, and React Native has no name for that. */
+const growsOnWeb = Platform.OS === 'web' ? ({ fieldSizing: 'content' } as object) : null;
+
 const styles = StyleSheet.create({
   bar: { borderTopWidth: 1, borderTopColor: hestia.colors.rule, backgroundColor: hestia.colors.surface },
   column: { ...contentColumn, gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
@@ -196,6 +247,7 @@ const styles = StyleSheet.create({
     color: hestia.colors.ink,
   },
   round: { width: 44, height: 44, borderRadius: hestia.radius.pill, alignItems: 'center', justifyContent: 'center' },
+  listening: { backgroundColor: hestia.colors.emberWash },
   send: { backgroundColor: hestia.colors.ember },
   disabled: { opacity: 0.4 },
 });
