@@ -17,6 +17,8 @@ import type {
   HouseholdMember,
   Todo,
   TodoInput,
+  Trip,
+  TripInput,
   UpcomingDate,
   Vehicle,
   VehicleInput,
@@ -114,7 +116,7 @@ export function useCalendarWeek() {
 }
 
 /**
- * A car, a policy, a house item, a bill or a todo changed. Each feeds the upcoming dates, the todos that
+ * A car, a policy, a house item, a bill, a trip or a todo changed. Each feeds the upcoming dates, the todos that
  * Hestia makes from dates, and the statuses of the others (a car shows its policy; an open PAYMENT todo
  * makes a policy or a bill unpaid), so all of them refresh.
  */
@@ -124,6 +126,7 @@ function invalidateDatedAreas(queryClient: QueryClient) {
     queryKeys.areas.policies,
     queryKeys.areas.houseItems,
     queryKeys.areas.bills,
+    queryKeys.areas.trips,
     queryKeys.areas.upcoming,
     queryKeys.areas.todos,
   ]) {
@@ -399,5 +402,63 @@ export function useDeleteCustomArea() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.areas.custom });
       void queryClient.invalidateQueries({ queryKey: queryKeys.areas.upcoming });
     },
+  });
+}
+
+export function useTrips() {
+  const { areasApi } = useMealsApi();
+  return useQuery<Trip[]>({ queryKey: queryKeys.areas.trips, queryFn: () => areasApi.listTrips() });
+}
+
+/** Saves a trip: no id creates one. */
+export function useSaveTrip() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<Trip, unknown, { id?: string; input: TripInput }>({
+    mutationFn: ({ id, input }) => (id ? areasApi.updateTrip(id, input) : areasApi.createTrip(input)),
+    onSuccess: () => invalidateDatedAreas(queryClient),
+  });
+}
+
+export function useDeleteTrip() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<void, unknown, string>({
+    mutationFn: (id) => areasApi.deleteTrip(id),
+    onSuccess: () => invalidateDatedAreas(queryClient),
+  });
+}
+
+/** The drawing of the trip's place as a data URI, or nothing while it has none. Cached as useVehiclePicture. */
+export function useTripPicture(trip: Pick<Trip, 'id' | 'pictureMadeAt'>) {
+  const { areasApi } = useMealsApi();
+  return useQuery({
+    queryKey: ['tripPicture', trip.id, trip.pictureMadeAt],
+    queryFn: () => areasApi.tripPicture(trip),
+    enabled: Boolean(trip.pictureMadeAt),
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}
+
+/** Asks Hestia to draw the trip's place, in a new chat. The drawing comes later, as with useDrawVehiclePicture. */
+export function useDrawTripPicture() {
+  const { areasApi } = useMealsApi();
+  const queryClient = useQueryClient();
+  return useMutation<{ conversationId: string }, unknown, string>({
+    mutationFn: (tripId) => areasApi.drawTripPicture(tripId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations }),
+  });
+}
+
+/** A member's photo in an agent-made area, as a data URI. A picture never changes. */
+export function useAreaPicture(id: string | null) {
+  const { areasApi } = useMealsApi();
+  return useQuery({
+    queryKey: ['areaPicture', id],
+    queryFn: () => areasApi.areaPicture(id!),
+    enabled: Boolean(id),
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
   });
 }

@@ -279,4 +279,10 @@ export function MicIcon({ size = 22, color = hestiaColors.inkSoft }: IconProps) 
       <Path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" stroke={color} {...line} />
     </Svg>
   );
+    </Svg>
+  );
+}
+
+export function HolidaysIcon({ size, color }: IconProps) {
+  return <AreaIcon name="plane" size={size} color={color} />;
 }

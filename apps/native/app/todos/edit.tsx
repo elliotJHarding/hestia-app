@@ -34,10 +34,10 @@ function TodoForm({ todo }: { todo: Todo }) {
     if (dueOn === undefined) return setError('Type the date as day/month/year, for example 31/03/2027.');
     setError(null);
     try {
-      const { kind, amount, vehicleId, policyId, houseItemId, billId } = todo;
+      const { kind, amount, vehicleId, policyId, houseItemId, billId, tripId } = todo;
       await save.mutateAsync({
         id: todo.id,
-        input: { title: title.trim(), notes: textOrNull(notes), dueOn, kind, amount, vehicleId, policyId, houseItemId, billId },
+        input: { title: title.trim(), notes: textOrNull(notes), dueOn, kind, amount, vehicleId, policyId, houseItemId, billId, tripId },
       });
       if (router.canGoBack()) router.back();
       else router.replace('/todos');

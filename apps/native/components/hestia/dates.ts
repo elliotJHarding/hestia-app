@@ -31,6 +31,21 @@ export function shortDate(iso: string): string {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(plain ? {} : { year: 'numeric' }) });
 }
 
+/** "17 to 21 May", "30 Apr to 3 May", or one day. */
+export function dateRange(from: string, to: string | null | undefined): string {
+  if (!to || to === from) return shortDate(from);
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  return `${sameMonth ? localDay(from).getDate() : shortDate(from)} to ${shortDate(to)}`;
+}
+
+/** "Mon 17 to Fri 21 May": with the days of the week, to plan around. */
+export function weekdayRange(from: string, to: string | null | undefined): string {
+  const weekday = (iso: string) => localDay(iso).toLocaleDateString('en-GB', { weekday: 'short' });
+  if (!to || to === from) return `${weekday(from)} ${shortDate(from)}`;
+  const start = from.slice(0, 7) === to.slice(0, 7) ? localDay(from).getDate() : shortDate(from);
+  return `${weekday(from)} ${start} to ${weekday(to)} ${shortDate(to)}`;
+}
+
 /** "Saturday 9 January", for a date that is near. */
 export const longDate = (iso: string): string =>
   localDay(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });

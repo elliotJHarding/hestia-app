@@ -15,7 +15,7 @@ export interface ChangeSource {
 }
 
 /** Where a date came from. A member leaves it out when saving: the server sets it. */
-export type DateSource = 'MEMBER' | 'EMAIL' | 'ESTIMATED' | 'DVLA' | 'DVSA';
+export type DateSource = 'MEMBER' | 'EMAIL' | 'CALENDAR' | 'ESTIMATED' | 'DVLA' | 'DVSA';
 export type FinanceKind = 'PCP' | 'HP' | 'LEASE' | 'LOAN';
 
 export interface CarFinance {
@@ -72,7 +72,7 @@ export type TodoKind =
   | 'METER_READING'
   | 'OTHER';
 
-/** A member's todo. At most one of vehicleId, policyId, houseItemId and billId says what it is about. */
+/** A member's todo. At most one of vehicleId, policyId, houseItemId, billId and tripId says what it is about. */
 export interface TodoInput {
   title: string;
   notes?: string | null;
@@ -83,6 +83,7 @@ export interface TodoInput {
   policyId?: string | null;
   houseItemId?: string | null;
   billId?: string | null;
+  tripId?: string | null;
 }
 
 /**
@@ -102,6 +103,8 @@ export interface Todo {
   policyId: string | null;
   houseItemId: string | null;
   billId: string | null;
+  /** An older server leaves it out. */
+  tripId?: string | null;
   origin: 'MEMBER' | 'AGENT' | 'RULE';
   /** Why it exists, like "Aviva Zero email, 14 Aug 2026". */
   basis: string | null;
@@ -372,8 +375,65 @@ export interface MeterReading {
   by: string;
 }
 
+export type BookingKind = 'TRAVEL' | 'STAY' | 'CAR' | 'ACTIVITY';
+/** NOT_NEEDED: nothing to book, for example when the household drives there. */
+export type BookingState = 'BOOKED' | 'TO_BOOK' | 'NOT_NEEDED';
+
+/** One part of a trip: a flight, a lodge, a hire car, an activity. */
+export interface TripBooking {
+  /** Left out for a new booking. */
+  id?: string;
+  kind: BookingKind;
+  state: BookingState;
+  name: string;
+  provider: string | null;
+  reference: string | null;
+  /** One line that a member needs on the day: "Check in from 16:00". */
+  detail: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  price: number | null;
+  paid: boolean | null;
+  /** The server sets both: a booking that a member changes is theirs. */
+  source?: DateSource | null;
+  basis?: string | null;
+}
+
+/** A save replaces every field. The sources work like a car date's: the server makes what a member changes theirs. */
+export interface TripInput {
+  name: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  datesSource?: DateSource | null;
+  datesBasis?: string | null;
+  /** A name that a map finds: "Lakeside Lodges Keswick". */
+  place: string | null;
+  placeSource?: DateSource | null;
+  placeBasis?: string | null;
+  address: string | null;
+  who: string | null;
+  notes: string | null;
+  bookings: TripBooking[];
+}
+
+/** From the server's one status rule. state null: nobody knows yet. */
+export interface BookingStatus {
+  state: BookingState | null;
+  tone: StatusView['tone'];
+}
+
+export interface Trip extends TripInput {
+  id: string;
+  statuses: { travel: BookingStatus; stay: BookingStatus; car: BookingStatus; activities: BookingStatus };
+  /** When Hestia drew the place; null when it has no drawing. Each new drawing changes it. */
+  pictureMadeAt: string | null;
+  lastChange: ChangeSource;
+}
+
 export interface UpcomingDate {
   date: string;
+  /** The last day of something that takes longer than a day, like a trip. An older server leaves it out. */
+  endsOn?: string | null;
   title: string;
   /** The area key, for example "cars". */
   area: string;
@@ -408,7 +468,48 @@ export type AreaBlock =
   | { id: string; type: 'notes'; title: string | null; text: string }
   | { id: string; type: 'list'; title: string | null; items: { text: string; detail: string | null; date: string | null }[] }
   | { id: string; type: 'checklist'; title: string | null; items: { id: string; text: string; done: boolean; due: string | null }[] }
-  | { id: string; type: 'cards'; title: string | null; cards: AreaCard[] };
+  | { id: string; type: 'cards'; title: string | null; cards: AreaCard[] }
+  | AreaLead
+  | { id: string; type: 'stages'; title: string | null; items: AreaStage[] }
+  | { id: string; type: 'rows'; title: string | null; items: AreaRow[] }
+  | { id: string; type: 'todos'; title: string | null; todoIds: string[] };
+
+/** The one thing to see first. Its title shows large. */
+export interface AreaLead {
+  id: string;
+  type: 'lead';
+  title: string;
+  /** A member's photo: see useAreaPicture. */
+  pictureId: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  /** The time of day on startsOn, in words: "9:20". */
+  time: string | null;
+  text: string | null;
+  figures: { label: string; value: string }[];
+}
+
+export interface AreaStage {
+  text: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  done: boolean;
+}
+
+export interface AreaRow {
+  text: string;
+  detail: string | null;
+  /** An organisation: the row shows its logo. */
+  provider: string | null;
+  icon: AreaIconName | null;
+  pictureId: string | null;
+  value: string | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  phone: string | null;
+  /** The row opens this todo. */
+  todoId: string | null;
+}
 
 export interface AreaCard {
   title: string;
@@ -489,6 +590,17 @@ export interface AreasApi {
   addMeterReading(billId: string, input: MeterReadingInput): Promise<MeterReading>;
   deleteMeterReading(billId: string, readingId: string): Promise<void>;
 
+  /** By start date, past trips too. */
+  listTrips(): Promise<Trip[]>;
+  createTrip(input: TripInput): Promise<Trip>;
+  updateTrip(id: string, input: TripInput): Promise<Trip>;
+  /** Its todos go too. */
+  deleteTrip(id: string): Promise<void>;
+  /** The drawing of the trip's place as a data URI, as vehiclePicture. */
+  tripPicture(trip: Pick<Trip, 'id' | 'pictureMadeAt'>): Promise<string>;
+  /** Asks Hestia to draw the trip's place. Returns the chat in which the agent replies. */
+  drawTripPicture(id: string): Promise<{ conversationId: string }>;
+
   listLogos(): Promise<Logo[]>;
   /** The logo as a data URI, fetched with the member's sign-in, as vehiclePicture. */
   logoImage(logo: Pick<Logo, 'id' | 'savedAt'>): Promise<string>;
@@ -509,6 +621,8 @@ export interface AreasApi {
   listCustomAreas(): Promise<CustomAreaSummary[]>;
   getCustomArea(key: string): Promise<CustomArea>;
   deleteCustomArea(key: string): Promise<void>;
+  /** A member's photo in an agent-made area, as a data URI. */
+  areaPicture(id: string): Promise<string>;
   setNotes(key: string, blockId: string, text: string): Promise<CustomArea>;
   setItemDone(key: string, blockId: string, itemId: string, done: boolean): Promise<CustomArea>;
 
@@ -586,6 +700,21 @@ export function createAreasApi(axios: AxiosInstance, baseUrl: string): AreasApi 
       await axios.delete(url(`/bills/${billId}/readings/${readingId}`));
     },
 
+    listTrips: async () => (await axios.get<Trip[]>(url('/trips'))).data,
+    createTrip: async (input) => (await axios.post<Trip>(url('/trips'), input)).data,
+    updateTrip: async (id, input) => (await axios.put<Trip>(url(`/trips/${id}`), input)).data,
+    deleteTrip: async (id) => {
+      await axios.delete(url(`/trips/${id}`));
+    },
+    tripPicture: async ({ id, pictureMadeAt }) => {
+      const response = await axios.get<Blob>(url(`/trips/${id}/picture?v=${encodeURIComponent(pictureMadeAt ?? '')}`), {
+        responseType: 'blob',
+      });
+      return dataUriOf(response.data);
+    },
+    drawTripPicture: async (id) =>
+      (await axios.post<{ conversationId: string }>(url(`/trips/${id}/picture/draw`))).data,
+
     listLogos: async () => (await axios.get<Logo[]>(url('/logos'))).data,
     logoImage: async ({ id, savedAt }) => {
       const response = await axios.get<Blob>(url(`/logos/${id}/image?v=${encodeURIComponent(savedAt)}`), {
@@ -611,6 +740,8 @@ export function createAreasApi(axios: AxiosInstance, baseUrl: string): AreasApi 
     deleteCustomArea: async (key) => {
       await axios.delete(area(key));
     },
+    areaPicture: async (id) =>
+      dataUriOf((await axios.get<Blob>(url(`/areas/pictures/${id}`), { responseType: 'blob' })).data),
     setNotes: async (key, blockId, text) =>
       (await axios.put<CustomArea>(`${area(key)}/blocks/${blockId}/notes`, { text })).data,
     setItemDone: async (key, blockId, itemId, done) =>
