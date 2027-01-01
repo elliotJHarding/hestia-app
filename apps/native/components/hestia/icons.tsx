@@ -215,3 +215,49 @@ export function AreaIcon({ name, size = 22, color = hestiaColors.ink }: IconProp
     </Svg>
   );
 }
+
+/** A web browser. */
+export function GlobeIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={8.5} stroke={color} {...line} />
+      <Path d="M3.5 12h17M12 3.5c5 4.8 5 12.2 0 17M12 3.5c-5 4.8-5 12.2 0 17" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
+export function QuestionIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={8.5} stroke={color} {...line} />
+      <Path d="M9.6 9.8a2.5 2.5 0 014.9.6c0 1.7-2.5 2-2.5 3.6M12 16.8v.1" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
+/** Something to come back to later. */
+export function ClockIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={8.5} stroke={color} {...line} />
+      <Path d="M12 7.2V12l3.2 2" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
+export function BookmarkIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M6.5 4h11v16L12 16l-5.5 4z" stroke={color} {...line} />
+    </Svg>
+  );
+}
+
+/** A new version of the app. */
+export function DownloadIcon({ size = 22, color = hestiaColors.ink }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15" stroke={color} {...line} />
+    </Svg>
+  );
+}

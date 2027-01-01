@@ -28,8 +28,8 @@ export function PeopleCard() {
       ))}
       <Row
         mark={<Mark icon={<PlusIcon color={hestia.colors.emberDeep} />} />}
-        title="Invite someone you live with"
-        detail={invite.isError ? messageOf(invite.error, 'That didn’t work. Please try again.') : 'Your chats and email stay private.'}
+        title="Invite a member"
+        detail={invite.isError ? messageOf(invite.error, 'That didn’t work. Please try again.') : null}
         state={invite.isPending ? 'Creating link…' : null}
         onPress={invite.isPending ? undefined : onInvite}
       />

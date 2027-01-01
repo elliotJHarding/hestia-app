@@ -11,20 +11,20 @@ export default function PreferencesScreen() {
   const { data: preferences = [], isError, isSuccess } = usePreferences();
   const kept = preferences.filter(({ status }) => status === 'KEPT');
   return (
-    <DetailScreen title="What Hestia knows" home="/household">
-      {isError ? <HText>Could not load this. Try again.</HText> : null}
+    <DetailScreen title="Memory" home="/household">
+      {isError ? <HText>Couldn’t load this. Please try again.</HText> : null}
       <SuggestedPreferences />
       {isSuccess && preferences.length === 0 ? (
-        <HText>Nothing yet. Tell Hestia how you like things in a chat.</HText>
+        <HText>Nothing saved yet. Tell Hestia how you like things in a chat.</HText>
       ) : null}
       {kept.length > 0 ? (
-        <Card label="What Hestia knows">
+        <Card label="Memory">
           {kept.map((preference) => (
             <Row
               key={preference.id}
               title={preference.text}
               detail={preference.basis}
-              note={preference.member ? 'Only you see this' : null}
+              note={preference.member ? 'Only visible to you' : null}
               onPress={() => router.push({ pathname: '/preferences/[id]', params: { id: preference.id } })}
             />
           ))}

@@ -17,12 +17,12 @@ export function MailActivity({ triages, accessLog }: { triages: MailTriage[]; ac
   const [showsAccess, setShowsAccess] = useState(false);
   return (
     <>
-      <ActivityCard label="New email that Hestia checked" entries={triages.map(describeTriage)} />
+      <ActivityCard label="New email" entries={triages.map(describeTriage)} />
       {accessLog.length === 0 ? null : showsAccess ? (
         <ActivityCard label="Searches and reads" entries={accessLog.map(describeAccess)} />
       ) : (
         <Card label="Searches and reads">
-          <LinkRow label="See every search and read" onPress={() => setShowsAccess(true)} />
+          <LinkRow label="Show searches and reads" onPress={() => setShowsAccess(true)} />
         </Card>
       )}
     </>
@@ -45,8 +45,8 @@ function ActivityCard({ label, entries }: { label: string; entries: Activity[] }
 
 const TRIAGE_OUTCOME: Record<MailTriage['status'], string> = {
   DONE: 'Nothing to do',
-  FAILED: 'Hestia couldn’t read this',
-  RETRY: 'Will try again soon',
+  FAILED: 'Couldn’t read',
+  RETRY: 'Trying again soon',
   RUNNING: 'Checking now',
 };
 
