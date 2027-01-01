@@ -34,6 +34,7 @@ export const queryKeys = {
     houseItems: ['areas', 'houseItems'] as const,
     bills: ['areas', 'bills'] as const,
     meterReadings: (billId: string) => ['areas', 'bills', billId, 'readings'] as const,
+    trips: ['areas', 'trips'] as const,
     logos: ['areas', 'logos'] as const,
     todos: ['areas', 'todos'] as const,
     members: ['areas', 'members'] as const,

@@ -6,7 +6,7 @@ import { NotIncluded } from '../../components/calendar/NotIncluded';
 import { useAreas } from '../../components/hestia/areas';
 import { AreaScreen } from '../../components/hestia/AreaScreen';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
-import { shortDate } from '../../components/hestia/dates';
+import { dateRange, shortDate } from '../../components/hestia/dates';
 import { Card, Row } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
 import { isOpen } from '../../components/todos/todos';
@@ -73,7 +73,7 @@ function DateRow({ date }: { date: UpcomingDate }) {
   return (
     <Row
       title={date.title}
-      state={date.estimated ? `about ${shortDate(date.date)}` : shortDate(date.date)}
+      state={date.estimated ? `about ${shortDate(date.date)}` : dateRange(date.date, date.endsOn)}
       onPress={href ? () => router.push(href) : undefined}
       accessibilityHint={`Opens ${date.areaName}`}
     />
@@ -87,6 +87,7 @@ function isAbout(todo: Todo, date: UpcomingDate): boolean {
     insurance: todo.policyId,
     house: todo.houseItemId,
     bills: todo.billId,
+    holidays: todo.tripId,
   };
   return todo.dueOn === date.date && Boolean(itemInArea[date.area]);
 }

@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import type { AreaBlock } from '@meals_client/core';
+import { useRouter } from 'expo-router';
+import { Image, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useAreaPicture, useTodos, type AreaBlock, type AreaRow, type AreaStage } from '@meals_client/core';
 import { FieldRow, ItemCard } from './AreaCard';
-import { dueDate } from './dates';
-import { CheckIcon } from './icons';
+import { NeedsYou } from '../todos/TodoRow';
+import { isOpen } from '../todos/todos';
+import { dateRange, daysUntil, dueDate, weekdayRange } from './dates';
+import { AreaIcon, CheckIcon } from './icons';
+import { Card, Mark, Row } from './Row';
 import { HText } from './Text';
 import { hestia } from '../../theme/hestia';
 
@@ -26,6 +30,10 @@ export function Block({ block, edits }: { block: AreaBlock; edits: BlockEdits })
     case 'list': return <List block={block} />;
     case 'checklist': return <Checklist block={block} edits={edits} />;
     case 'cards': return <Cards block={block} />;
+    case 'lead': return <Lead block={block} />;
+    case 'stages': return <Stages block={block} />;
+    case 'rows': return <Rows block={block} />;
+    case 'todos': return <AreaTodos block={block} />;
     default: return null;
   }
 }
@@ -152,6 +160,111 @@ function Cards({ block }: { block: Of<'cards'> }) {
   );
 }
 
+/** The one thing to see first, large: a photo if there is one, the title, its day, and a line that helps. */
+function Lead({ block }: { block: Of<'lead'> }) {
+  const { data: picture } = useAreaPicture(block.pictureId);
+  const day = block.startsOn ? [weekdayRange(block.startsOn, block.endsOn), block.time].filter(Boolean).join(', ') : null;
+  return (
+    <View style={[styles.card, styles.lead]}>
+      {picture ? <Image accessibilityIgnoresInvertColors source={{ uri: picture }} resizeMode="cover" style={styles.leadPicture} /> : null}
+      <View style={styles.leadText}>
+        <HText style={styles.leadTitle}>{block.title}</HText>
+        {day ? <HText style={styles.leadDay}>{day}</HText> : null}
+        {block.text ? <HText style={styles.muted}>{block.text}</HText> : null}
+      </View>
+      {block.figures.length > 0 ? (
+        <View style={[styles.leadFigures, styles.rule]}>
+          {block.figures.map((figure, index) => (
+            <View key={`${figure.label}-${index}`} style={[styles.leadFigure, index > 0 && styles.leadFigureRule]}>
+              <HText style={styles.leadFigureValue}>{figure.value}</HText>
+              <HText style={styles.muted}>{figure.label}</HText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Where a stage is today, from its dates: the first stage that is not done, and has not started, is next. */
+function stageStates(stages: AreaStage[]): ('done' | 'now' | 'next' | 'later')[] {
+  const hasStarted = (stage: AreaStage) => stage.startsOn !== null && daysUntil(stage.startsOn) <= 0;
+  const next = stages.findIndex((stage) => !stage.done && !hasStarted(stage));
+  return stages.map((stage, index) => (stage.done ? 'done' : hasStarted(stage) ? 'now' : index === next ? 'next' : 'later'));
+}
+
+function Stages({ block }: { block: Of<'stages'> }) {
+  const states = stageStates(block.items);
+  return (
+    <Card label={block.title ?? 'Stages'}>
+      {block.items.map((stage, index) => {
+        const state = states[index];
+        const current = state === 'now' || state === 'next';
+        return (
+          <Row
+            key={`${stage.text}-${index}`}
+            mark={
+              <View style={[styles.stageMark, state === 'done' && styles.stageDone, current && styles.stageCurrent]}>
+                {state === 'done' ? <CheckIcon size={13} color={hestia.colors.ok} /> : <View style={[styles.stageDot, current && styles.stageDotCurrent]} />}
+              </View>
+            }
+            title={stage.text}
+            detail={stage.startsOn ? dateRange(stage.startsOn, stage.endsOn) : null}
+            state={state === 'now' ? 'Now' : state === 'next' ? 'Next' : null}
+            tone={current ? 'soon' : 'ok'}
+          />
+        );
+      })}
+    </Card>
+  );
+}
+
+function Rows({ block }: { block: Of<'rows'> }) {
+  return (
+    <Card label={block.title ?? 'Details'}>
+      {block.items.map((item, index) => <ThingRow key={`${item.text}-${index}`} item={item} />)}
+    </Card>
+  );
+}
+
+/** One thing, person or service. It opens its todo, and it can be called. A near day has colour. */
+function ThingRow({ item }: { item: AreaRow }) {
+  const router = useRouter();
+  const { data: picture } = useAreaPicture(item.pictureId);
+  const due = item.startsOn && !item.endsOn ? dueDate(item.startsOn) : null;
+  const days = item.startsOn && item.endsOn ? dateRange(item.startsOn, item.endsOn) : null;
+  return (
+    <Row
+      mark={picture
+        ? <Image accessibilityIgnoresInvertColors source={{ uri: picture }} resizeMode="cover" style={styles.thingPicture} />
+        : <Mark logo={item.provider} icon={<AreaIcon name={item.icon ?? 'box'} size={20} color={hestia.colors.stone} />} />}
+      title={item.text}
+      detail={[item.detail, days].filter(Boolean).join(' · ')}
+      value={item.value}
+      state={due?.text}
+      tone={due?.tone === 'overdue' ? 'problem' : due?.tone === 'soon' ? 'soon' : 'ok'}
+      onPress={item.todoId ? () => router.push({ pathname: '/todos/[id]', params: { id: item.todoId! } }) : undefined}
+      accessibilityHint={item.todoId ? 'Opens the todo' : undefined}
+      action={item.phone ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Call ${item.text}`}
+          onPress={() => void Linking.openURL(`tel:${item.phone!.replace(/[^+\d]/g, '')}`)}
+          style={({ pressed }) => [styles.call, pressed && styles.pressed]}
+        >
+          <HText style={styles.callLabel}>Call</HText>
+        </Pressable>
+      ) : null}
+    />
+  );
+}
+
+/** The household's own todos about this area. A tick here counts everywhere. */
+function AreaTodos({ block }: { block: Of<'todos'> }) {
+  const { data: todos = [] } = useTodos();
+  return <NeedsYou todos={todos.filter((todo) => isOpen(todo) && block.todoIds.includes(todo.id))} />;
+}
+
 function DateText({ iso }: { iso: string }) {
   const due = dueDate(iso);
   return <HText style={due.tone === 'later' ? styles.dateLater : styles.dateSoon}>{due.text}</HText>;
@@ -223,6 +336,30 @@ const styles = StyleSheet.create({
   },
   boxDone: { backgroundColor: hestia.colors.ok, borderColor: hestia.colors.ok },
   done: { color: hestia.colors.muted, textDecorationLine: 'line-through' },
+  lead: { overflow: 'hidden' },
+  leadPicture: { width: '100%', height: 190 },
+  leadText: { gap: 3, padding: 14 },
+  leadTitle: { fontFamily: hestia.fonts.bold, fontSize: 20, lineHeight: 26 },
+  leadDay: { fontSize: 14, lineHeight: 20, color: hestia.colors.inkSoft },
+  leadFigures: { flexDirection: 'row' },
+  leadFigure: { flex: 1, minWidth: 0, paddingVertical: 11, paddingHorizontal: 14 },
+  leadFigureRule: { borderLeftWidth: 1, borderLeftColor: hestia.colors.ruleSoft },
+  leadFigureValue: { fontFamily: hestia.fonts.semiBold, fontSize: 15, lineHeight: 20 },
+  stageMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: hestia.colors.ruleSoft },
+  stageDone: { backgroundColor: hestia.colors.paper },
+  stageCurrent: { backgroundColor: hestia.colors.emberWash },
+  stageDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: hestia.colors.stoneLight },
+  stageDotCurrent: { backgroundColor: hestia.colors.ember },
+  thingPicture: { width: 40, height: 40, borderRadius: 10 },
+  call: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: hestia.colors.field,
+    borderRadius: hestia.radius.control,
+  },
+  callLabel: { fontFamily: hestia.fonts.semiBold, fontSize: 14 },
   dateSoon: { fontFamily: hestia.fonts.bold, fontSize: 13, color: hestia.colors.emberDeep },
   dateLater: { fontSize: 13, color: hestia.colors.inkSoft },
   muted: { fontSize: 13, color: hestia.colors.muted },

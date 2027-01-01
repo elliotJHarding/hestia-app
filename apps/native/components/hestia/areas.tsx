@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ComponentType } from 'react';
 import type { Href } from 'expo-router';
 import { useCustomAreas, type CustomAreaSummary } from '@meals_client/core';
-import { AreaIcon, BillsIcon, CalendarIcon, CarsIcon, HouseIcon, InsuranceIcon, MealsIcon } from './icons';
+import { AreaIcon, BillsIcon, CalendarIcon, CarsIcon, HolidaysIcon, HouseIcon, InsuranceIcon, MealsIcon } from './icons';
 
 /**
  * An area of the household: a dashboard of its data, plus the member's chats about it.
@@ -24,6 +24,7 @@ export const FIRST_CLASS_AREAS: readonly Area[] = [
   { key: 'bills', name: 'Bills', Icon: BillsIcon, href: '/bills', hint: 'What goes out each month' },
   { key: 'cars', name: 'Cars', Icon: CarsIcon, href: '/cars', hint: 'MOT, service and tax' },
   { key: 'insurance', name: 'Insurance', Icon: InsuranceIcon, href: '/insurance', hint: 'Policies and renewals' },
+  { key: 'holidays', name: 'Holidays', Icon: HolidaysIcon, href: '/holidays', hint: 'Trips and what to book' },
 ];
 
 function customArea({ key, name, icon }: CustomAreaSummary): Area {

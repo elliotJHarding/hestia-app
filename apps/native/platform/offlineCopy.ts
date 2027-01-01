@@ -3,10 +3,10 @@ import { File, Paths } from 'expo-file-system';
 import { queryKeys } from '@meals_client/core';
 
 /**
- * The phone's copy of the cars, the insurance policies and the house, so that the breakdown screen and the
- * house's "Something wrong?" screen work with no signal.
+ * The phone's copy of the cars, the insurance policies, the house and the trips, so that the breakdown screen, the
+ * house's "Something wrong?" screen and a booking reference abroad work with no signal.
  *
- * Each time either list loads, the phone writes it to a file. When the app starts, it puts the copy
+ * Each time one of them loads, the phone writes it to a file. When the app starts, it puts the copy
  * into the query cache as old data: a screen shows it at once, and refetches it when it can.
  * The app has no query persistence and no AsyncStorage, so the copy is a JSON file per list.
  */
@@ -14,6 +14,7 @@ const KEPT: { key: QueryKey; fileName: string }[] = [
   { key: queryKeys.areas.vehicles, fileName: 'hestia-cars.json' },
   { key: queryKeys.areas.policies, fileName: 'hestia-insurance-policies.json' },
   { key: queryKeys.areas.house, fileName: 'hestia-house.json' },
+  { key: queryKeys.areas.trips, fileName: 'hestia-trips.json' },
 ];
 
 export function keepHelpOnPhone(queryClient: QueryClient): void {

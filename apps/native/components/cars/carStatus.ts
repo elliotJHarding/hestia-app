@@ -98,6 +98,7 @@ export function untilText({ status }: CarDate): string {
 const SOURCE_NAMES: Record<DateSource, string> = {
   MEMBER: 'You typed it',
   EMAIL: 'From an email',
+  CALENDAR: 'From a calendar',
   ESTIMATED: 'Estimated',
   DVLA: 'From the DVLA record',
   DVSA: 'From the DVSA MOT history',

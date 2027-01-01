@@ -215,3 +215,7 @@ export function AreaIcon({ name, size = 22, color = hestiaColors.ink }: IconProp
     </Svg>
   );
 }
+
+export function HolidaysIcon({ size, color }: IconProps) {
+  return <AreaIcon name="plane" size={size} color={color} />;
+}

@@ -30,6 +30,10 @@ export function todosOfBills(todos: Todo[] | undefined, billId?: string) {
   return (todos ?? []).filter(isOpen).filter((todo) => (billId ? todo.billId === billId : Boolean(todo.billId)));
 }
 
+/** The open todos about one trip. */
+export const todosOfTrip = (todos: Todo[] | undefined, tripId: string) =>
+  (todos ?? []).filter(isOpen).filter((todo) => todo.tripId === tripId);
+
 /** A PAYMENT todo is done when it is paid. */
 export const doneLabel = (todo: Todo) => (todo.kind === 'PAYMENT' ? 'Paid' : 'Done');
 
