@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -29,7 +29,7 @@ import { contentColumn, hestia } from '../../theme/hestia';
 
 /**
  * One chat with Hestia. The route id "new" is a chat that does not exist yet:
- * the first message creates it, then the route moves to the real id.
+ * the first message creates it, then the route moves to the real id. ?listen=1: the member pressed the microphone on Home.
  */
 export function ChatScreen({ backLabel, backHref, edges }: {
   backLabel: string;
@@ -38,7 +38,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   edges: Edge[];
 }) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ id: string; area?: string; start?: string }>();
+  const params = useLocalSearchParams<{ id: string; area?: string; start?: string; listen?: string }>();
   const isNew = params.id === 'new';
   const areaName = useAreaName();
   const area = params.area ?? null;
@@ -52,6 +52,11 @@ export function ChatScreen({ backLabel, backHref, edges }: {
   const [sending, setSending] = useState<OutgoingMessage | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const scroll = useRef<ScrollView>(null);
+
+  // A reload of the page must not turn the microphone on again.
+  useFocusEffect(useCallback(() => {
+    if (params.listen) router.setParams({ listen: undefined });
+  }, [params.listen, router]));
 
   const { data: todos } = useTodos();
   const todo = todos?.find((candidate) => candidate.id === chat?.todoId);
@@ -139,7 +144,7 @@ export function ChatScreen({ backLabel, backHref, edges }: {
         </ScrollView>
 
         {sendError && <HText style={[styles.failed, styles.sendError]}>{sendError}</HText>}
-        <Composer placeholder="Message Hestia" message={draft} onChange={setDraft} onSend={send} busy={busy} />
+        <Composer placeholder="Message Hestia" message={draft} onChange={setDraft} onSend={send} busy={busy} listensNow={params.listen === '1'} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

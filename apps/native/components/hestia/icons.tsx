@@ -215,3 +215,13 @@ export function AreaIcon({ name, size = 22, color = hestiaColors.ink }: IconProp
     </Svg>
   );
 }
+
+/** Dictate a message. */
+export function MicIcon({ size = 22, color = hestiaColors.inkSoft }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={9} y={3} width={6} height={11} rx={3} stroke={color} {...line} />
+      <Path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3" stroke={color} {...line} />
+    </Svg>
+  );
+}

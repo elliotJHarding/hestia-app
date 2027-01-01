@@ -20,7 +20,8 @@
       "versionCode": 12,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#f6f3ee"
+        "backgroundColor": "#f6f3ee",
+        "monochromeImage": "./assets/monochrome-icon.png"
       },
       "edgeToEdgeEnabled": true
     },
@@ -42,6 +43,13 @@
         {
           "cameraPermission": "Hestia uses the camera to pair this phone with your Hestia browser.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Hestia listens when you press the microphone, and writes down what you say.",
+          "speechRecognitionPermission": "Hestia turns what you say into a message."
         }
       ],
       [

@@ -7,7 +7,7 @@ import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { BriefCard } from '../../components/review/BriefCard';
 import { SuggestedPreferences } from '../../components/preferences/SuggestedPreferences';
 import { useDiscoverySuggestion } from '../../components/hestia/DiscoverySuggestion';
-import { FlameMark } from '../../components/hestia/icons';
+import { FlameMark, MicIcon } from '../../components/hestia/icons';
 import { HText } from '../../components/hestia/Text';
 import { HousePicture } from '../../components/house/HousePicture';
 import { QuestionCard } from '../../components/questions/QuestionCard';
@@ -15,6 +15,7 @@ import { TodoRow } from '../../components/todos/TodoRow';
 import { isOpen, todosForHome } from '../../components/todos/todos';
 import { useTodoLinks } from '../../components/todos/useTodoLinks';
 import { useIsWide } from '../../components/ui/useIsWide';
+import { canListen } from '../../platform/speech';
 import { contentColumn, hestia } from '../../theme/hestia';
 
 /**
@@ -38,6 +39,8 @@ export default function HomeScreen() {
   const shown = todosForHome(todos ?? [], members?.find((member) => member.you)?.id);
   const more = (todos ?? []).filter(isOpen).length - shown.length;
   const wide = useIsWide();
+  const ask = (how?: { listen: '1' }) =>
+    router.push(agentReady ? { pathname: '/chat/[id]', params: { id: 'new', ...how } } : '/agent');
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -47,16 +50,24 @@ export default function HomeScreen() {
           <View style={styles.greeting}>
             <HText style={styles.date}>{today}</HText>
             <HText accessibilityRole="header" style={styles.title}>Home</HText>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push(agentReady ? { pathname: '/chat/[id]', params: { id: 'new' } } : '/agent')}
-              style={styles.agentLine}
-            >
-              <FlameMark size={14} filled={false} />
-              <HText style={styles.agentText}>
-                {user?.givenName ? `Hi ${user.givenName}. ` : ''}{agentReady ? 'Ask Hestia anything' : 'Connect your agent to start'}
-              </HText>
-            </Pressable>
+            <View style={styles.ask}>
+              <Pressable accessibilityRole="link" onPress={() => ask()} style={styles.agentLine}>
+                <FlameMark size={14} filled={false} />
+                <HText style={styles.agentText}>
+                  {user?.givenName ? `Hi ${user.givenName}. ` : ''}{agentReady ? 'Ask Hestia anything' : 'Connect your agent to start'}
+                </HText>
+              </Pressable>
+              {canListen ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Speak to Hestia"
+                  onPress={() => ask({ listen: '1' })}
+                  style={({ pressed }) => [styles.mic, pressed && styles.pressed]}
+                >
+                  <MicIcon color={hestia.colors.ember} />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
           {house?.pictureMadeAt ? (
             <Pressable
@@ -129,7 +140,16 @@ const styles = StyleSheet.create({
   greeting: { flexShrink: 1 },
   date: { fontSize: 13, color: hestia.colors.muted },
   title: { fontFamily: hestia.fonts.bold, fontSize: 28, marginTop: 2, marginBottom: 6 },
-  agentLine: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  ask: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  mic: {
+    width: 44,
+    height: 44,
+    borderRadius: hestia.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: hestia.colors.emberWash,
+  },
+  agentLine: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
   agentText: { flexShrink: 1, fontSize: 13, color: hestia.colors.muted },
   section: { gap: 8 },
   todos: {
