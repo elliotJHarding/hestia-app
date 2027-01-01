@@ -8,8 +8,8 @@ import { HText } from '../hestia/Text';
 import { messageOf } from '../profile/messageOf';
 import { TextButton } from '../questions/AnswerForm';
 
-/** What Hestia thinks the members like. It follows one only after a member says yes. */
-export function SuggestedPreferences() {
+/** What Hestia thinks the members like. It follows one only after a member says yes. atMost: show only so many. */
+export function SuggestedPreferences({ atMost }: { atMost?: number }) {
   const { data: preferences = [], refetch } = usePreferences();
 
   // Hestia suggests while the app is open, and the tabs keep Home in memory.
@@ -21,6 +21,7 @@ export function SuggestedPreferences() {
 
   return preferences
     .filter(({ status }) => status === 'SUGGESTED')
+    .slice(0, atMost)
     .map((suggestion) => <Suggestion key={suggestion.id} suggestion={suggestion} />);
 }
 
@@ -48,7 +49,7 @@ function Suggestion({ suggestion }: { suggestion: Preference }) {
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 16,
     paddingTop: 14,
     paddingBottom: 4,
     paddingHorizontal: 14,
