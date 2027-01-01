@@ -40,6 +40,17 @@ export function daysUntil(iso: string): number {
   return Math.round((localDay(iso).getTime() - startOfToday().getTime()) / DAY_MS);
 }
 
+/** A date this near has colour, and no other date has: so a list stays calm. */
+const COLOURED_DAYS = 7;
+
+/** The date at the end of a row: "Today", "Tomorrow", "9 Jan", "Since 14 Oct 2025". */
+export function rowDate(iso: string): { text: string; tone: 'plain' | 'soon' | 'problem' } {
+  const days = daysUntil(iso);
+  if (days < 0) return { text: `Since ${shortDate(iso)}`, tone: 'problem' };
+  const text = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : shortDate(iso);
+  return { text, tone: days <= COLOURED_DAYS ? 'soon' : 'plain' };
+}
+
 export type DueTone = 'overdue' | 'soon' | 'later';
 
 /** How a due date reads on a card: "9 Jan · in 25 days", "Overdue since 2 Dec", or the date only. */

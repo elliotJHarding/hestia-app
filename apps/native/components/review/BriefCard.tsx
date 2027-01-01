@@ -1,16 +1,21 @@
 import { useCallback } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useBrief, useCloseBrief, type BriefLine } from '@meals_client/core';
+import { useBrief, useCloseBrief, useTodos, type BriefLine } from '@meals_client/core';
 import { hestia } from '../../theme/hestia';
 import { useAreas } from '../hestia/areas';
-import { ChevronIcon, FlameMark } from '../hestia/icons';
+import { rowDate } from '../hestia/dates';
+import { FlameMark, PrivateIcon } from '../hestia/icons';
 import { HText } from '../hestia/Text';
-import { TextButton } from '../questions/AnswerForm';
+import { isOpen } from '../todos/todos';
 
-/** What Hestia says this morning, at the top of Home. It goes when the member closes it, or when the day ends. */
+/**
+ * What Hestia says this morning, at the top of Home. It goes when the member closes it, or when the day ends. Its
+ * words and dates line up with those of the todos below it.
+ */
 export function BriefCard() {
   const { data: brief, refetch } = useBrief();
+  const { data: todos = [] } = useTodos();
   const close = useCloseBrief();
   const openerOf = useOpenerOf();
 
@@ -21,30 +26,43 @@ export function BriefCard() {
     }, [refetch]),
   );
 
-  if (!brief || brief.lines.length === 0) return null;
+  const isSettled = ({ todoId }: BriefLine) => todos.some((todo) => todo.id === todoId && !isOpen(todo));
+  const lines = (brief?.lines ?? []).filter((line) => !isSettled(line));
+  if (lines.length === 0) return null;
   return (
     <View role="group" accessibilityLabel="From Hestia this morning" style={styles.card}>
       <View style={styles.flame}><FlameMark size={16} /></View>
-      <View style={styles.lines}>
-        {brief.lines.map((line) => <Line key={line.text} line={line} onPress={openerOf(line)} />)}
-        <TextButton label="Got it" onPress={() => close.mutate()} />
-      </View>
+      {lines.map((line, index) => (
+        <Line key={`${line.subject} ${index}`} line={line} first={index === 0} onPress={openerOf(line)} />
+      ))}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => close.mutate()}
+        style={({ pressed }) => [styles.close, styles.ruled, pressed && styles.pressed]}
+      >
+        <HText style={styles.closeLabel}>Got it</HText>
+      </Pressable>
     </View>
   );
 }
 
-function Line({ line, onPress }: { line: BriefLine; onPress?: () => void }) {
-  const words = (
-    <View style={styles.words}>
-      <HText style={styles.text}>{line.text}</HText>
-      {line.onlyYou ? <HText style={styles.onlyYou}>Only you see this</HText> : null}
-    </View>
-  );
-  if (!onPress) return <View style={styles.line}>{words}</View>;
+function Line({ line, first, onPress }: { line: BriefLine; first: boolean; onPress?: () => void }) {
+  const date = line.date ? rowDate(line.date) : null;
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} style={({ pressed }) => [styles.line, pressed && styles.pressed]}>
-      {words}
-      <ChevronIcon />
+    <Pressable
+      accessibilityRole={onPress ? 'link' : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.line, !first && styles.ruled, pressed && styles.pressed]}
+    >
+      <View style={styles.top}>
+        <HText style={styles.subject}>{line.subject}</HText>
+        {line.onlyYou ? (
+          <View role="img" accessibilityLabel="Only you see this" style={styles.onlyYou}><PrivateIcon /></View>
+        ) : null}
+        {date ? <HText style={[styles.date, styles[date.tone]]}>{date.text}</HText> : null}
+      </View>
+      {line.detail ? <HText style={styles.detail}>{line.detail}</HText> : null}
     </Pressable>
   );
 }
@@ -60,22 +78,29 @@ function useOpenerOf() {
   };
 }
 
+/** Where the words of a todo start, after its round check. */
+const WORDS_START = 46;
+
 const styles = StyleSheet.create({
   card: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingTop: 10,
-    paddingHorizontal: 14,
     backgroundColor: hestia.colors.surface,
     borderWidth: 1,
     borderColor: hestia.colors.rule,
     borderRadius: hestia.radius.card,
+    overflow: 'hidden',
   },
-  flame: { width: 16, paddingTop: 7 },
-  lines: { flex: 1, minWidth: 0 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
-  words: { flex: 1, minWidth: 0 },
-  text: { fontSize: 15, lineHeight: 21 },
-  onlyYou: { fontSize: 12, lineHeight: 17, color: hestia.colors.muted },
+  flame: { position: 'absolute', top: 12, left: 0, width: WORDS_START, alignItems: 'center' },
+  line: { marginLeft: WORDS_START, paddingVertical: 10, paddingRight: 14 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  ruled: { borderTopWidth: 1, borderTopColor: hestia.colors.ruleSoft },
+  subject: { flex: 1, minWidth: 0, fontFamily: hestia.fonts.semiBold, fontSize: 15, lineHeight: 21 },
+  detail: { fontSize: 13, lineHeight: 18, color: hestia.colors.muted },
+  onlyYou: { height: 21, justifyContent: 'center' },
+  date: { fontSize: 13, lineHeight: 21 },
+  plain: { color: hestia.colors.muted },
+  soon: { color: hestia.colors.emberDeep },
+  problem: { color: hestia.colors.problem },
+  close: { minHeight: 44, justifyContent: 'center', marginLeft: WORDS_START },
+  closeLabel: { fontFamily: hestia.fonts.medium, fontSize: 14, color: hestia.colors.muted },
   pressed: { opacity: 0.7 },
 });

@@ -5,9 +5,14 @@ import type { AxiosInstance } from 'axios';
  * meals_model contract yet.
  */
 
-/** One short sentence that is clear alone. todoId or area says what it is about, if anything. */
+/** One thing that a member must know this morning. todoId or area says what it is about, if anything. */
 export interface BriefLine {
-  text: string;
+  /** A few words that are clear alone: "Home insurance renews". */
+  subject: string;
+  /** What the member needs to know about it, or null when the subject says enough. */
+  detail: string | null;
+  /** The day when the member must act or be somewhere. */
+  date: string | null;
   /** The other members do not see this line. */
   onlyYou: boolean;
   todoId: string | null;

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth, useHouse, useHouseholdMembers, useHouseholdStatus, useTodos } from '@meals_client/core';
+import { useAuth, useBrief, useHouse, useHouseholdMembers, useHouseholdStatus, useTodos } from '@meals_client/core';
 import { useAreas } from '../../components/hestia/areas';
 import { CalendarProposals } from '../../components/hestia/CalendarProposals';
 import { BriefCard } from '../../components/review/BriefCard';
@@ -21,8 +21,8 @@ import { contentColumn, hestia } from '../../theme/hestia';
  * Home: the household's own house, what needs the member, and the areas. The first todos of the household's one list show here: the member's
  * own and anyone's, not those that are another member's.
  * The discovery suggestion is the first suggestion. The morning brief is at the top until the
- * member closes it. Hestia asks one question at a time, under it. Changes to
- * members' events wait here for approval. Today comes later.
+ * member closes it, and a todo that it names is not in the list again. Hestia asks one thing at a time, under it: a
+ * question, or else what it can remember. Changes to members' events wait here for approval. Today comes later.
  * On a wide window To do and Areas sit side by side.
  */
 export default function HomeScreen() {
@@ -33,10 +33,15 @@ export default function HomeScreen() {
   const discoverySuggestion = useDiscoverySuggestion();
   const { data: house } = useHouse();
   const { data: todos } = useTodos();
+  const { data: brief } = useBrief();
   const { data: members } = useHouseholdMembers();
   const { aboutOf } = useTodoLinks();
-  const shown = todosForHome(todos ?? [], members?.find((member) => member.you)?.id);
-  const more = (todos ?? []).filter(isOpen).length - shown.length;
+  const inBrief = new Set(brief?.lines.map((line) => line.todoId));
+  const open = (todos ?? []).filter(isOpen);
+  const unnamed = open.filter((todo) => !inBrief.has(todo.id));
+  const shown = todosForHome(unnamed, members?.find((member) => member.you)?.id);
+  const more = unnamed.length - shown.length;
+  const nothingToDo = shown.length === 0 && unnamed.length === open.length;
   const wide = useIsWide();
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -73,13 +78,12 @@ export default function HomeScreen() {
         <View style={wide ? styles.columns : styles.stack}>
           <View style={[styles.section, wide && styles.todoColumn]}>
             <BriefCard />
-            <QuestionCard />
-            <SuggestedPreferences />
+            <QuestionCard otherwise={<SuggestedPreferences atMost={1} />} />
             <CalendarProposals />
             {discoverySuggestion}
             <View style={styles.todos}>
               {shown.map((todo) => <TodoRow key={todo.id} todo={todo} about={aboutOf(todo)} />)}
-              {shown.length === 0 ? <HText style={styles.nothing}>Nothing for you to do. Hestia adds todos here.</HText> : null}
+              {nothingToDo ? <HText style={styles.nothing}>Nothing for you to do. Hestia adds todos here.</HText> : null}
               <Pressable
                 accessibilityRole="link"
                 onPress={() => router.push('/todos')}

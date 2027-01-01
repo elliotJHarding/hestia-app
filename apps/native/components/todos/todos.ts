@@ -1,5 +1,5 @@
 import type { Bill, InsurancePolicy, Todo } from '@meals_client/core';
-import { daysUntil, longDate, shortDate } from '../hestia/dates';
+import { daysUntil, longDate, rowDate, shortDate } from '../hestia/dates';
 
 /** The household's todos: one list. Home shows all of it, and each area shows the todos about its items. */
 
@@ -35,9 +35,6 @@ export const doneLabel = (todo: Todo) => (todo.kind === 'PAYMENT' ? 'Paid' : 'Do
 
 /** A todo is new for this many days: it comes first, so that nobody misses it. */
 const NEW_DAYS = 3;
-
-/** A due date this near has colour, and no other date has: so the list stays calm. */
-const COLOURED_DAYS = 7;
 
 /** The full list puts the todos this near apart from the rest. */
 const SOON_DAYS = 21;
@@ -77,11 +74,9 @@ export function todosByNearness(todos: Todo[]): { now: Todo[]; later: Todo[] } {
 
 /** The end of a todo's row, in a word or two: "New · 6 Jan", "Tomorrow", "Since 14 Oct 2025". */
 export function whenLabel(todo: Todo): { text: string; tone: 'plain' | 'soon' | 'problem' } | null {
-  const days = todo.dueOn ? daysUntil(todo.dueOn) : null;
-  if (days !== null && days < 0) return { text: `Since ${shortDate(todo.dueOn!)}`, tone: 'problem' };
-  const date = days === null ? null : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : shortDate(todo.dueOn!);
-  if (isNew(todo)) return { text: ['New', date].filter(Boolean).join(' · '), tone: 'soon' };
-  return date === null ? null : { text: date, tone: days! <= COLOURED_DAYS ? 'soon' : 'plain' };
+  const due = todo.dueOn ? rowDate(todo.dueOn) : null;
+  if (due?.tone === 'problem' || !isNew(todo)) return due;
+  return { text: ['New', due?.text].filter(Boolean).join(' · '), tone: 'soon' };
 }
 
 /** The date on the todo's own screen: "By Saturday 9 January", "Overdue since 14 Oct 2025". */

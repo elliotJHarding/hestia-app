@@ -261,3 +261,12 @@ export function DownloadIcon({ size = 22, color = hestiaColors.ink }: IconProps)
     </Svg>
   );
 }
+
+/** Only this member sees it. */
+export function PrivateIcon({ size = 12, color = hestiaColors.muted }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 017 0v3" stroke={color} {...line} strokeWidth={2} />
+    </Svg>
+  );
+}
