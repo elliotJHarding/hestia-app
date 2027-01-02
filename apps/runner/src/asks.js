@@ -9,6 +9,7 @@ import { isForMemberOnly } from './pressGuard.js';
 import { answered, ASKED_FOR_CODE, ASKED_FOR_LOGIN, askedToPress, ENTERED_CODE, ENTERED_LOGIN } from './steps.js';
 
 const MOST_FACTS = 4;
+const MOST_CHOICES = 6;
 const LONGEST_FACT = 80;
 const LONGEST_TERMS = 400;
 const SITE_ANSWERS_MS = 12_000;
@@ -79,11 +80,11 @@ export const ASKS = {
     ended: { pressed: ({ button }) => answered(button) },
     prepare: async ({ page, ask }) => {
       const button = String(ask.button ?? '').trim().slice(0, LONGEST_FACT);
-      const facts = (Array.isArray(ask.facts) ? ask.facts : []).slice(0, MOST_FACTS)
-        .map(({ label, value }) => ({ label: String(label ?? '').slice(0, 30), value: String(value ?? '').trim().slice(0, LONGEST_FACT) }));
+      const facts = labelled(ask.facts, MOST_FACTS);
+      const choices = labelled(ask.choices, MOST_CHOICES);
       const read = await page.run(readButton, button);
       const refuse = whyNotToPress(button, facts, read);
-      return refuse ? { refuse } : { button, facts, terms: read.terms.slice(0, LONGEST_TERMS) };
+      return refuse ? { refuse } : { button, facts, ...(choices.length && { choices }), terms: read.terms.slice(0, LONGEST_TERMS) };
     },
     answers: { approve: async ({ page, turn }) => {
       const read = await page.run(readButton, turn.button);
@@ -97,6 +98,9 @@ export const ASKS = {
     } },
   },
 };
+
+const labelled = (given, most) => (Array.isArray(given) ? given : []).slice(0, most)
+  .map(({ label, value }) => ({ label: String(label ?? '').slice(0, 30), value: String(value ?? '').trim().slice(0, LONGEST_FACT) }));
 
 /** False when the site shows the form again. The phone keeps a login only when this is true. */
 async function isPastSignIn(page) {

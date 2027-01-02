@@ -34,6 +34,8 @@ export interface Turn {
   button?: string;
   /** For `approve`: the price, the date and so on. The runner found each value on the page. */
   facts?: { label: string; value: string }[];
+  /** For `approve`: what the agent chose by itself, because it changes nothing for the member. The agent's words. */
+  choices?: { label: string; value: string }[];
   /** For `approve`: what the page says that the press accepts. */
   terms?: string;
 }

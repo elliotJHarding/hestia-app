@@ -213,12 +213,14 @@ export type {
 } from './calendarManagementApi';
 export { useAnswerQuestion, useEndQuestion, useQuestions } from './useQuestions';
 export type { Question, QuestionKind, QuestionsApi, QuestionStatus, QuickAnswer } from './questionsApi';
-export { isWebJobActive, useApproveWebJob, useAskForWebJob, useChatJob, useStopWebJob, useWebJobPlan, useWebJobs } from './useWebJobs';
+export { isWebJobActive, useApproveWebJob, useAnswerWebJob, useAskForWebJob, useCarryOnWebJob, useChatJob, useStopWebJob, useWebJobPlan, useWebJobs } from './useWebJobs';
 export type { JobQuestion, SignedRequest, WebJob, WebJobPlan, WebJobs, WebJobsApi, WebJobStatus } from './webJobsApi';
 export { useAnswerFollowUp, useBrief, useCloseBrief, useEndFollowUp, useFollowUps } from './useReview';
 export type { Brief, BriefLine, FollowUp, FollowUpStatus, ReviewApi } from './reviewApi';
 export { useAcceptPreference, useCorrectPreference, usePreferences, useRemovePreference } from './usePreferences';
 export type { Preference, PreferencesApi, PreferenceStatus } from './preferencesApi';
+export { useConfirmFact, useFacts, useRemoveFact } from './useFacts';
+export type { FactsApi, HouseholdFact } from './factsApi';
 export { useDiscoveryStatus, useStartDiscovery } from './useDiscovery';
 export { isDiscoveryRunning } from './discoveryApi';
 export type { DiscoveryApi, DiscoveryStatus, DiscoveryStep, DiscoveryStepStatus } from './discoveryApi';

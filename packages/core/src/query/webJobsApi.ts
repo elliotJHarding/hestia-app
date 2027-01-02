@@ -5,8 +5,8 @@ import type { AxiosInstance } from 'axios';
  * meals_model contract yet.
  */
 
-/** OFFERED: Hestia wrote it in a chat, and it starts when the member agrees. NEEDS_MEMBER: the member must do something, for example sign in or pay. STOPPED: a member stopped it. */
-export type WebJobStatus = 'OFFERED' | 'WAITING' | 'WORKING' | 'NEEDS_MEMBER' | 'DONE' | 'FAILED' | 'STOPPED';
+/** OFFERED: Hestia wrote it in a chat, and it starts when the member agrees. NEEDS_MEMBER: the member must do something, for example answer, sign in or pay. PAUSED: they did not, and the job can carry on later. STOPPED: a member stopped it. */
+export type WebJobStatus = 'OFFERED' | 'WAITING' | 'WORKING' | 'NEEDS_MEMBER' | 'DONE' | 'FAILED' | 'PAUSED' | 'STOPPED';
 
 export interface WebJob {
   id: string;
@@ -23,12 +23,16 @@ export interface WebJob {
   askedAt: string;
   endedAt: string | null;
   result: string | null;
+  /** It is not done, but the result has something useful. An older server leaves it out. */
+  foundPart?: boolean;
   /** The runner's signed request for this member's turn. Null for every other member. */
   turn: SignedRequest | null;
   /** Lets this member look at the page while Hestia works. Null for every other member. */
   watch: SignedRequest | null;
   /** What the browser did, the oldest first. */
   steps: { at: string; text: string }[];
+  /** What a page asks this member now. Empty for every other member. An older server leaves it out. */
+  questions?: JobQuestion[];
 }
 
 /** Written by the runner for the member's phone. The phone checks the signature. */
@@ -74,6 +78,10 @@ export interface WebJobsApi {
   ask(todoId: string, brief: string): Promise<WebJob>;
   /** Starts the job that Hestia offered in a chat. */
   approve(id: string): Promise<WebJob>;
+  /** One answer for each question, in their order. An empty one skips the question. */
+  answer(id: string, answers: { question: string; answer: string }[]): Promise<WebJob>;
+  /** Starts a paused job again, with all that the member said. */
+  carryOn(id: string): Promise<WebJob>;
   /** Also turns down a job that Hestia offered. */
   stop(id: string): Promise<WebJob>;
   /** Where the live connection opens. The address works once, and soon stops. */
@@ -87,6 +95,8 @@ export function createWebJobsApi(axios: AxiosInstance, baseUrl: string): WebJobs
     plan: async (todoId) => (await axios.get<WebJobPlan>(`${baseUrl}/todos/${todoId}/web-job-plan`)).data,
     ask: async (todoId, brief) => (await axios.post<WebJob>(`${baseUrl}/todos/${todoId}/web-job`, { brief })).data,
     approve: async (id) => (await axios.post<WebJob>(`${baseUrl}/web-jobs/${id}/approve`)).data,
+    answer: async (id, answers) => (await axios.post<WebJob>(`${baseUrl}/web-jobs/${id}/answers`, { answers })).data,
+    carryOn: async (id) => (await axios.post<WebJob>(`${baseUrl}/web-jobs/${id}/carry-on`)).data,
     stop: async (id) => (await axios.post<WebJob>(`${baseUrl}/web-jobs/${id}/stop`)).data,
     liveUrl: async (id) => {
       const { ticket } = (await axios.post<{ ticket: string }>(`${baseUrl}/web-jobs/${id}/live-ticket`)).data;

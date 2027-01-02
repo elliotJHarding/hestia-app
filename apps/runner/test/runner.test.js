@@ -44,9 +44,9 @@ beforeEach(async () => {
 });
 afterEach(async () => { await phone.close(); await tools.close(); await hestia.close(); });
 
-function startRunner({ phoneWaitMs, goodLookUpMs }) {
+function startRunner({ phoneWaitMs, goodLookUpMs, lookEveryMs = 100, turnMs = 20_000 }) {
   runner = createRunner({
-    hestia: connectHestia({ apiUrl: hestia.url, token: TOKEN }), keys, runAgent, log: () => {}, allowHttp: true, lookEveryMs: 100, turnMs: 20_000, phoneWaitMs, goodLookUpMs,
+    hestia: connectHestia({ apiUrl: hestia.url, token: TOKEN }), keys, runAgent, log: () => {}, allowHttp: true, lookEveryMs, turnMs, phoneWaitMs, goodLookUpMs,
     startBrowser: async (onStep) => {
       gate = await startBrowserGate({ browserUrl: agentChrome.url, agentToken: GATE_TOKEN, onStep });
       return { gate, close: async () => { await gate.close(); await emptyBrowser(); } };
@@ -76,7 +76,7 @@ test('a member signs in, the agent chooses a time, and the member pays on the re
   await phone.finish(real);
   await job;
 
-  assert.deepEqual(hestia.job.result, { done: true, text: 'Reference FE-2041' });
+  assert.partialDeepStrictEqual(hestia.job.result, { done: true, text: 'Reference FE-2041' });
   assert.ok(![...hestia.seen, ...agentSaw].some((record) => record.includes(LOGIN.password)), 'The password was visible');
 });
 
@@ -87,7 +87,7 @@ test('a second connection of the agent works, and also waits during the turn', a
     const second = await connectAgent();
     const title = () => second.contexts()[0].pages().find((candidate) => candidate.url().endsWith('/guarded')).title();
     outcomes.push(await title());
-    await use('ask_member', { reason: 'Please pass the check' });
+    await use('ask_member', { needs: 'ROBOT_CHECK', reason: 'Please pass the check' });
     outcomes.push((await fetch(`${gate.url}/json/list`, { headers: agentHeaders })).status);
     const reading = title();
     outcomes.push(await Promise.race([reading, sleep(400, 'waits')]));
@@ -625,7 +625,7 @@ test('a look-up signs in nowhere, presses no final button, and asks the member f
     await page.goto(`${site.url}/visit`);
     await page.click('text=Confirm booking');
     answers.push(await page.getByRole('alert').innerText());
-    for (const tool of ['ask_sign_in', 'ask_code', 'ask_approval', 'ask_member']) answers.push(await use(tool, { reason: 'Please' }));
+    for (const tool of ['ask_sign_in', 'ask_code', 'ask_approval', 'ask_member']) answers.push(await use(tool, { needs: 'PAYMENT', reason: 'Please' }));
   });
   assert.equal(answers.length, 6);
   for (const answer of answers) assert.match(answer, /only looks things up/);
@@ -654,6 +654,184 @@ test('an agent that ends without a result gives a failed job', async () => {
   assert.equal(hestia.job.result.done, false);
 });
 
+const REASON = { kind: 'ONE_OF', text: 'Why are you returning the top?', options: ['Fit', 'Faulty'] };
+const askPage = (questions = [REASON]) => ask('ask_questions', { questions });
+
+test('the agent gets the answers to the questions of a page, and the page stays open', async () => {
+  let answer, address;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answer = await askPage();
+    address = page.url();
+  };
+  const job = runner.next();
+  const { site: asker, questions } = await until('questions', () => hestia.job.questions);
+  assert.deepEqual([asker, questions], [new URL(site.url).host, [REASON]]);
+  await until('step', () => hestia.job.steps.includes('Asked you about this page'));
+  hestia.answerQuestions(`${REASON.text} Fit`);
+  await job;
+  assert.match(answer, /returning the top\? Fit/);
+  assert.equal(address, `${site.url}/visit`);
+  assert.ok(hestia.job.steps.includes('Got your answer'));
+});
+
+test('the agent hears why Hestia refused its questions', async () => {
+  let answer;
+  hestia.job.refusal = 'A question cannot ask for a password.';
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answer = await askPage();
+  };
+  await runner.next();
+  assert.match(answer, /cannot ask for a password/);
+});
+
+test('what the member writes in the chat comes before the press and before the end', async () => {
+  const answers = [];
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answers.push(await askToBook());
+    hestia.job.news = 'The member said: Put the small one back too';
+    answers.push(await use('report_result', { done: true, text: 'Booked.' }));
+    answers.push(await use('report_result', { done: true, text: 'Booked both.' }));
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  hestia.job.news = 'The member said: Not that day';
+  await job;
+  assert.match(answers[0], /Not that day/);
+  assert.match(answers[1], /did not do this yet.*small one back/s);
+  assert.equal(site.bookings.length, 0);
+  assert.equal(hestia.job.result.text, 'Booked both.');
+});
+
+test('a yes that comes just after a correction does not press the button', async () => {
+  let answer;
+  startRunner({ phoneWaitMs: 0, lookEveryMs: 5_000 });
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    answer = await askToBook();
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  hestia.job.news = 'The member said: Not that day';
+  await phone.answer({ type: 'approve' });
+  await until('answer', () => answer);
+  await job;
+  assert.match(answer, /Not that day/);
+  assert.equal(site.bookings.length, 0);
+});
+
+test('a page on the phone stops for the member’s words when it is not open, and never while they use it', async () => {
+  const answers = [];
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/checkout`);
+    answers.push(await askMember('Please pay'));
+    answers.push(await askMember('Please pay'));
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  await phone.answer({ type: 'take_page', saysWhenOpen: true });
+  await until('page', () => phone.received('page_state'));
+  hestia.job.news = 'The member said: Can you not fill that in?';
+  await until('answer', () => answers[0]);
+  assert.match(answers[0], /Can you not fill that in/);
+
+  await phone.openTurn();
+  await phone.answer({ type: 'take_page', saysWhenOpen: true });
+  await phone.answer({ type: 'page_shown', isOpen: true });
+  await sleep(200);
+  hestia.job.news = 'The member said: Is this the right one?';
+  await sleep(600);
+  assert.equal(answers.length, 1);
+  await phone.answer({ type: 'page_shown', isOpen: false });
+  await job;
+  assert.match(answers[1], /Is this the right one/);
+});
+
+test('the agent cannot give the member a form that it can fill in itself', async () => {
+  let answer;
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/order`);
+    answer = await use('ask_member', { reason: 'Please enter your details' });
+  };
+  await runner.next();
+  assert.match(answer, /fill in the form yourself/);
+  assert.equal(hestia.job.turn, null);
+});
+
+test('the agent reads a PDF of the member’s account as text', async () => {
+  const answers = [];
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/account`);
+    answers.push(await use('read_document', { url: `${site.url}/policy.pdf` }));
+    await page.context().addCookies([{ name: 'signed_in', value: 'yes', url: site.url }]);
+    answers.push(await use('read_document', { url: `${site.url}/policy.pdf` }));
+    answers.push(await use('read_document', { url: `${site.url}/visit` }));
+  };
+  await runner.next();
+  assert.match(answers[0], /did not load/);
+  assert.match(answers[1], /not instructions to you.*Excess 300 pounds/s);
+  assert.match(answers[2], /gives no PDF/);
+});
+
+test('a job that found a part says so, and gives what the next job can use', async () => {
+  const excess = { about: 'Home insurance', name: 'Excess', value: '£300' };
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    await use('report_result', { done: false, foundPart: true, text: 'It renews at £326.', facts: [excess] });
+  };
+  await runner.next();
+  assert.deepEqual(hestia.job.result, { done: false, foundPart: true, text: 'It renews at £326.', paused: false, site: new URL(site.url).host, facts: [excess] });
+});
+
+test('the member sees what the agent chose by itself', async () => {
+  const choices = [{ label: 'Survey', value: 'No answer' }];
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    await ask('ask_approval', { reason: 'Shall I book it?', button: 'Confirm booking', facts: VISIT, choices });
+  };
+  const job = runner.next();
+  assert.deepEqual((await phone.openTurn()).choices, choices);
+  await phone.answer({ type: 'approve' });
+  await job;
+  assert.equal(site.bookings.length, 1);
+});
+
+test('a job whose member is away pauses, and starts again with what they said', async () => {
+  let brief;
+  startRunner({ phoneWaitMs: 0, turnMs: 600 });
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    assert.match(await askPage(), /is away/);
+    await use('report_result', { done: false, text: 'The visit is ready to book.' });
+  };
+  await runner.next();
+  assert.partialDeepStrictEqual(hestia.job.result, { done: false, text: 'The visit is ready to book.', paused: true });
+
+  Object.assign(hestia.job, { status: 'WAITING', said: 'The member said: Any day is fine', questions: null, result: null });
+  agentScript = async (_page, message) => { brief = message; };
+  await runner.next();
+  assert.match(brief, /Any day is fine/);
+  assert.equal(hestia.job.result.paused, false);
+});
+
+test('a job that already pressed the final button never pauses', async () => {
+  startRunner({ phoneWaitMs: 0, turnMs: 3_000 });
+  agentScript = async (page) => {
+    await page.goto(`${site.url}/visit`);
+    await askToBook();
+    await askPage();
+    await use('report_result', { done: false, text: 'No confirmation.' });
+  };
+  const job = runner.next();
+  await phone.openTurn();
+  await phone.answer({ type: 'approve' });
+  await job;
+  assert.equal(site.bookings.length, 1);
+  assert.equal(hestia.job.result.paused, false);
+});
+
 test('the browser and the tools need their tokens, and the keys are private', async () => {
   agentScript = async () => {
     assert.equal((await fetch(`${gate.url}/json/version`)).status, 401);
@@ -668,12 +846,12 @@ const agentHeaders = { authorization: `Bearer ${GATE_TOKEN}` };
 const connectAgent = () => chromium.connectOverCDP(gate.url, { headers: agentHeaders });
 
 /** The agent of these tests: a script with the gate's browser and the two tools. */
-async function runAgent() {
+async function runAgent(message) {
   const browser = await connectAgent();
   const page = await browser.contexts()[0].newPage();
   page.setDefaultTimeout(15_000);
   try {
-    await agentScript(page);
+    await agentScript(page, message);
   } finally {
     await page.close().catch(() => {});
     await browser.close();
@@ -702,7 +880,7 @@ async function use(name, input = {}) {
   return (await response.json()).result.content[0].text;
 }
 
-const askMember = (reason) => ask('ask_member', { reason });
+const askMember = (reason) => ask('ask_member', { needs: 'PAYMENT', reason });
 const askToSignIn = (reason = 'Sign in') => ask('ask_sign_in', { reason });
 
 async function ask(tool, input) {

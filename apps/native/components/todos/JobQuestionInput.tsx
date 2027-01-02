@@ -36,6 +36,9 @@ export function JobQuestionInput({ question, answer, onChange }: {
   );
 }
 
+/** A website's own list often ends with one of these. */
+const isOther = (option: string) => /\b(something else|other)\b/i.test(option);
+
 function Options({ label, options, several, answer: { picked, own }, onChange }: {
   label: string; options: string[]; several: boolean; answer: JobAnswer; onChange: (answer: JobAnswer) => void;
 }) {
@@ -51,7 +54,7 @@ function Options({ label, options, several, answer: { picked, own }, onChange }:
         {options.map((option) => (
           <ChoicePill key={option} label={option} role={role} selected={picked.includes(option)} onPress={() => pick(option)} />
         ))}
-        <ChoicePill label="Something else" role={role} selected={own !== null} onPress={typeOwn} />
+        {options.some(isOther) ? null : <ChoicePill label="Something else" role={role} selected={own !== null} onPress={typeOwn} />}
       </View>
       {own !== null ? (
         <TextField autoFocus accessibilityLabel={`${label} Something else`} maxLength={80} value={own} onChangeText={(typed) => onChange({ picked, own: typed })} />

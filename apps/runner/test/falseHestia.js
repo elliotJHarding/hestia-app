@@ -7,7 +7,7 @@ import { closeServer, readBody } from './http.js';
 export const TOKEN = 'runner-token';
 
 export async function startFalseHestia() {
-  const job = { id: 'job-1', brief: 'Book a boiler service.', lookUp: false, status: 'WAITING', turn: null, watch: null, steps: [], result: null };
+  const job = { id: 'job-1', brief: 'Book a boiler service.', lookUp: false, status: 'WAITING', turn: null, watch: null, steps: [], result: null, questions: null, news: null };
   const seen = [];
   const sides = {};
   let runnerConnections = 0;
@@ -21,10 +21,19 @@ export async function startFalseHestia() {
     if (route === 'POST /next') {
       if (job.status !== 'WAITING') return answer(null);
       job.status = 'WORKING';
-      return answer({ id: job.id, brief: job.brief, lookUp: job.lookUp });
+      return answer({ id: job.id, brief: job.brief, lookUp: job.lookUp, ...(job.said && { said: job.said }) });
     }
-    if (route === 'PUT /:id/turn' && job.status === 'WORKING') Object.assign(job, { status: 'NEEDS_MEMBER', turn: JSON.parse(text).turn });
-    if (route === 'DELETE /:id/turn' && job.status === 'NEEDS_MEMBER') Object.assign(job, { status: 'WORKING', turn: null });
+    if (route === 'PUT /:id/questions') {
+      if (job.refusal) return res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ detail: job.refusal }));
+      Object.assign(job, { status: 'NEEDS_MEMBER', questions: JSON.parse(text) });
+    }
+    if (route === 'POST /:id/news') {
+      const taken = job.news;
+      job.news = null;
+      return answer({ text: taken });
+    }
+    if (route === 'PUT /:id/turn' && ['WORKING', 'NEEDS_MEMBER'].includes(job.status)) Object.assign(job, { status: 'NEEDS_MEMBER', turn: JSON.parse(text).turn });
+    if (route === 'DELETE /:id/turn' && job.status === 'NEEDS_MEMBER') Object.assign(job, { status: 'WORKING', turn: null, questions: null });
     if (route === 'PUT /:id/watch') job.watch = JSON.parse(text).turn;
     if (route === 'POST /:id/steps') {
       job.steps.push(JSON.parse(text).text);
@@ -34,7 +43,7 @@ export async function startFalseHestia() {
       if (job.status !== 'STOPPED') Object.assign(job, { status: 'ENDED', result: JSON.parse(text) });
       return answer(null);
     }
-    answer({ status: job.status });
+    answer({ status: job.status, asking: !!job.questions, hasNews: !!job.news });
   });
   new WebSocketServer({ server }).on('connection', (socket, req) => {
     const [side, other] = req.url.startsWith('/runner/') ? ['runner', 'member'] : ['member', 'runner'];
@@ -47,6 +56,8 @@ export async function startFalseHestia() {
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
     url, job, seen,
+    /** The member answers the questions of the page, in the chat. */
+    answerQuestions: (words) => Object.assign(job, { status: 'WORKING', questions: null, news: words }),
     /** How many connections the runner opened. */
     runnerConnections: () => runnerConnections,
     memberUrl: `${url.replace('http', 'ws')}/live/${job.id}`,

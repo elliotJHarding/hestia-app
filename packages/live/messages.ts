@@ -25,7 +25,9 @@ export type MemberAnswer =
   | { type: 'code'; value: string }
   | { type: 'approve' }
   /** Asks for the page itself, to open it on the phone. */
-  | { type: 'take_page' }
+  /** saysWhenOpen: this app sends `page_shown`. Without it, the runner must think that the page is always in use. */
+  | { type: 'take_page'; saysWhenOpen?: boolean }
+  | { type: 'page_shown'; isOpen: boolean }
   /** The member finished on the real page. This is where it was at the end, and what it showed. */
   | { type: 'page_done'; url: string; text: string; cookies: Cookie[]; local: [string, string][] }
   /** The site does not take the move to the phone. */

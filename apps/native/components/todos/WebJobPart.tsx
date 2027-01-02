@@ -16,12 +16,12 @@ export function WebJobPart({ todo, open }: { todo: Todo; open: boolean }) {
   const openChat = (start?: '1') => router.push({ pathname: '/todos/web-job', params: { id: todo.id, ...(start && { start }) } });
 
   if (job && isWebJobActive(job)) return <WorkingJob job={job} onOpen={() => openChat()} />;
-  if (job) return <Card label="Hestia’s work"><LinkRow label={job.status === 'DONE' ? 'See what Hestia did' : 'Hestia couldn’t do this. See why'} onPress={() => openChat()} /></Card>;
+  if (job) return <Card label="Hestia’s work"><LinkRow label={job.status === 'DONE' ? 'See what Hestia did' : job.status === 'PAUSED' ? 'Ready when you are. Carry on' : 'Hestia couldn’t do this. See why'} onPress={() => openChat()} /></Card>;
   return data?.available && open ? <Card label="Hestia’s work"><LinkRow label="Do it for me" onPress={() => openChat('1')} /></Card> : null;
 }
 
 function WorkingJob({ job, onOpen }: { job: WebJob; onOpen: () => void }) {
-  const isMembersTurn = job.status === 'NEEDS_MEMBER' && !!job.turn;
+  const isMembersTurn = job.status === 'NEEDS_MEMBER' && (!!job.turn || !!job.questions?.length);
   return (
     <Card label="Hestia’s work">
       <View style={styles.part}>

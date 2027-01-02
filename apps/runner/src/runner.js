@@ -1,7 +1,9 @@
 /** Takes the household's web jobs, one at a time. Each job gets a new browser and a new agent session. */
 import { setTimeout as sleep } from 'node:timers/promises';
-import { giveTurn, newMemory, tellSessions } from './memberTurn.js';
+import { giveTurn, newMemory, tellSessions, TURN_MS } from './memberTurn.js';
+import { askQuestions, newsFor } from './memberWords.js';
 import { enlargeWindow } from './browserWindow.js';
+import { readDocument } from './documentReader.js';
 import { createPageReader } from './pageReader.js';
 import { createSessions } from './sessions.js';
 import { createStepLog, opened, signedInAt } from './steps.js';
@@ -19,8 +21,9 @@ const GOOD_LOOK_UP_MS = 2.5 * 60_000;
 /** The member started the job just now, so their phone is mostly there. Without it the job starts too. */
 const PHONE_WAIT_MS = 8_000;
 
-const briefFor = (brief, sites) => [
+const briefFor = ({ brief, said }, sites) => [
   `Do this web job. The member approved exactly these words:\n\n${brief}`,
+  said && `An earlier try of this job stopped while the member was away. They already said this, so use it and do not ask for it again:\n\n${said}`,
   sites.length && `The member can be signed in already at ${sites.join(' and ')}. Look before you ask them to sign in.`,
   'End with report_result.',
 ].filter(Boolean).join('\n\n');
@@ -38,7 +41,13 @@ const wordsOf = (brief) => String(brief).replace(/\s+/g, ' ').trim();
 
 const NO_RESULT = { done: false, text: 'Hestia ended without a result. Try again, or do this one yourself.' };
 /** The chat makes a button from the last line. */
-const withLink = ({ done, text }, link) => ({ done, text: link && !done ? `${text}\n\nCarry on here: ${link}` : text });
+const withLink = (result, link) => (link && !result.done ? { ...result, text: `${result.text}\n\nCarry on here: ${link}` } : result);
+
+/** Of the page that is open last. Undefined when none is. */
+async function hostOf(gate) {
+  const page = (await gate.openPages().catch(() => [])).at(-1);
+  return page && new URL(page.url).host;
+}
 
 const aborted = (signal) => new Promise((done) => { signal.addEventListener('abort', () => done(), { once: true }); });
 
@@ -65,7 +74,11 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
     if (job.lookUp) browser.gate.onlyLookUp();
     const sessions = createSessions({ gate: browser.gate, allowHttp: turnOptions.allowHttp });
     const memory = newMemory();
-    const report = (given) => { result ??= given; markReported(); };
+    // The site comes from the browser, not from the agent.
+    const report = async (given) => {
+      result ??= { ...given, site: await hostOf(browser.gate) };
+      markReported();
+    };
     current = job.lookUp ? {
       readPages: createPageReader({ gate: browser.gate, onRead: (page) => tellStep(opened(page)), allowHttp: turnOptions.allowHttp }),
       hurry: () => (Date.now() - startedAt > goodLookUpMs ? HURRY : null),
@@ -79,6 +92,9 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
           watching.goOn();
         }
       },
+      askQuestions: (questions) => askQuestions({ job, questions, gate: browser.gate, hestia, lookEveryMs, turnMs: turnOptions.turnMs ?? TURN_MS, tellStep, memory }),
+      takeNews: () => newsFor(hestia, job.id),
+      readDocument: (url) => readDocument({ gate: browser.gate, url, allowHttp: turnOptions.allowHttp }),
       report,
     };
     void endWithTheJob(job.id, over);
@@ -87,7 +103,7 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
       // A look-up has no login to put back, so it does not wait for the phone.
       const sites = job.lookUp ? [] : await signInAgain(job, sessions, Promise.race([watching.phoneKept, sleep(phoneWaitMs), end]));
       sites.forEach((site) => tellStep(signedInAt(site)));
-      if (!over.signal.aborted) agentRun = runAgent(job.lookUp ? lookUpFor(job.brief) : briefFor(job.brief, sites));
+      if (!over.signal.aborted) agentRun = runAgent(job.lookUp ? lookUpFor(job.brief) : briefFor(job, sites));
       // The agent still writes some words after its result. The member does not wait for them.
       await Promise.race([agentRun, reported, end]);
     } finally {
@@ -97,6 +113,7 @@ export function createRunner({ hestia, keys, startBrowser, runAgent, log = conso
       await watching.end();
       await browser.close();
     }
+    if (memory.unanswered && !memory.sent && !result?.done) return { done: false, text: result?.text ?? '', facts: result?.facts, site: result?.site, paused: true };
     return withLink(result ?? NO_RESULT, memory.link);
   }
 

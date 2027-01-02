@@ -24,21 +24,26 @@ export const ASKED_FOR_CODE = 'Asked you for the code';
 export const ENTERED_CODE = 'Entered the code';
 export const askedToPress = (label) => `Asked you about ${quoted(label)}`;
 export const answered = (label) => `Pressed ${quoted(label)} after your OK`;
+export const ASKED_QUESTION = 'Asked you about this page';
+export const GOT_ANSWER = 'Got your answer';
+export const KNEW_ANSWER = 'Knew the answer to a question of the page';
 export const FINISHED_ON_PHONE = 'You finished it on your phone';
 export const COULD_NOT_MOVE = 'This site didn’t open on your phone';
 export const signedInAt = (site) => `Used your saved sign-in for ${site}`;
 
 /**
  * Sends the steps in their order, and each repeated one once. A lost step must not stop the job.
+ * sent() resolves when each step until now arrived.
  * eachOnce: a look-up can have several pages open, and comes back to them, which says nothing new.
  */
 export function createStepLog(send, { eachOnce = false } = {}) {
   const told = new Set();
   let queue = Promise.resolve();
-  return (text) => {
+  const tell = (text) => {
     if (told.has(text)) return;
     if (!eachOnce) told.clear();
     told.add(text);
     queue = queue.then(() => send(text)).catch(() => {});
   };
+  return Object.assign(tell, { sent: () => queue });
 }

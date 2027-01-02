@@ -82,9 +82,12 @@ function Approval({ turn, onApprove }: { turn: Turn; onApprove: () => void }) {
           </View>
         ))}
       </View>
+      {turn.choices?.length ? (
+        <HText style={styles.quiet}>I chose these myself: {turn.choices.map(({ label, value }) => `${label}: ${value}`).join(', ')}.</HText>
+      ) : null}
       {turn.terms ? <HText style={styles.quiet}>The site says: {turn.terms}</HText> : null}
       <Button label="Yes, go ahead" onPress={onApprove} />
-      <HText style={styles.quiet}>Hestia will press “{turn.button}” once.</HText>
+      <HText style={styles.quiet}>Hestia will press “{turn.button}” once. To change something, tell me below.</HText>
     </>
   );
 }

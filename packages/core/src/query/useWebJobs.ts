@@ -62,6 +62,14 @@ export function useApproveWebJob() {
   return useWebJobChange((api, id: string) => api.approve(id));
 }
 
+export function useAnswerWebJob() {
+  return useWebJobChange((api, { id, answers }: { id: string; answers: { question: string; answer: string }[] }) => api.answer(id, answers));
+}
+
+export function useCarryOnWebJob() {
+  return useWebJobChange((api, id: string) => api.carryOn(id));
+}
+
 export function useStopWebJob() {
   return useWebJobChange((api, id: string) => api.stop(id));
 }

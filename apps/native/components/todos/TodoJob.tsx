@@ -15,6 +15,8 @@ import { Overlay } from '../ui/Overlay';
 import { sessionsForJob } from './approvedJobs';
 import { JobAsk, useSentMark, type PageReadiness } from './JobAsk';
 import { JobProposal } from './JobProposal';
+import { PageQuestions } from './PageQuestions';
+import { PausedJob } from './PausedJob';
 import { Link } from '../ui/Link';
 import { isOpen } from './todos';
 
@@ -39,6 +41,7 @@ export function TodoJob({ todo, job, startsNow }: { todo: Todo; job: WebJob | un
   const { data } = useWebJobs();
   const [wantsJob, setWantsJob] = useState(startsNow);
   if (job && isWebJobActive(job)) return <ActiveJob job={job} />;
+  if (job?.status === 'PAUSED' && isOpen(todo)) return <PausedJob job={job} />;
   const canAsk = !!data?.available && isOpen(todo);
   return (
     <>
@@ -63,11 +66,13 @@ export function ActiveJob({ job }: { job: WebJob }) {
     if (message.type === 'sessions') void saveSessions(message.sessions).catch(() => {});
     if (message.type === 'ended') void refetch();
   };
+  const questions = job.status === 'NEEDS_MEMBER' && !job.turn ? job.questions ?? [] : [];
   const Part = turn?.watch ? Watching : MembersTurn;
   return (
     <View style={styles.card}>
       <Progress job={job} />
-      {!turn || !pairing || Platform.OS === 'web' ? <NoPage job={job} pairing={pairing} />
+      {questions.length > 0 ? <PageQuestions key={questions.map(({ text }) => text).join()} job={job} questions={questions} />
+        : !turn || !pairing || Platform.OS === 'web' ? <NoPage job={job} pairing={pairing} />
         : isShown ? <Part key={turn.id} job={job} turn={turn} pairing={pairing} receive={receive} /> : null}
       {stop.isError ? <HText style={styles.quiet}>That didn’t stop it. Try again.</HText> : null}
       <Link label={stop.isPending ? 'Stopping…' : job.lookUp ? 'Stop looking' : 'Stop this job'} onPress={() => stop.mutate(job.id)} />
@@ -103,7 +108,12 @@ function MembersTurn({ job, turn, pairing, receive }: OnThePage) {
   const [isDone, markDone] = useSentMark();
   const [attempt, setAttempt] = useState(0);
   const answer = (message: MemberAnswer) => runner.current?.answer(message);
-  useEffect(() => { if (!turn.kind) answer({ type: 'take_page' }); }, []);
+  useEffect(() => { if (!turn.kind) answer({ type: 'take_page', saysWhenOpen: true }); }, []);
+
+  const showPage = (isShown: boolean) => {
+    setIsOpen(isShown);
+    answer({ type: 'page_shown', isOpen: isShown });
+  };
 
   const onMessage = (message: RunnerMessage) => {
     if (message.type === 'page_state') setState(message.state);
@@ -122,7 +132,7 @@ function MembersTurn({ job, turn, pairing, receive }: OnThePage) {
         <LivePage ref={runner} jobId={job.id} pairing={pairing} turn={turn} onMessage={onMessage} />
       </View>
       <JobAsk
-        turn={turn} answer={answer} page={{ readiness, isDone, open: () => setIsOpen(true), loadAgain }}
+        turn={turn} answer={answer} page={{ readiness, isDone, open: () => showPage(true), loadAgain }}
         onSignIn={(login, isTyped) => {
           typed.current = isTyped ? login : null;
           answer({ type: 'sign_in', ...login });
@@ -131,8 +141,8 @@ function MembersTurn({ job, turn, pairing, receive }: OnThePage) {
         <Overlay>
           <RealPage
             key={attempt} turn={turn} state={state} isOpen={isOpen}
-            onLoaded={() => setReadiness('ready')} onFailed={() => { setReadiness('failed'); setIsOpen(false); }}
-            onHide={() => setIsOpen(false)}
+            onLoaded={() => setReadiness('ready')} onFailed={() => { setReadiness('failed'); showPage(false); }}
+            onHide={() => showPage(false)}
             onDone={(message) => {
               answer(message);
               markDone();
@@ -172,7 +182,7 @@ function EndedJob({ todo, job }: { todo: Todo; job: WebJob }) {
   const { words, link } = readResult(job.result ?? '');
   return (
     <View style={styles.card}>
-      <HText style={styles.title}>{isDone ? 'Done' : 'I couldn’t do this'}</HText>
+      <HText style={styles.title}>{isDone ? 'Done' : job.foundPart ? 'Here’s what I found' : 'I couldn’t do this'}</HText>
       {words ? <HText selectable style={styles.words}>{words}</HText> : null}
       {link && !isDone ? <Button label={`Carry on at ${new URL(link).host.replace(/^www\./, '')}`} onPress={() => void Linking.openURL(link)} /> : null}
       <DoneSteps steps={job.steps.map(({ text }) => text)} />

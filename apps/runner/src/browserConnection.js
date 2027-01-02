@@ -28,11 +28,11 @@ export class BrowserConnection {
   pass(text) { this.#socket.send(text); }
 
   /** Sends a command to a session, or to the browser when there is none. */
-  send(sessionId, method, params) {
+  send(sessionId, method, params, timeoutMs = COMMAND_TIMEOUT_MS) {
     const id = this.#nextCommand++;
     return new Promise((resolve, reject) => {
       if (!this.isOpen) return reject(new Error('The browser connection ended'));
-      const timer = setTimeout(() => { this.#waiting.delete(id); reject(new Error(`${method} timed out`)); }, COMMAND_TIMEOUT_MS);
+      const timer = setTimeout(() => { this.#waiting.delete(id); reject(new Error(`${method} timed out`)); }, timeoutMs);
       const settle = (then) => (value) => { clearTimeout(timer); then(value); };
       this.#waiting.set(id, { resolve: settle(resolve), reject: settle(reject) });
       this.#socket.send(JSON.stringify({ id, sessionId, method, params }));
@@ -54,7 +54,7 @@ export class BrowserConnection {
     const frames = new Set();
     const page = {
       onEvent: () => {},
-      send: (method, params) => this.send(sessionId, method, params),
+      send: (method, params, timeoutMs) => this.send(sessionId, method, params, timeoutMs),
       run: (fn, ...args) => this.run(sessionId, fn, ...args),
       /** The result of the function in the page and in each frame. Null where it fails. */
       runInAll: (fn, ...args) => Promise.all([sessionId, ...frames].map((session) => this.run(session, fn, ...args).catch(() => null))),

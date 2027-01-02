@@ -5,12 +5,15 @@ import { signTurn } from '@meals_client/live/protocol';
 import { ASKS } from './asks.js';
 import { clearSecrets, readOrigin } from './focusedField.js';
 import { openMemberLink } from './memberLink.js';
+import { newsFor } from './memberWords.js';
 import { loginStep } from './pageAsks.js';
 import { hideRefusal } from './pressGuard.js';
 import { REAL_PAGE } from './realPage.js';
 
 const LONGEST_REASON = 200;
-const TURN_MS = 20 * 60_000;
+/** The agent itself gives up after about 15 minutes. The runner must be first, so that the job pauses and nothing is lost. */
+export const TURN_MS = 12 * 60_000;
+const ENDS_THE_JOB = ['pressed', 'paid'];
 const KINDS = { ...ASKS, page: REAL_PAGE };
 
 export const OUTCOMES = {
@@ -28,7 +31,7 @@ export const OUTCOMES = {
   not_on_page: 'A fact is not on this page. Copy each value exactly as the page shows it.',
   fact_missing: 'The page shows a price or a date that is not in your facts. Add the total price and the date, exactly as the page shows them.',
   takes_money: 'The member must do this on the page itself: it can take money, or it accepts something in their name. Call ask_member.',
-  no_answer: 'The member did not answer. End the job, and report how far you came.',
+  no_answer: 'The member is away. Call report_result now with done false, and say in one line what is ready and what waits for them. Hestia keeps the job, and they carry on later.',
   stopped: 'The member stopped the job. Do nothing more.',
   no_page: 'Open exactly one page first, the one that the member must use. Close the other tabs.',
   not_secure: 'This page has no secure address (https). Do not use this site.',
@@ -41,6 +44,10 @@ export const newMemory = () => ({
   /** Where a login was already sent. */
   loginsSentTo: new Set(),
   finishedPages: [],
+  /** True from a question to the member until their answer. A job that ends then can carry on later. */
+  unanswered: false,
+  /** True when a final button was pressed or a payment was made. Such a job never starts again by itself. */
+  sent: false,
   /** Where the member can go on by themselves, when a site does not take the move to the phone. */
   link: null,
 });
@@ -73,28 +80,39 @@ export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false
       ...(kind !== REAL_PAGE && { kind: name }), ...shown,
     };
     const stop = new AbortController();
+    const news = new AbortController();
     const timeout = AbortSignal.timeout(turnMs);
     try {
       await page.run(hideRefusal);
       if ((await hestia.needMember(job.id, signTurn(turn, keys.signSecretKey))) !== 'NEEDS_MEMBER') return 'stopped';
+      memory.unanswered = true;
       tellStep(kind.asked(turn));
-      void stopWhenTheJobStops(hestia, job.id, stop, lookEveryMs);
-      const answered = await hearAnswer(kind, turn, AbortSignal.any([stop.signal, timeout]));
+      void followTheJob(hestia, job.id, stop, news, lookEveryMs);
+      const answered = await hearAnswer(kind, turn, AbortSignal.any([stop.signal, timeout]), news.signal);
       if (!answered) {
         if (timeout.aborted) await hestia.goOn(job.id);
         return timeout.aborted ? 'no_answer' : 'stopped';
       }
       const { outcome, words = outcome } = answered;
+      memory.unanswered = false;
+      memory.sent ||= ENDS_THE_JOB.includes(outcome);
       const step = kind.ended[outcome];
       if (step) tellStep(typeof step === 'function' ? step(turn) : step);
-      return (await hestia.goOn(job.id)) === 'WORKING' ? words : 'stopped';
+      // A step that is still on its way must not arrive after the end of the turn.
+      await tellStep.sent();
+      if ((await hestia.goOn(job.id)) !== 'WORKING') return 'stopped';
+      return outcome === 'news' ? ((await newsFor(hestia, job.id)) ?? 'changed') : words;
     } finally {
       stop.abort();
     }
   }
 
-  /** The outcome of the member's answer, or null when the signal comes first. */
-  async function hearAnswer(kind, turn, signal) {
+  /**
+   * The outcome of the member's answer, or null when the signal comes first. What they write in the chat meanwhile can
+   * change what they agree to, so it ends the turn. It never interrupts a page that they use on their phone: then it waits
+   * until they close the page.
+   */
+  async function hearAnswer(kind, turn, signal, news) {
     let isOver = false;
     let end;
     const ended = new Promise((resolve) => { end = (outcome) => { isOver = true; resolve(outcome); }; });
@@ -109,12 +127,23 @@ export async function giveTurn({ job, ask, gate, hestia, keys, allowHttp = false
 
     // One answer at a time. A phone that sends the same answer again must not do it twice.
     let queue = Promise.resolve();
+    // After an answer that the runner already enters.
+    let isPageInUse = false;
+    const hearNews = () => { if (news.aborted && !isPageInUse) queue = queue.then(() => { if (!isPageInUse) end({ outcome: 'news' }); }); };
+    news.addEventListener('abort', hearNews);
     const link = openMemberLink({
       request: turn, keys, openSocket: () => hestia.openLive(job.id),
       onMessage: ({ type, ...message }) => {
+        // An app that does not say when its page is open can have it open all the time.
+        if (type === 'take_page') isPageInUse = !message.saysWhenOpen;
+        if (type === 'page_shown') {
+          isPageInUse = message.isOpen;
+          return hearNews();
+        }
         if (!Object.hasOwn(kind.answers, type)) return;
         queue = queue.then(async () => {
           if (isOver) return;
+          if (type === 'approve' && (await hestia.lookAt(job.id).catch(() => null))?.hasNews) return end({ outcome: 'news' });
           const outcome = await kind.answers[type]({ page, turn, gate, sessions, memory, allowHttp, tell: link.tell }, message).catch(() => 'failed');
           if (outcome) end(typeof outcome === 'string' ? { outcome } : outcome);
         });
@@ -136,10 +165,11 @@ export async function tellSessions(sessions, tell) {
   if (read.length) tell({ type: 'sessions', sessions: read });
 }
 
-async function stopWhenTheJobStops(hestia, jobId, stop, lookEveryMs) {
+async function followTheJob(hestia, jobId, stop, news, lookEveryMs) {
   while (!stop.signal.aborted) {
     await sleep(lookEveryMs, null, { signal: stop.signal }).catch(() => {});
-    const status = await hestia.statusOf(jobId).catch(() => 'NEEDS_MEMBER');
+    const { status, hasNews } = await hestia.lookAt(jobId).catch(() => ({ status: 'NEEDS_MEMBER' }));
     if (status !== 'NEEDS_MEMBER') stop.abort();
+    else if (hasNews) news.abort();
   }
 }

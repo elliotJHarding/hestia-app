@@ -1,20 +1,22 @@
 import { useRouter } from 'expo-router';
-import { usePreferences } from '@meals_client/core';
+import { useFacts, usePreferences } from '@meals_client/core';
 import { DetailScreen } from '../../components/hestia/DetailScreen';
 import { Card, Row } from '../../components/hestia/Row';
 import { HText } from '../../components/hestia/Text';
+import { FactRows } from '../../components/preferences/FactRows';
 import { SuggestedPreferences } from '../../components/preferences/SuggestedPreferences';
 
 /** How the members like things. Hestia follows these in every task. */
 export default function PreferencesScreen() {
   const router = useRouter();
   const { data: preferences = [], isError, isSuccess } = usePreferences();
+  const { data: facts = [] } = useFacts();
   const kept = preferences.filter(({ status }) => status === 'KEPT');
   return (
     <DetailScreen title="Memory" home="/household">
       {isError ? <HText>Couldn’t load this. Please try again.</HText> : null}
       <SuggestedPreferences />
-      {isSuccess && preferences.length === 0 ? (
+      {isSuccess && preferences.length === 0 && facts.length === 0 ? (
         <HText>Nothing saved yet. Tell Hestia how you like things in a chat.</HText>
       ) : null}
       {kept.length > 0 ? (
@@ -30,6 +32,7 @@ export default function PreferencesScreen() {
           ))}
         </Card>
       ) : null}
+      <FactRows />
     </DetailScreen>
   );
 }

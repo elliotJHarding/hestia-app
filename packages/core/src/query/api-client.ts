@@ -16,6 +16,7 @@ import { createAgentApi, type AgentApi } from './agentApi';
 import { createHouseholdApi, type HouseholdApi } from './householdApi';
 import { createMailApi, type MailApi } from './mailApi';
 import { createQuestionsApi, type QuestionsApi } from './questionsApi';
+import { createFactsApi, type FactsApi } from './factsApi';
 import { createPreferencesApi, type PreferencesApi } from './preferencesApi';
 import { createReviewApi, type ReviewApi } from './reviewApi';
 import { createPushApi, type PushApi } from './pushApi';
@@ -62,6 +63,7 @@ export interface MealsApiBundle {
   questionsApi: QuestionsApi;
   reviewApi: ReviewApi;
   preferencesApi: PreferencesApi;
+  factsApi: FactsApi;
   discoveryApi: DiscoveryApi;
   pushApi: PushApi;
   webJobsApi: WebJobsApi;
@@ -91,6 +93,7 @@ export function createMealsApi({
     questionsApi: createQuestionsApi(axiosInstance, baseUrl),
     reviewApi: createReviewApi(axiosInstance, baseUrl),
     preferencesApi: createPreferencesApi(axiosInstance, baseUrl),
+    factsApi: createFactsApi(axiosInstance, baseUrl),
     discoveryApi: createDiscoveryApi(axiosInstance, baseUrl),
     pushApi: createPushApi(axiosInstance, baseUrl),
     webJobsApi: createWebJobsApi(axiosInstance, baseUrl),

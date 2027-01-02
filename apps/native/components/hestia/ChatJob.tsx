@@ -4,6 +4,7 @@ import { hestia } from '../../theme/hestia';
 import { rememberApproval } from '../todos/approvedJobs';
 import { readBrief, sharedLine } from '../todos/jobBrief';
 import { SharedDetails } from '../todos/JobProposal';
+import { PausedJob } from '../todos/PausedJob';
 import { ActiveJob } from '../todos/TodoJob';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
@@ -12,6 +13,7 @@ import { HText } from './Text';
 /** What Hestia's browser does for a chat now, or offers to do. What it found is a message in the chat. */
 export function ChatJob({ job }: { job: WebJob | undefined }) {
   if (job?.status === 'OFFERED') return <OfferedJob job={job} />;
+  if (job?.status === 'PAUSED') return <PausedJob job={job} />;
   return job && isWebJobActive(job) ? <ActiveJob job={job} /> : null;
 }
 
